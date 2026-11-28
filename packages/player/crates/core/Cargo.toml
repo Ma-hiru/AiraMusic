@@ -1,0 +1,31 @@
+[package]
+name = "core"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "player_core"
+
+[dependencies]
+anyhow = "1.0.104"
+audioadapter-buffers = "5.2.0"
+bytes = "1.12.2"
+cpal = "0.18.2"
+reqwest = "0.13.5"
+ringbuf = "0.6.0"
+rubato = "5.1.0"
+symphonia = { version = "0.6.1", features = ["mp3"] }
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["fs", "macros", "rt", "sync", "time"] }
+tokio-util = "0.7.20"
+tracing = "0.1.44"
+wasm = { path = "../../../wasm", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = false
+debug-assertions = false
+overflow-checks = false
+panic = "abort"

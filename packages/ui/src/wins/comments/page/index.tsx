@@ -4,6 +4,7 @@ import { CommentSort, CommentType } from "@/common/enum";
 import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useComments } from "@/common/hooks/use-comments";
 import { useListenable } from "@/common/hooks/use-listenable";
+import { RendererPlayerView } from "@/common/player/view_rust";
 import { useAgentFocusCtx } from "@/common/hooks/use-agent-focus-ctx";
 import { useShortcutForwarder } from "@/common/hooks/use-shortcut-forwarder";
 import { useThemeInjectFromBus } from "@/common/hooks/use-theme-inject-from-bus";
@@ -21,7 +22,7 @@ const CommentsPage: FC<object> = () => {
   // 评论窗聚焦时，命中的快捷键转发给主窗口执行
   useShortcutForwarder();
   const commentBus = useListenable(RendererIPCMessageBus.comment);
-  const trackMetaBus = useListenable(RendererIPCMessageBus.trackMeta);
+  const trackMetaBus = useListenable(RendererPlayerView.trackMeta);
   const themeBus = useThemeInjectFromBus();
   const [dynamicContent, setDynamicContent] = useState(() => {
     return RendererCache.browser.getOne("comments-dynamic-content") === "true";
@@ -55,10 +56,6 @@ const CommentsPage: FC<object> = () => {
         break;
     }
   }, [commentBus.data]);
-
-  useEffect(() => {
-    RendererIPCMessageBus.updater.deliver("track-meta");
-  }, [dynamicContent]);
 
   const lastTrackID = useRef(trackMetaBus.data?.track?.id);
   useEffect(() => {

@@ -28,6 +28,7 @@ export type AgentFeatureSettingsUpdateInput = Partial<AgentFeatureSettingsConfig
 
 /** Invoke 事件类型以及参数 */
 export type InvokeEventMaps = {
+  invoke_player_connection: [undefined, PlayerConnection];
   // runtime
   invoke_runtime_id: [undefined, string];
   invoke_runtime_token: [undefined, string];
@@ -103,3 +104,4 @@ export type InvokeEventArgs<T extends InvokeEvent> = InvokeEventMaps[T][0];
 
 /** Invoke 事件负载类型 */
 export type InvokeEventPayload<T extends InvokeEvent> = InvokeEventMaps[T][1];
+import type { PlayerConnection } from "@mahiru/player/browser";

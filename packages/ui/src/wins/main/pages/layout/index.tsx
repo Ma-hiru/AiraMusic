@@ -12,17 +12,17 @@ import AppMask from "@/common/components/fallback/app-mask";
 import AppContextMenu from "@/common/components/display/menu";
 import AppErrorBoundary from "@/common/components/fallback/app-error-boundary";
 
-import Bus from "./bus";
 import User from "./user";
 import TopBar from "./top";
 import Float from "./float";
 import NavSide from "./nav";
 import PlayerBar from "./bar";
+import Bus from "./window-bus";
 import Content from "./content";
 import PlayerModal from "./modal";
 import TopBack from "./top/top-back";
 import Background from "./background";
-import MusicSource from "./music-source";
+import MusicSource from "./music-source-rust";
 
 const Layout: FC<object> = () => {
   const { stage } = useStage();

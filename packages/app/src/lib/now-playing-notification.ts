@@ -1,9 +1,8 @@
 import { nativeImage, Notification } from "electron";
 import { Log } from "@/lib/log";
-import { MainIPC } from "@mahiru/ipc/main";
 import { MainWindowManager } from "@/lib/window-manager";
+import { MainPlayer, type NativePlayback } from "@/lib/player";
 import type { NativeImage } from "electron";
-import type { MessageData } from "@mahiru/ipc/types";
 
 /** 固定 identifier：同名通知会在通知中心原地替换，不会按 App 堆叠 */
 const NOTIFICATION_ID = "now-playing";
@@ -12,7 +11,7 @@ const COVER_SIZE = 256;
 /** 等封面的上限；超时先发无图通知，避免横幅明显滞后 */
 const COVER_TIMEOUT_MS = 600;
 
-type TrackMeta = MessageData<"bus_deliver_track_meta">;
+type TrackMeta = NativePlayback;
 type Track = NonNullable<TrackMeta["track"]>;
 
 /**
@@ -35,7 +34,7 @@ export class MainNowPlayingNotification {
     if (process.platform !== "darwin" || this.registered) return;
     this.registered = true;
 
-    MainIPC.MessageChannel.listen("bus_deliver_track_meta", (data) => {
+    MainPlayer.subscribeTrack((data) => {
       void this.handle(data);
     });
   }
@@ -98,7 +97,7 @@ export class MainNowPlayingNotification {
     this.retryTimer = null;
   }
 
-  private static loadCover(picUrl: Nullable<string>) {
+  private static loadCover(picUrl: Optional<string>) {
     if (!picUrl) return Promise.resolve(null);
 
     const url = resolveCoverURL(picUrl);

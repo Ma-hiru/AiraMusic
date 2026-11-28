@@ -60,7 +60,7 @@ const Lyric: FC<object> = () => {
 
   useEffect(() => {
     if (!visible) return;
-    lyricRef.current?.setCurrentTime(player.audio.instance.currentTime * 1000);
+    lyricRef.current?.setCurrentTime(player.audio.currentTime * 1000);
     lyricRef.current?.update(0);
   }, [lyric, player, visible]);
 
@@ -71,14 +71,21 @@ const Lyric: FC<object> = () => {
     let isRunning = false;
 
     const onFrame = (time: number) => {
-      if (!isRunning || player.audio.paused) {
+      if (!isRunning) {
         rafId = null;
+        return;
+      }
+      // 拖动进度条或缓冲时 transport 会短暂离开 playing，paused 变 true。
+      // 这里必须真正停掉循环（isRunning 复位），否则恢复播放时的 play 事件会被
+      // startLoop 的 isRunning 检查挡掉，歌词停在原地不再推进。
+      if (player.audio.paused) {
+        stopLoop();
         return;
       }
       // 如果lastTime === -1 说明是第一次记录时间
       if (lastTime === -1) lastTime = time;
       lyricRef.current?.update(time - lastTime);
-      lyricRef.current?.setCurrentTime(player.audio.instance.currentTime * 1000);
+      lyricRef.current?.setCurrentTime(player.audio.currentTime * 1000);
       lastTime = time;
       rafId = requestAnimationFrame(onFrame);
     };
@@ -98,16 +105,23 @@ const Lyric: FC<object> = () => {
     const loadstart = () => {
       lyricRef.current?.calcLayout();
     };
+    // 暂停时拖动进度条没有帧循环，需要在这里把歌词时间对齐到新位置
+    const seeked = () => {
+      lyricRef.current?.setCurrentTime(player.audio.currentTime * 1000);
+      lyricRef.current?.update(0);
+    };
 
     !player.audio.paused && startLoop();
     player.audio.addEventListener("play", startLoop, { passive: true });
     player.audio.addEventListener("pause", stopLoop, { passive: true });
     player.audio.addEventListener("loadstart", loadstart, { passive: true });
+    player.audio.addEventListener("seeked", seeked);
     return () => {
       stopLoop();
       player.audio.removeEventListener("play", startLoop);
       player.audio.removeEventListener("pause", stopLoop);
       player.audio.removeEventListener("loadstart", loadstart);
+      player.audio.removeEventListener("seeked", seeked);
     };
   }, [player, visible]);
 

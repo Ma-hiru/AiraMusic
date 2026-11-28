@@ -1,12 +1,12 @@
 import { Menu, BrowserWindow } from "electron";
 import { Log } from "@/lib/log";
-import { MainIPC } from "@mahiru/ipc/main";
 import { MainNativeAddon } from "@/lib/native-addon";
 import { MainPathResolver } from "@/lib/path-resolver";
 import { MainWindowPreset } from "@/lib/window-preset";
 import { MainWindowCreator } from "@/lib/window-creator";
 import { MainWindowManager } from "@/lib/window-manager";
-import type { MessageData, TrayCapsuleConfig } from "@mahiru/ipc/types";
+import { MainPlayer, type NativePlayback } from "@/lib/player";
+import type { TrayCapsuleConfig } from "@mahiru/ipc/types";
 import type { MenuLyricEvent, MenuBarLyricWord, DarwinNativeAddon } from "@mahiru/native";
 
 import { TrayUtils } from "./utils";
@@ -17,7 +17,7 @@ import { type MenuLyricLine, resolveMenuLyricLine } from "./menu-lyric";
  * 图标、胶囊底、逐字高亮全部由 `@mahiru/native` 绘制，这里只负责喂数据与响应点击。
  */
 export class DarwinTray extends TrayUtils {
-  private playerBus: Nullable<MessageData<"bus_deliver_track_meta">> = null;
+  private playerBus: Nullable<NativePlayback> = null;
   private readonly trayWin: BrowserWindow;
   private readonly native: Nullable<DarwinNativeAddon>;
   /** 当前已应用的行；null = 尚未应用或已回到空闲标题 */
@@ -26,7 +26,7 @@ export class DarwinTray extends TrayUtils {
   private lyricHandlerRegistered = false;
   /** 最近一次播放进度（秒），切歌/暂停时用它重算行 */
   private currentTime = 0;
-  private progress: Nullable<MessageData<"bus_deliver_track_progress">> = null;
+  private progress: Nullable<{ trackID?: number; currentTime: number }> = null;
 
   constructor() {
     super(null);
@@ -46,14 +46,16 @@ export class DarwinTray extends TrayUtils {
       if (input.key === "Escape") this.hideCustomMenu(this.trayWin);
     });
 
-    const showAppMenu = (playerBus: Nullable<MessageData<"bus_deliver_track_meta">>) => {
+    const showAppMenu = (playerBus: Nullable<NativePlayback>) => {
       this.showRawMenu({
         setMenu: (menu) => Menu.setApplicationMenu(menu),
         getData: () => playerBus
       });
     };
 
-    MainIPC.MessageChannel.listen("bus_deliver_track_meta", (data) => {
+    this.applyIdleTitle();
+    showAppMenu(null);
+    MainPlayer.subscribeTrack((data) => {
       const lyricChanged = data.lyric !== this.playerBus?.lyric;
       const trackChanged = data.track?.id !== this.playerBus?.track?.id;
       this.playerBus = data;
@@ -70,16 +72,13 @@ export class DarwinTray extends TrayUtils {
       this.syncLine();
       this.syncProgress();
     });
-    MainIPC.MessageChannel.listen("bus_deliver_track_progress", (data) => {
+    MainPlayer.subscribeProgress((data) => {
       this.progress = data;
       if (data.trackID !== this.playerBus?.track?.id) return;
       this.currentTime = data.currentTime;
       this.syncLine();
       this.syncProgress();
     });
-
-    this.applyIdleTitle();
-    showAppMenu(null);
   }
 
   /** 应用设置里的胶囊开关与宽度（宽度是歌词视口宽度，胶囊总宽随之变化） */

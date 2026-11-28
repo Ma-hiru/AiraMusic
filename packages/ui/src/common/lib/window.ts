@@ -347,11 +347,7 @@ export class RendererWindow extends Listenable<"react-ready" | RendererWindowEve
     };
     const ok = () => {
       this.focus();
-      finish(() => {
-        resolve();
-        // 窗口就绪后同步主题和曲目信息
-        RendererIPC.MessageChannel.commit("bus_dispatch_update", ["theme", "track-meta"]);
-      });
+      finish();
     };
     const abort = () => {
       finish(() => {

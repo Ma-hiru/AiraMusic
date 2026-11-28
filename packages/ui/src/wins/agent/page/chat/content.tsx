@@ -17,9 +17,9 @@ import {
   LoaderCircle,
   MessageSquarePlus
 } from "lucide-react";
-import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useListenable } from "@/common/hooks/use-listenable";
 import { NeteaseNetworkImage } from "@/common/netease/models";
+import { RendererPlayerView } from "@/common/player/view_rust";
 import { useScrollAutoHide } from "@/common/hooks/use-scroll-auto-hide";
 import RendererImageConstants from "@/common/constants/image";
 import NeteaseImage from "@/common/components/display/image/netease-image";
@@ -98,17 +98,13 @@ const ChatContent: FC<ChatContentProps> = ({
   const lastScrollTopRef = useRef(0);
   useScrollAutoHide(scrollRef, 700);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
-  const trackMetaBus = useListenable(RendererIPCMessageBus.trackMeta);
+  const trackMetaBus = useListenable(RendererPlayerView.trackMeta);
   const currentTrack = trackMetaBus.data?.track;
   const timeline = useMemo(
     () => buildTimeline(messages, running, recovering, runningRunID),
     [messages, running, recovering, runningRunID]
   );
   const empty = !timeline.length && !recovering && !running;
-
-  useEffect(() => {
-    RendererIPCMessageBus.updater.deliver("track-meta", "main");
-  }, []);
 
   const updateScrollState = useCallback(() => {
     const container = scrollRef.current;

@@ -112,7 +112,7 @@ vi.mock("@/common/hooks/use-listenable", async () => {
 vi.mock("@/common/hooks/use-audio-output", () => ({ useAudioOutput: () => mocks.output }));
 vi.mock("@/wins/main/hooks/use-agent-tool-handle", () => ({ useAgentToolHandle: vi.fn() }));
 vi.mock("@/wins/main/hooks/use-tray-capsule-bridge", () => ({ useTrayCapsuleBridge: vi.fn() }));
-vi.mock("@/wins/main/lib/handle", () => ({ default: { usePlayer: () => mocks.player } }));
+vi.mock("@/wins/main/lib/handle_browser", () => ({ default: { usePlayer: () => mocks.player } }));
 
 function Page() {
   const location = useLocation();

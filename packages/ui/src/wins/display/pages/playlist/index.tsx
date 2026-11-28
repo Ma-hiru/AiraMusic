@@ -2,9 +2,9 @@ import { useLocation } from "react-router-dom";
 import { memo, useRef, type FC, useEffect } from "react";
 import { useUser } from "@/common/store/user";
 import { RoutePathDisplay } from "@/common/routes";
-import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { RendererModified } from "@/common/lib/modified";
 import { useListenable } from "@/common/hooks/use-listenable";
+import { RendererPlayerView } from "@/common/player/view_rust";
 import { scrollActionsAtom } from "@/wins/display/atoms/layout";
 import { playlistMarkId } from "@/common/utils/playlist-mark-id";
 import { useRouterActive } from "@/common/hooks/use-router-active";
@@ -21,7 +21,7 @@ import Playlist, { type PlaylistRef } from "@/common/components/page/playlist-sw
 const PlaylistDisplay: FC<object> = () => {
   const user = useUser();
   const playlistRef = useRef<Nullable<PlaylistRef>>(null);
-  const trackMetaBus = useListenable(RendererIPCMessageBus.trackMeta);
+  const trackMetaBus = useListenable(RendererPlayerView.trackMeta);
   const { heartManager, playableManager } = useUserTrackManager();
   const { id, source, scope } = RoutePathDisplay.playlist.parseQuery(useLocation());
   const playlistID = source === "like" ? (user?.likedPlaylist.id ?? 0) : Number(id);

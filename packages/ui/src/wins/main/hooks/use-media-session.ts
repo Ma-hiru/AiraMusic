@@ -2,7 +2,7 @@ import { useRef, useEffect, useLayoutEffect } from "react";
 import { NeteaseImageSize } from "@/common/enum";
 import { RendererCache } from "@/common/lib/cache";
 import { NeteaseURL } from "@/common/netease/models";
-import RendererPlayerHandle from "@/wins/main/lib/handle";
+import RendererPlayerHandle from "@/wins/main/lib/handle_browser";
 
 export function useMediaSession(props: {
   play: NormalFunc<any>;

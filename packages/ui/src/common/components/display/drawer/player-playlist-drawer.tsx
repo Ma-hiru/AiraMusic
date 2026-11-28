@@ -3,7 +3,9 @@ import { SquareArrowOutUpRight } from "lucide-react";
 import { useListenable } from "@/common/hooks/use-listenable";
 import IconButton from "@/common/components/data-input/icon-button";
 import PlayListQueue, { type PlayListQueueProps } from "@/common/components/page/play-list/queue";
-import type RendererPlayer from "@/common/player/core";
+import type RustPlayer from "@/common/player";
+import type BrowserPlayer from "@/common/player/core";
+type RendererPlayer = RustPlayer | BrowserPlayer;
 import type { NeteaseTrackRecord } from "@/common/netease/models";
 
 import AppDrawer from "./use";

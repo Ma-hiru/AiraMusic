@@ -8,6 +8,7 @@ export default class ProxyService extends MainChildEntry<ProxyParentMessage, Pro
   readonly ncmPort: number;
   readonly storePort: number;
   readonly staticUIDir: string;
+  private playerPortReady?: (port: number) => void;
 
   constructor(props: {
     port: number;
@@ -46,8 +47,29 @@ export default class ProxyService extends MainChildEntry<ProxyParentMessage, Pro
     return { type: "stop" };
   }
 
+  setPlayerPort(port: number) {
+    const child = this.child;
+    if (!child) throw new Error("本地代理尚未启动");
+    return new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.playerPortReady = undefined;
+        reject(new Error("本地代理未确认音频服务端口"));
+      }, 5000);
+      this.playerPortReady = (readyPort) => {
+        if (readyPort !== port) return;
+        clearTimeout(timer);
+        this.playerPortReady = undefined;
+        resolve();
+      };
+      child.postMessage({ type: "playerPort", port } satisfies ProxyParentMessage);
+    });
+  }
+
   protected override handleChildMessage(message: Exclude<ProxyChildMessage, ResultMessage>) {
     switch (message.type) {
+      case "playerPortReady":
+        this.playerPortReady?.(message.port);
+        break;
       case "log":
         this.logger("debug", `[${message.payload.type}] ${message.payload.text}`);
         break;

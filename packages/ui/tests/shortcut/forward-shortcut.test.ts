@@ -4,11 +4,15 @@ import { RendererIPCMessageBus } from "@mahiru/ui/common/lib/bus";
 import { RendererShortcutConstants } from "@mahiru/ui/common/constants/shortcut";
 import { useShortcutForwarder } from "@mahiru/ui/common/hooks/use-shortcut-forwarder";
 
+const { playbackShortcut } = vi.hoisted(() => ({ playbackShortcut: vi.fn() }));
+vi.mock("@/common/player/view_rust", () => ({ playbackShortcut }));
+
 const send = vi.mocked(RendererIPC.MessageChannel.send);
 const forwardedActions = () =>
   send.mock.calls
     .filter(([type]) => type === "bus_dispatch_shortcut")
     .map(([, , action]) => action);
+const playerActions = () => playbackShortcut.mock.calls.map(([action]) => action);
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
@@ -17,14 +21,14 @@ it("forwards only keys bound to a shortcut in the current settings", () => {
   renderHook(() => useShortcutForwarder());
 
   fireEvent.keyDown(window, { key: " ", code: "Space" });
-  expect(forwardedActions()).toEqual(["playToggle"]);
-  expect(send).toHaveBeenLastCalledWith("bus_dispatch_shortcut", "main", "playToggle");
+  expect(playerActions()).toEqual(["playToggle"]);
+  expect(forwardedActions()).toEqual([]);
 
-  send.mockClear();
+  playbackShortcut.mockClear();
   for (const key of ["a", "Enter", "Escape", "Tab", "F5"]) {
     fireEvent.keyDown(window, { key, code: `Key${key.toUpperCase()}` });
   }
-  expect(forwardedActions()).toEqual([]);
+  expect(playerActions()).toEqual([]);
 });
 
 it("maps configured bindings to their own actions and keeps the native default", () => {
@@ -58,11 +62,11 @@ it.each([
 
   fireEvent.keyDown(editor, { key: " ", code: "Space", bubbles: true });
 
-  expect(forwardedActions()).toEqual([]);
+  expect(playerActions()).toEqual([]);
   editor.remove();
 
   fireEvent.keyDown(window, { key: " ", code: "Space" });
-  expect(forwardedActions()).toEqual(["playToggle"]);
+  expect(playerActions()).toEqual(["playToggle"]);
 });
 
 it("ignores composition input and events already handled by the page", () => {
@@ -78,7 +82,7 @@ it("ignores composition input and events already handled by the page", () => {
   handled.preventDefault();
   fireEvent(window, handled);
 
-  expect(forwardedActions()).toEqual([]);
+  expect(playerActions()).toEqual([]);
 });
 
 it("stays silent when disabled and stops forwarding after unmount", () => {
@@ -87,15 +91,15 @@ it("stays silent when disabled and stops forwarding after unmount", () => {
     { initialProps: { enabled: false } }
   );
   fireEvent.keyDown(window, { key: " ", code: "Space" });
-  expect(forwardedActions()).toEqual([]);
+  expect(playerActions()).toEqual([]);
 
   rerender({ enabled: true });
   fireEvent.keyDown(window, { key: " ", code: "Space" });
-  expect(forwardedActions()).toEqual(["playToggle"]);
+  expect(playerActions()).toEqual(["playToggle"]);
 
   unmount();
   fireEvent.keyDown(window, { key: " ", code: "Space" });
-  expect(forwardedActions()).toEqual(["playToggle"]);
+  expect(playerActions()).toEqual(["playToggle"]);
 });
 
 it("skips windows that execute shortcuts themselves or have no player context", () => {

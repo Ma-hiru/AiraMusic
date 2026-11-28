@@ -10,6 +10,8 @@ import PlayListControl from "@mahiru/ui/wins/display/pages/layout/play-list-cont
 import type { MessageData } from "@mahiru/ipc/types";
 import type { PlayListQueueProps } from "@mahiru/ui/common/components/page/play-list";
 
+type Queue = { markId: string; position: number; list: NeteaseTrackRecord[] };
+
 const mocks = vi.hoisted(() => {
   const channel = <T,>() => ({
     data: null as T | null,
@@ -27,8 +29,7 @@ const mocks = vi.hoisted(() => {
   const focusListeners = new Set<() => void>();
   return {
     bus: {
-      playList: channel<MessageData<"bus_deliver_play_list">>(),
-      playListPosition: channel<MessageData<"bus_deliver_play_list_position">>(),
+      playList: channel<Queue>(),
       trackMeta: channel<MessageData<"bus_deliver_track_meta">>(),
       progress: channel<MessageData<"bus_deliver_track_progress">>(),
       history: channel<MessageData<"bus_deliver_history">>(),
@@ -49,6 +50,24 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("@/common/lib/bus", () => ({ RendererIPCMessageBus: mocks.bus }));
+vi.mock("@/common/player/view_rust", () => ({
+  RendererPlayerView: mocks.bus,
+  playlistAction: mocks.bus.playlistAction.deliver
+}));
+vi.mock("@/common/player", () => {
+  const queue = mocks.bus.playList;
+  const player = {
+    playlist: {
+      addListener: queue.addListener.bind(queue),
+      list: () => queue.data?.list ?? [],
+      pos: () => queue.data?.position ?? -1
+    },
+    get current() {
+      return { track: NeteaseTrackRecord.fromRecordObject(mocks.bus.trackMeta.data?.track) };
+    }
+  };
+  return { getRendererPlayer: () => player };
+});
 vi.mock("@/common/lib/window", () => ({
   RendererWindow: {
     current: { addEventListener: mocks.focusSubscription },
@@ -115,19 +134,10 @@ const record = (
 });
 const first = record(1, "First");
 const second = record(2, "Second", "album");
-const snapshot = (
-  list = [first, second],
-  position = 0,
-  version = 1,
-  sequence = 1,
-  senderId = "main-sender"
-) => ({
-  list: structuredClone(list),
+const snapshot = (list = [first, second], position = 0, markId = "full-queue"): Queue => ({
+  list: list.map(NeteaseTrackRecord.fromRecordObject),
   position,
-  markId: "full-queue",
-  senderId,
-  version,
-  sequence
+  markId
 });
 const latestQueue = () => mocks.queueRender.mock.lastCall?.[0] as PlayListQueueProps;
 
@@ -157,7 +167,6 @@ function setup(element = <HookHarness />, path = RoutePathDisplay.album as strin
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.bus.playList.data = snapshot();
-  mocks.bus.playListPosition.data = null;
   mocks.bus.trackMeta.data = {
     track: structuredClone(first),
     status: "paused",
@@ -243,13 +252,7 @@ it("updates the active position without rebuilding received records", () => {
   const view = setup();
   const originalTracks = latestQueue().tracks;
   act(() => {
-    mocks.bus.playListPosition.publish({
-      version: 1,
-      markId: "full-queue",
-      senderId: "main-sender",
-      position: 1,
-      sequence: 2
-    });
+    mocks.bus.playList.publish({ ...mocks.bus.playList.data!, position: 1 });
     mocks.bus.trackMeta.publish({ ...mocks.bus.trackMeta.data!, track: structuredClone(second) });
   });
   expect(view.getByLabelText("当前位置")).toHaveTextContent("1");
@@ -259,96 +262,33 @@ it("updates the active position without rebuilding received records", () => {
   expect(latestQueue().tracks[1]).toBe(originalTracks[1]);
 });
 
-it("ignores positions from a previous list version or another queue scope", () => {
+it("shows the new order and current position from a single queue snapshot", () => {
+  const view = setup();
+  act(() => mocks.bus.playList.publish(snapshot([second, first], 1, "reordered")));
+  expect(view.getByLabelText("当前位置")).toHaveTextContent("1");
+  expect(latestQueue().tracks.map((track) => track.id)).toEqual([2, 1]);
+});
+
+it("clears the active row and entries after an account switches to an empty queue", () => {
   const view = setup();
   act(() => {
-    mocks.bus.playListPosition.publish({
-      version: 1,
-      markId: "full-queue",
-      senderId: "main-sender",
-      position: 1,
-      sequence: 2
-    });
+    mocks.bus.playList.publish(snapshot([], -1, "guest"));
+    mocks.bus.trackMeta.publish({ ...mocks.bus.trackMeta.data!, track: null });
   });
-  expect(view.getByLabelText("当前位置")).toHaveTextContent("1");
-
-  act(() => mocks.bus.playList.publish(snapshot([second, first], 0, 2, 3)));
-  expect(view.getByLabelText("当前位置")).toHaveTextContent("0");
-  const currentTracks = latestQueue().tracks;
-  for (const position of [
-    { version: 1, markId: "full-queue", senderId: "main-sender", position: 1, sequence: 2 },
-    { version: 2, markId: "other-queue", senderId: "main-sender", position: 1, sequence: 4 }
-  ]) {
-    act(() => mocks.bus.playListPosition.publish(position));
-    expect(view.getByLabelText("当前位置")).toHaveTextContent("0");
-    expect(latestQueue().tracks).toBe(currentTracks);
-  }
-
-  act(() =>
-    mocks.bus.playListPosition.publish({
-      version: 2,
-      markId: "full-queue",
-      senderId: "main-sender",
-      position: 1,
-      sequence: 5
-    })
-  );
-  expect(view.getByLabelText("当前位置")).toHaveTextContent("1");
-  expect(latestQueue().tracks).toBe(currentTracks);
+  expect(view.getByLabelText("当前位置")).toHaveTextContent("-1");
+  expect(view.getByLabelText("当前歌曲")).toHaveTextContent("无");
+  expect(latestQueue().tracks).toEqual([]);
 });
 
-it("orders full refreshes and position updates from the same queue by their sequence", () => {
+it("uses a replacement snapshot after the player service reconnects", () => {
   const view = setup();
-  const previous = {
-    version: 1,
-    markId: "full-queue",
-    senderId: "main-sender",
-    position: 1,
-    sequence: 2
-  };
-  act(() => mocks.bus.playListPosition.publish(previous));
-  expect(view.getByLabelText("当前位置")).toHaveTextContent("1");
-
-  act(() => mocks.bus.playList.publish(snapshot([first, second], 0, 1, 3)));
+  act(() => {
+    mocks.bus.playList.publish(snapshot([second], 0, "restored"));
+    mocks.bus.trackMeta.publish({ ...mocks.bus.trackMeta.data!, track: second });
+  });
   expect(view.getByLabelText("当前位置")).toHaveTextContent("0");
-  act(() => mocks.bus.playListPosition.publish(previous));
-  expect(view.getByLabelText("当前位置")).toHaveTextContent("0");
-
-  act(() => mocks.bus.playListPosition.publish({ ...previous, sequence: 4 }));
-  expect(view.getByLabelText("当前位置")).toHaveTextContent("1");
-  act(() => mocks.bus.playList.publish(snapshot([first, second], 0, 1, 3)));
-  expect(view.getByLabelText("当前位置")).toHaveTextContent("1");
-});
-
-it("uses a reloaded sender's snapshot despite a higher cached sequence from the old sender", () => {
-  const view = setup();
-  const previous = {
-    version: 1,
-    markId: "full-queue",
-    senderId: "main-sender",
-    position: 1,
-    sequence: 500
-  };
-  act(() => mocks.bus.playListPosition.publish(previous));
-  expect(view.getByLabelText("当前位置")).toHaveTextContent("1");
-
-  act(() => mocks.bus.playList.publish(snapshot([first, second], 0, 1, 1, "reloaded-main")));
-  expect(view.getByLabelText("当前位置")).toHaveTextContent("0");
-  const tracks = latestQueue().tracks;
-  act(() => mocks.bus.playListPosition.publish({ ...previous, sequence: 501 }));
-  expect(view.getByLabelText("当前位置")).toHaveTextContent("0");
-
-  act(() =>
-    mocks.bus.playListPosition.publish({
-      version: 1,
-      markId: "full-queue",
-      senderId: "reloaded-main",
-      position: 1,
-      sequence: 2
-    })
-  );
-  expect(view.getByLabelText("当前位置")).toHaveTextContent("1");
-  expect(latestQueue().tracks).toBe(tracks);
+  expect(view.getByLabelText("当前歌曲")).toHaveTextContent("Second");
+  expect(latestQueue().tracks.map((track) => track.id)).toEqual([2]);
 });
 
 it("updates progress independently of queue reconstruction", () => {
@@ -360,19 +300,10 @@ it("updates progress independently of queue reconstruction", () => {
   expect(mocks.queueRender).toHaveBeenCalledTimes(renders);
 });
 
-it("requests fresh data on enter and focus, then releases inactive and unmounted subscriptions", async () => {
+it("subscribes to playback from the local facade and releases inactive and unmounted listeners", async () => {
   const view = setup(<ActiveHookHarness />);
-  const expected = ["play-list", "track-meta", "track-progress"];
-  expect(mocks.bus.updater.deliver.mock.calls.map(([type]) => type)).toEqual(expected);
-  act(() => {
-    for (const callback of mocks.focusListeners) callback();
-  });
-  expect(mocks.bus.updater.deliver.mock.calls.map(([type]) => type)).toEqual([
-    ...expected,
-    ...expected
-  ]);
+  expect(mocks.bus.updater.deliver).not.toHaveBeenCalled();
   expect(mocks.bus.playList.listeners.size).toBe(1);
-  expect(mocks.bus.playListPosition.listeners.size).toBe(1);
   expect(mocks.bus.trackMeta.listeners.size).toBe(1);
   expect(mocks.bus.progress.listeners.size).toBe(1);
 
@@ -380,18 +311,16 @@ it("requests fresh data on enter and focus, then releases inactive and unmounted
     await view.router.navigate("/inactive");
   });
   expect(mocks.bus.playList.listeners.size).toBe(0);
-  expect(mocks.bus.playListPosition.listeners.size).toBe(0);
   expect(mocks.bus.trackMeta.listeners.size).toBe(0);
   expect(mocks.bus.progress.listeners.size).toBe(0);
   expect(mocks.focusListeners.size).toBe(0);
-  expect(mocks.bus.updater.deliver).toHaveBeenCalledTimes(6);
+  expect(mocks.bus.updater.deliver).not.toHaveBeenCalled();
   await act(async () => {
     await view.router.navigate(RoutePathDisplay.album);
   });
-  expect(mocks.bus.updater.deliver).toHaveBeenCalledTimes(9);
+  expect(mocks.bus.playList.listeners.size).toBe(1);
   view.unmount();
   expect(mocks.bus.playList.listeners.size).toBe(0);
-  expect(mocks.bus.playListPosition.listeners.size).toBe(0);
   expect(mocks.bus.progress.listeners.size).toBe(0);
   expect(mocks.focusListeners.size).toBe(0);
 });

@@ -1,5 +1,5 @@
 import { memo, type FC } from "react";
-import { Dock, Gauge, Sparkles, AudioLines, AudioWaveform } from "lucide-react";
+import { Dock, Gauge, Sparkles, AudioLines, MemoryStick, AudioWaveform } from "lucide-react";
 import { NeteaseSettings, type NeteaseSettingsModel } from "@/common/netease/models";
 import Card from "@/common/components/layout/card";
 import RangeRow from "@/common/components/page/settings/content/range-row";
@@ -15,6 +15,20 @@ export interface PerformanceSettings {
 const Performance: FC<PerformanceSettings> = ({ data, patchSettings }) => {
   return (
     <Card title="性能" Icon={Gauge} subTitle="Performance">
+      <ToggleRow
+        title="省内存模式"
+        icon={MemoryStick}
+        checked={data.memorySaveMode}
+        description="主窗口隐藏 10 秒后自动关闭以释放内存，播放不受影响，再次从托盘或其他窗口打开时自动重建"
+        onClick={() =>
+          patchSettings({
+            performance: {
+              ...data,
+              memorySaveMode: !data.memorySaveMode
+            }
+          })
+        }
+      />
       <ToggleRow
         icon={Dock}
         title="播放栏频谱"

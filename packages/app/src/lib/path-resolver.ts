@@ -58,6 +58,12 @@ export class MainPathResolver {
 
   static agentDataDir = this.appUserDataJoin("agent-service");
 
+  static playerBinaryPath = isDev
+    ? this.appPathJoin("../player", process.platform === "win32" ? "player.exe" : "player")
+    : this.appResourcePathJoin("bin", process.platform === "win32" ? "player.exe" : "player");
+
+  static playerDataDir = this.appUserDataJoin("player-service");
+
   static nativeTaskbarAddonPath = isDev
     ? this.appPathJoin("../native/index.node")
     : this.appResourcePathJoin("native", "index.node");

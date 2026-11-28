@@ -71,6 +71,10 @@
       {
         "from": "packages/agent/agent",
         "to": "bin/agent"
+      },
+      {
+        "from": "packages/player/player",
+        "to": "bin/player"
       }
     ]
   },
@@ -98,6 +102,10 @@
       {
         "from": "packages/agent/agent",
         "to": "bin/agent"
+      },
+      {
+        "from": "packages/player/player",
+        "to": "bin/player"
       }
     ]
   },
@@ -124,6 +132,10 @@
       {
         "from": "packages/agent/agent.exe",
         "to": "bin/agent.exe"
+      },
+      {
+        "from": "packages/player/player.exe",
+        "to": "bin/player.exe"
       }
     ]
   },

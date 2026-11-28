@@ -1,13 +1,13 @@
 import { useEffect, type RefObject } from "react";
-import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useLatestRef } from "@/common/hooks/use-latest-ref";
 import { useListenable } from "@/common/hooks/use-listenable";
+import { RendererPlayerView } from "@/common/player/view_rust";
 import { useWindowVisible } from "@/common/hooks/use-window-visible";
 import type { LyricRef } from "@/common/components/display/lyric";
 
 export function useLyricSyncFromBus(lyricRef: RefObject<Nullable<LyricRef>>) {
-  const trackMetaBus = useListenable(RendererIPCMessageBus.trackMeta);
-  const progressBus = useListenable(RendererIPCMessageBus.progress);
+  const trackMetaBus = useListenable(RendererPlayerView.trackMeta);
+  const progressBus = useListenable(RendererPlayerView.progress);
   const trackMetaBusRef = useLatestRef({ trackMetaBus });
   const visible = useWindowVisible();
 

@@ -7,7 +7,7 @@ import { NeteaseTrackRecord } from "@/common/netease/models";
 import { NeteaseServicesPlaylist } from "@/common/netease/services";
 import { intelligenceModeAtom, intelligenceSessionAtom } from "@/wins/main/atoms/track";
 import AppToast from "@/common/components/display/toast";
-import RendererPlayerHandle from "@/wins/main/lib/handle";
+import RendererPlayerHandle from "@/wins/main/lib/handle_browser";
 
 /** 刷新阈值 */
 const REFILL_THRESHOLD = 3;

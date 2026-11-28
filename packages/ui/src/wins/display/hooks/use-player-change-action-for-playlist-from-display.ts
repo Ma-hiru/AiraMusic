@@ -3,6 +3,7 @@ import { RendererWindow } from "@/common/lib/window";
 import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useLatestRef } from "@/common/hooks/use-latest-ref";
 import { NeteaseTrackRecord } from "@/common/netease/models";
+import { playlistAction, RendererPlayerView } from "@/common/player/view_rust";
 import AppToast from "@/common/components/display/toast";
 
 /** 从多窗口页面触发播放器变更 */
@@ -26,7 +27,7 @@ export function usePlayerChangeActionForPlaylistFromDisplay(props: {
           ? propsRef.current.markId()
           : propsRef.current.markId;
 
-      RendererIPCMessageBus.playlistAction.deliver({
+      playlistAction({
         markId,
         type: "replacePlaylistAndPlay",
         sourceType: track.sourceName,
@@ -37,7 +38,7 @@ export function usePlayerChangeActionForPlaylistFromDisplay(props: {
         detailType: propsRef.current.detailType
       });
 
-      const current_id = RendererIPCMessageBus.trackMeta.data?.playlistMarkId;
+      const current_id = RendererPlayerView.trackMeta.data?.playlistMarkId;
       if (!current_id) loadingTips();
       else if (current_id !== markId && lastCurrentMarkId.current !== current_id) {
         window.setTimeout(() => {
@@ -53,7 +54,7 @@ export function usePlayerChangeActionForPlaylistFromDisplay(props: {
 
   const addTrackToPlaylistNext = useCallback((track: NeteaseTrackRecord) => {
     if (!track) return;
-    RendererIPCMessageBus.playlistAction.deliver({
+    playlistAction({
       type: "addToPlaylistNext",
       sourceType: track.sourceName,
       sourceID: track.sourceID,
@@ -63,7 +64,7 @@ export function usePlayerChangeActionForPlaylistFromDisplay(props: {
 
   const addTrackToPlaylistLast = useCallback((track: NeteaseTrackRecord) => {
     if (!track) return;
-    RendererIPCMessageBus.playlistAction.deliver({
+    playlistAction({
       type: "addToPlaylistLast",
       sourceType: track.sourceName,
       sourceID: track.sourceID,
@@ -85,7 +86,7 @@ export function usePlayerChangeActionForPlaylistFromDisplay(props: {
     const { sourceID, detailType, sourceType } = propsRef.current;
     if (!tracks || !tracks[0]) return;
     loadingTips();
-    RendererIPCMessageBus.playlistAction.deliver({
+    playlistAction({
       sourceID,
       sourceType,
       detailType,
@@ -101,7 +102,7 @@ export function usePlayerChangeActionForPlaylistFromDisplay(props: {
     const { sourceID, sourceType } = propsRef.current;
     if (!tracks || !tracks[0]) return;
     loadingTips();
-    RendererIPCMessageBus.playlistAction.deliver({
+    playlistAction({
       sourceID,
       sourceType,
       type: "addListToPlaylistEnd",

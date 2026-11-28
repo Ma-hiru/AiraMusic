@@ -1,0 +1,35 @@
+{
+  "name": "@mahiru/player",
+  "type": "module",
+  "version": "1.0.0",
+  "main": "index.ts",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./index.ts",
+      "default": "./index.ts"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./browser.ts",
+      "default": "./browser.ts"
+    }
+  },
+  "files": [
+    "/player",
+    "/player.exe",
+    "dist",
+    "index.ts",
+    "browser.ts",
+    "src-ts"
+  ],
+  "scripts": {
+    "build": "cargo build --locked --release && yarn run -T tsgo -b && yarn run -T tsx scripts/copy.ts",
+    "clean:dist": "yarn run -T rimraf dist player player.exe",
+    "clean:cargo": "cargo clean",
+    "lint": "cargo fmt --all && cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "lint:check": "cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "test:rust": "cargo test --locked --workspace --all-targets"
+  }
+}

@@ -1,13 +1,12 @@
 import { memo, useRef, type FC, useMemo, useEffect, useCallback } from "react";
 import { RoutePathDisplay } from "@/common/routes";
-import { RendererWindow } from "@/common/lib/window";
-import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useLatestRef } from "@/common/hooks/use-latest-ref";
 import { useListenable } from "@/common/hooks/use-listenable";
 import { NeteaseHistoryRecord } from "@/common/netease/models";
 import { scrollActionsAtom } from "@/wins/display/atoms/layout";
 import { useRouterActive } from "@/common/hooks/use-router-active";
 import { useUserTrackManager } from "@/common/hooks/use-user-track-manager";
+import { playlistAction, RendererPlayerView } from "@/common/player/view_rust";
 import { useTrackAddToPlaylist } from "@/common/hooks/use-track-add-to-playlist";
 import { useDisplayTitleRegister } from "@/wins/display/hooks/use-display-title";
 import { useDisplayPageAction } from "@/wins/display/hooks/use-display-page-action";
@@ -19,16 +18,10 @@ import type { TrackListClickFunc } from "@/common/components/display/track_list"
 
 const HistoryDisplay: FC<object> = () => {
   const historyRef = useRef<Nullable<HistoryRef>>(null);
-  const trackMetaBus = useListenable(RendererIPCMessageBus.trackMeta);
-  const historyBus = useListenable(RendererIPCMessageBus.history);
+  const trackMetaBus = useListenable(RendererPlayerView.trackMeta);
+  const historyBus = useListenable(RendererPlayerView.history);
   const routerActive = useRouterActive(RoutePathDisplay, "history");
   const { heartManager, playableManager } = useUserTrackManager();
-
-  // 进入页面或聚焦时请求 main 窗口推送最新历史
-  useEffect(() => {
-    fetchHistory();
-    return RendererWindow.current.addEventListener("focus", fetchHistory);
-  }, []);
 
   const historyList = useMemo(
     () => (historyBus.data?.list ?? []).map(NeteaseHistoryRecord.fromHistoryObject),
@@ -49,7 +42,7 @@ const HistoryDisplay: FC<object> = () => {
     (track) => {
       const tracks = historyListRef.current;
       if (!tracks.length) return;
-      RendererIPCMessageBus.playlistAction.deliver({
+      playlistAction({
         type: "replacePlaylistAndPlay",
         sourceType: "other",
         detailType: "history",
@@ -103,5 +96,3 @@ const HistoryDisplay: FC<object> = () => {
 };
 
 export default memo(HistoryDisplay);
-
-const fetchHistory = () => RendererIPCMessageBus.updater.deliver("history");

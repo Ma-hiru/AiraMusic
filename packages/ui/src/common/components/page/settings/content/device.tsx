@@ -1,7 +1,6 @@
 import { cx } from "@emotion/css";
 import { Check, Monitor, ChevronDown } from "lucide-react";
 import { memo, useRef, type FC, useMemo, useState, useEffect, useCallback } from "react";
-import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useScrollAutoHide } from "@/common/hooks/use-scroll-auto-hide";
 import Card from "@/common/components/layout/card";
 
@@ -52,10 +51,6 @@ const Device: FC<DeviceProps> = ({ output, updateOutput }) => {
   useEffect(() => {
     if (output.views.length === 0) setOpened(false);
   }, [output.views.length]);
-  useEffect(() => {
-    RendererIPCMessageBus.updater.deliver("output");
-  }, []);
-
   return (
     <Card title="播放设备" Icon={Monitor} subTitle="Devices">
       <div

@@ -5,39 +5,12 @@ import type { ReactNode } from "react";
 const mocks = vi.hoisted(() => ({
   openDisplay: vi.fn(() => Promise.resolve()),
   deliverDisplay: vi.fn(),
-  playlistResultListener: undefined as
-    | undefined
-    | ((result: { ok: boolean; error?: string; requestID: string }) => void),
-  deliverPlaylist: vi.fn((action: { requestID?: string }) => {
-    if (!action.requestID) return;
-    queueMicrotask(() =>
-      mocks.playlistResultListener?.({ requestID: action.requestID!, ok: true })
-    );
-  }),
+  deliverPlaylist: vi.fn(async () => {}),
   showToast: vi.fn(),
   loadTrack: vi.fn()
 }));
 
-vi.mock("@mahiru/ipc/renderer", () => ({
-  RendererIPC: {
-    MessageChannel: {
-      listen: vi.fn(
-        (
-          _channel: string,
-          _target: string,
-          listener: (result: { ok: boolean; error?: string; requestID: string }) => void
-        ) => {
-          mocks.playlistResultListener = listener;
-          return () => {
-            if (mocks.playlistResultListener === listener) {
-              mocks.playlistResultListener = undefined;
-            }
-          };
-        }
-      )
-    }
-  }
-}));
+vi.mock("@/common/player/view_rust", () => ({ runPlaylistAction: mocks.deliverPlaylist }));
 
 vi.mock("@/common/lib/window", () => ({
   RendererWindow: {
@@ -102,7 +75,6 @@ const track = {
 describe("Agent 富内容", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.playlistResultListener = undefined;
     mocks.loadTrack.mockResolvedValue(track);
   });
 
@@ -114,8 +86,7 @@ describe("Agent 富内容", () => {
     expect(mocks.deliverPlaylist).toHaveBeenCalledWith(
       expect.objectContaining({
         type: "playTrack",
-        trackID: 123,
-        requestID: expect.any(String)
+        trackID: 123
       })
     );
   });
@@ -135,8 +106,7 @@ describe("Agent 富内容", () => {
         type: "addToPlaylistNext",
         trackID: 123,
         sourceID: 0,
-        sourceType: "other",
-        requestID: expect.any(String)
+        sourceType: "other"
       })
     );
     await waitFor(() =>

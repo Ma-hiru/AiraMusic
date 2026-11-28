@@ -1,7 +1,6 @@
-import { useRef, useEffect, useCallback, type RefObject } from "react";
-import { RendererWindow } from "@/common/lib/window";
-import { RendererIPCMessageBus } from "@/common/lib/bus";
+import { useRef, useCallback, type RefObject } from "react";
 import { useListenable } from "@/common/hooks/use-listenable";
+import { RendererPlayerView } from "@/common/player/view_rust";
 import { playlistMarkId } from "@/common/utils/playlist-mark-id";
 import { useUserTrackManager } from "@/common/hooks/use-user-track-manager";
 import { useTrackAddToPlaylist } from "@/common/hooks/use-track-add-to-playlist";
@@ -35,7 +34,7 @@ export function useDisplaySearch({
 } {
   const innerRef = useRef<SearchRef>(null);
   const searchRef = externalRef ?? innerRef;
-  const trackMetaBus = useListenable(RendererIPCMessageBus.trackMeta, !active);
+  const trackMetaBus = useListenable(RendererPlayerView.trackMeta, !active);
   const { heartManager, playableManager } = useUserTrackManager();
   const { jumpAlbumDisplay, jumpArtistDisplay, jumpPlaylistDisplay } =
     useArtistOrAlbumDisplayJump();
@@ -48,14 +47,6 @@ export function useDisplaySearch({
       markId: () => playlistMarkId({ type: "search", keyword: searchRef.current?.currentKeyword })
     });
   const { addTrackToPlaylist } = useTrackAddToPlaylist();
-
-  // 与队列、足迹一致：激活时主动拉一次快照，避免窗口启动早于 main 推送时高亮为空。
-  useEffect(() => {
-    if (!active) return;
-    const request = () => RendererIPCMessageBus.updater.deliver("track-meta");
-    request();
-    return RendererWindow.current.addEventListener("focus", request);
-  }, [active]);
 
   const onClickAlbum = useCallback(
     (id: number) => {

@@ -2,10 +2,15 @@ import { memo, useState, useEffect } from "react";
 import { RendererFormat } from "@/common/lib/format";
 import type RendererPlayerAudio from "@/common/player/audio";
 
-const formatProgress = (audio: RendererPlayerAudio) =>
+type ProgressAudio = Pick<
+  RendererPlayerAudio,
+  "progress" | "addEventListener" | "removeEventListener"
+>;
+
+const formatProgress = (audio: ProgressAudio) =>
   `${RendererFormat.duration(audio.progress.currentTime, "s")}/${RendererFormat.duration(audio.progress.duration, "s")}`;
 
-const CurrentTrackProgress = ({ audio }: { audio: RendererPlayerAudio }) => {
+const CurrentTrackProgress = ({ audio }: { audio: ProgressAudio }) => {
   const [progress, setProgress] = useState(() => formatProgress(audio));
 
   useEffect(() => {

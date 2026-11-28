@@ -54,7 +54,7 @@ export class MainAgentTool {
         )
     });
   }
-  private static async requestRendererTool(
+  static async requestRendererTool(
     options: Pick<
       RendererToolOptions<z.ZodObject>,
       "name" | "risk" | "timeoutMs" | "commitUnknownOnTimeout"

@@ -1,17 +1,15 @@
 import { cx } from "@emotion/css";
-import { useAtom, useSetAtom, useAtomValue } from "jotai";
+import { useSetAtom } from "jotai";
 import { Trash2, ListMusic, HeartPulse } from "lucide-react";
 import { memo, type FC, useEffect, useCallback, startTransition, type WheelEvent } from "react";
 import { RendererWindow } from "@/common/lib/window";
 import { useUpdate } from "@/common/hooks/use-update";
-import { NeteaseAPITrack } from "@/common/netease/api";
 import { playModalAtom } from "@/wins/main/atoms/layout";
 import { useLatestRef } from "@/common/hooks/use-latest-ref";
 import { useListenable } from "@/common/hooks/use-listenable";
 import { usePageJump } from "@/wins/main/hooks/use-page-jump";
 import { openPlayListDisplay } from "@/wins/main/lib/open-play-list-display";
 import { usePlayerActionInList } from "@/wins/main/hooks/use-player-action-in-list";
-import { fmModeAtom, intelligenceModeAtom, intelligenceSessionAtom } from "@/wins/main/atoms/track";
 import AppToast from "@/common/components/display/toast";
 import RendererPlayerHandle from "@/wins/main/lib/handle";
 import VolumeControl from "@/common/components/data-input/volume-control";
@@ -28,7 +26,7 @@ const onVolumeChange = (value: number) => {
   player.audio.volume = value / 100;
 };
 const toggleMute = () => {
-  if (player.audio.instance.muted || player.audio.volume <= 0) {
+  if (player.audio.muted || player.audio.volume <= 0) {
     if (player.audio.volume <= 0) {
       player.audio.volume = RESTORE_VOLUME;
     } else {
@@ -48,13 +46,12 @@ const BarBtns: FC<object> = () => {
   const { create } = AppDrawer.useDrawer();
   const lyricWindow = useListenable(RendererWindow.get("lyric"));
   const player = RendererPlayerHandle.usePlayer();
-  const muted = player.audio.instance.muted;
+  const muted = player.audio.muted;
   const volume = muted ? 0 : player.audio.volume;
   const volumePercent = Math.round(volume * 100);
-  const fmMode = useAtomValue(fmModeAtom);
+  const fmMode = player.mode === "fm";
   const setPlayModal = useSetAtom(playModalAtom);
-  const setIntelligenceSession = useSetAtom(intelligenceSessionAtom);
-  const [intelligenceMode, setIntelligenceMode] = useAtom(intelligenceModeAtom);
+  const intelligenceMode = player.mode === "intelligence";
 
   const update = useUpdate();
   const actionRef = useLatestRef<PlaylistDrawerProps>({
@@ -84,27 +81,20 @@ const BarBtns: FC<object> = () => {
   const dislike = useCallback(() => {
     const current = player.current.track;
     if (!current || !fmMode) return;
-    void NeteaseAPITrack.personalFMTrash(current.id);
-    player.playlist.remove(current);
-    AppToast.show({
-      type: "success",
-      text: `已移除 ${current.name}`
-    });
+    void player.command({ type: "fmDislike" }).then(
+      () => AppToast.show({ type: "success", text: `已移除 ${current.name}` }),
+      (error) => AppToast.show({ type: "error", text: String(error) })
+    );
   }, [fmMode, player]);
 
   const enableHeart = useCallback(() => {
-    startTransition(() => {
-      setIntelligenceMode(true);
-      setPlayModal(true);
-      setIntelligenceSession((s) => s + 1);
-    });
-  }, [setIntelligenceMode, setIntelligenceSession, setPlayModal]);
+    void player.setMode("intelligence");
+    startTransition(() => setPlayModal(true));
+  }, [player, setPlayModal]);
 
   const disableHeart = useCallback(() => {
-    startTransition(() => {
-      setIntelligenceMode(false);
-    });
-  }, [setIntelligenceMode]);
+    void player.setMode("normal");
+  }, [player]);
 
   return (
     <div className="flex gap-4 justify-end items-center h-full ">

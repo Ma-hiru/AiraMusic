@@ -1,8 +1,7 @@
 import { app, Menu } from "electron";
 import { Log } from "@/lib/log";
-import { MainIPC } from "@mahiru/ipc/main";
+import { MainPlayer, type NativePlayback } from "@/lib/player";
 import type { MenuItemConstructorOptions } from "electron";
-import type { MessageData } from "@mahiru/ipc/types";
 
 /** 循环模式的取值与渲染层 `player.playlist.repeat` 一致 */
 type RepeatMode = "all" | "off" | "one";
@@ -17,7 +16,7 @@ export class MainDockMenu {
   private static registered = false;
   /** 持有菜单引用：Dock 侧不保证强引用，回收后右键会退回系统默认菜单 */
   private static menu: Nullable<Menu> = null;
-  private static playerBus: Nullable<MessageData<"bus_deliver_track_meta">> = null;
+  private static playerBus: Nullable<NativePlayback> = null;
   /** 只有影响菜单内容的字段变化时才重建，避免歌词刷新把已展开的菜单顶掉 */
   private static signature = "";
 
@@ -26,7 +25,7 @@ export class MainDockMenu {
     if (!app.dock) return;
     this.registered = true;
 
-    MainIPC.MessageChannel.listen("bus_deliver_track_meta", (data) => {
+    MainPlayer.subscribeTrack((data) => {
       this.playerBus = data;
       this.apply();
     });
@@ -65,15 +64,15 @@ export class MainDockMenu {
     return [
       {
         label: playing ? "暂停" : "播放",
-        click: () => this.dispatchPlayer("play-toggle")
+        click: () => MainPlayer.send({ type: "toggle" })
       },
       {
         label: "下一首",
-        click: () => this.dispatchPlayer("next")
+        click: () => MainPlayer.send({ type: "next" })
       },
       {
         label: "上一首",
-        click: () => this.dispatchPlayer("previous")
+        click: () => MainPlayer.send({ type: "previous" })
       },
       { type: "separator" },
       {
@@ -104,26 +103,12 @@ export class MainDockMenu {
         type: "checkbox",
         checked: shuffle,
         enabled: shuffleEnabled,
-        click: () => this.dispatchPlayer("shuffle-toggle")
+        click: () => MainPlayer.send({ type: "shuffleToggle" })
       }
     ];
   }
 
-  private static dispatchPlayer(action: "next" | "previous" | "play-toggle" | "shuffle-toggle") {
-    MainIPC.MessageChannel.commit({
-      sender: "process",
-      receiver: "main",
-      type: "bus_dispatch_player_action",
-      data: action
-    });
-  }
-
   private static setRepeat(mode: RepeatMode) {
-    MainIPC.MessageChannel.commit({
-      sender: "process",
-      receiver: "main",
-      type: "bus_dispatch_player_action",
-      data: { type: "repeat", mode }
-    });
+    MainPlayer.send({ type: "repeat", mode });
   }
 }

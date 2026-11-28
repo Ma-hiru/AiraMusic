@@ -5,7 +5,6 @@ import { NeteaseAPIAuth } from "@/common/netease/api";
 import { userStoreSnapshot } from "@/common/store/user";
 import { NeteaseServicesUser } from "@/common/netease/services/index";
 import { NeteaseUser, type NeteaseUserModel } from "@/common/netease/models";
-import AppToast from "@/common/components/display/toast";
 
 export const enum Status {
   Ok,
@@ -44,30 +43,9 @@ export default class _NeteaseAuth {
   static async createLoginWindow() {
     RendererWindow.current.focus();
     const loginWindow = RendererWindow.get("login");
-    if (!NeteaseUser.isLoggedIn && !loginWindow.reactReady) {
-      loginWindow.removeMessageHandler("login");
+    if (!NeteaseUser.isLoggedIn) {
       await loginWindow.reactReadyAwait();
       loginWindow.focus();
-      loginWindow.listenMessage(
-        "message_dispatch_login",
-        (cookies) => {
-          _NeteaseAuth.login(cookies).then((status) => {
-            if (status === Status.Expired) {
-              Log.error("login failed, maybe cookies invalid");
-              AppToast.show({
-                type: "error",
-                text: "登录失败，请重试"
-              });
-            } else if (status === Status.NetErr) {
-              AppToast.show({
-                type: "error",
-                text: "网络错误，请检查网络"
-              });
-            }
-          });
-        },
-        { once: true, id: "login" }
-      );
     }
   }
 
@@ -76,6 +54,18 @@ export default class _NeteaseAuth {
       throw new Error("user info empty");
     }
     _NeteaseAuth.userStore.updateUser(user);
+    void _NeteaseAuth.syncPlayerAccount();
+  }
+
+  private static async syncPlayerAccount() {
+    if (String(import.meta.env.APP_TEST) === "true") return;
+    try {
+      // 在登录、刷新与注销的实际写入点更新凭据。播放服务只在内存里持有 Cookie。
+      const { getRendererPlayer } = await import("@/common/player");
+      await getRendererPlayer().syncPreferences();
+    } catch (error) {
+      Log.warn("同步播放器账号", error);
+    }
   }
 
   /** 不传cookie时会检测 localStorage，仍然没有就返回null */
@@ -111,9 +101,19 @@ export default class _NeteaseAuth {
 
   static on_logout: Nullable<NormalFunc> = null;
   static logout() {
-    return NeteaseServicesUser.logout().finally(() => {
+    return NeteaseServicesUser.logout().finally(async () => {
+      _NeteaseAuth.hasSetup = false;
       _NeteaseAuth.userStore.updateUser(null);
-      this.on_logout?.();
+      await _NeteaseAuth.syncPlayerAccount();
+      const main = RendererWindow.main;
+      try {
+        await main.reactReadyAwait();
+        main.show();
+        main.focus();
+      } catch (error) {
+        Log.warn("恢复主窗口", error);
+      }
+      _NeteaseAuth.on_logout?.();
       RendererIPC.MessageChannel.send("message_deliver_logout", "all", true);
     });
   }

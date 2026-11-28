@@ -8,9 +8,9 @@ import {
   type MouseEvent as ReactMouseEvent
 } from "react";
 import { RendererWindow } from "@/common/lib/window";
-import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useAppLoaded } from "@/common/hooks/use-app-loaded";
 import { useListenable } from "@/common/hooks/use-listenable";
+import { RendererPlayerView } from "@/common/player/view_rust";
 import { useLyricSyncFromBus } from "@/common/hooks/use-lyric-sync-from-bus";
 import { useShortcutForwarder } from "@/common/hooks/use-shortcut-forwarder";
 import { useThemeInjectFromBus } from "@/common/hooks/use-theme-inject-from-bus";
@@ -35,7 +35,7 @@ export default function LyricPage() {
   });
   const showBgTimer = useRef<Nullable<ReturnType<typeof setTimeout>>>(null);
   // 监听播放器相关事件
-  const trackMetaBus = useListenable(RendererIPCMessageBus.trackMeta);
+  const trackMetaBus = useListenable(RendererPlayerView.trackMeta);
   const themeBus = useThemeInjectFromBus();
   // 歌词实例
   const lyric = useStableLyricInstanceFromBus(trackMetaBus.data?.lyric);
@@ -106,10 +106,6 @@ export default function LyricPage() {
     };
     update();
     return RendererWindow.current.addEventListener("moved", update);
-  }, []);
-
-  useEffect(() => {
-    RendererIPCMessageBus.updater.deliver("track-meta");
   }, []);
 
   return (

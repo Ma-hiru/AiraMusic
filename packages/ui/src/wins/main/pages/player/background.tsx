@@ -1,8 +1,8 @@
 import { useAtom, useAtomValue } from "jotai";
 import { memo, type FC, useMemo, useEffect } from "react";
 import { RendererCache } from "@/common/lib/cache";
-import { useMonet } from "@/common/hooks/use-monet";
 import { useSettings } from "@/common/store/settings";
+import { useMonet } from "@/common/hooks/use-monet-rust";
 import { playModalAtom } from "@/wins/main/atoms/layout";
 import { NeteaseServicesImage } from "@/common/netease/services";
 import { playerBackgroundCoverAtom } from "@/wins/main/atoms/theme";

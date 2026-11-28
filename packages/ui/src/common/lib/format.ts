@@ -1,5 +1,5 @@
-import { NeteaseVipType } from "@/common/netease/models";
 import { TrackQuality, NeteaseMusicLevel } from "@/common/enum";
+import { NeteaseVipType } from "@/common/netease/models/netease-user";
 import { type ShortcutBinding, RendererShortcutConstants } from "@/common/constants/shortcut";
 import dayjs, { type QUnitType, type OpUnitType } from "dayjs";
 

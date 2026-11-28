@@ -112,14 +112,20 @@ func (Self Index) FillHeader(ctx *gin.Context, partial bool) {
 
 func (Self Index) MergeChunk(ctx *gin.Context, dir string) error {
 	if ctx.Request.Header.Get("Range") != "" && Self.Size > 0 {
-		Self.FillHeader(ctx, true)
-		ctx.Header("Content-Range", fmt.Sprintf("bytes 0-%d/%d", Self.Size-1, Self.Size))
-		ctx.Header("Content-Length", strconv.FormatInt(Self.Size, 10))
-		ctx.Status(http.StatusPartialContent)
-	} else {
+		reader, err := utils.OpenChunkReader(ctx.Request.Context(), dir, Self.Key, Self.Chunks, Self.Size)
+		if err != nil {
+			return err
+		}
+		defer reader.Close()
 		Self.FillHeader(ctx, false)
-		ctx.Status(http.StatusOK)
+		ctx.Writer.Header().Del("Content-Length")
+		modified, _ := http.ParseTime(Self.LastModified)
+		// ServeContent 根据实际偏移生成 Content-Range 和 206，同时处理 If-Range 和 416。
+		http.ServeContent(ctx.Writer, ctx.Request, Self.Name, modified, reader)
+		return reader.Err()
 	}
+	Self.FillHeader(ctx, true)
+	ctx.Status(http.StatusOK)
 	return utils.MergeChunk(
 		ctx.Request.Context(),
 		ctx.Writer,

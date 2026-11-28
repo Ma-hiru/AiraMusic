@@ -5,9 +5,30 @@ edition = "2024"
 
 [dependencies]
 anyhow = "1.0.104"
-axum = "0.8.9"
-serde = "1.0.229"
+axum = { version = "0.8.9", features = ["ws"] }
+futures-util = { version = "0.3", features = ["sink"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+material-colors = "=0.4.2"
+player_core = { package = "core", path = "../core" }
+playlist = { path = "../playlist" }
+rand = "0.10.4"
+reqwest = { version = "0.13.5", features = ["json", "query"] }
+serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde_json = "1"
 thiserror = "2.0.21"
-tokio = { version = "1.54.1", features = ["full"] }
+tokio = { version = "1.54.1", features = ["fs", "macros", "net", "rt", "sync", "time"] }
 tokio-util = "0.7.20"
 tracing = "0.1.44"
+wasm = { path = "../../../wasm", default-features = false, features = ["palette"] }
+
+[dev-dependencies]
+tokio-tungstenite = "0.29"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = false
+debug-assertions = false
+overflow-checks = false
+panic = "abort"

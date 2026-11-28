@@ -10,7 +10,7 @@ const { bus } = vi.hoisted(() => ({
   }
 }));
 
-vi.mock("@/common/lib/bus", () => ({ RendererIPCMessageBus: bus }));
+vi.mock("@/common/player/view_rust", () => ({ RendererPlayerView: bus }));
 vi.mock("@/common/lib/window", () => ({ RendererWindow: { current: { isMainWindow: false } } }));
 vi.mock("@/common/hooks/use-listenable", () => ({ useListenable: (value: unknown) => value }));
 

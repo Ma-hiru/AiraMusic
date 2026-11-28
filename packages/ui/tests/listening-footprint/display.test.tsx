@@ -63,6 +63,10 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("@/common/lib/bus", () => ({ RendererIPCMessageBus: mocks.bus }));
+vi.mock("@/common/player/view_rust", () => ({
+  RendererPlayerView: mocks.bus,
+  playlistAction: mocks.bus.playlistAction.deliver
+}));
 vi.mock("@/common/lib/window", () => ({
   RendererWindow: {
     current: { addEventListener: mocks.focusSubscription, focus: mocks.focus },
@@ -195,14 +199,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("reads live history and track snapshots and requests only footprint data while active", async () => {
+it("reads the live snapshots while active and releases listeners when the page is inactive", async () => {
   const view = setup(<HookHarness />);
   expect(latest().historyRecords[0]).toBeInstanceOf(NeteaseHistoryRecord);
   expect(latest().historyRecords[0]!.detail).toBeInstanceOf(NeteaseTrack);
-  expect(mocks.bus.updater.deliver.mock.calls.map(([type]) => type)).toEqual([
-    "track-meta",
-    "history"
-  ]);
+  expect(mocks.bus.updater.deliver).not.toHaveBeenCalled();
   const revision = latest().historyRevision!;
   const history = { list: structuredClone([second]) };
   act(() => {
@@ -217,12 +218,7 @@ it("reads live history and track snapshots and requests only footprint data whil
   act(() => {
     for (const listener of mocks.focusListeners) listener();
   });
-  expect(mocks.bus.updater.deliver.mock.calls.map(([type]) => type)).toEqual([
-    "track-meta",
-    "history",
-    "track-meta",
-    "history"
-  ]);
+  expect(mocks.bus.updater.deliver).not.toHaveBeenCalled();
   await act(async () => {
     await view.router.navigate("/inactive");
   });
@@ -233,7 +229,7 @@ it("reads live history and track snapshots and requests only footprint data whil
   await act(async () => {
     await view.router.navigate(RoutePathDisplay.album);
   });
-  expect(mocks.bus.updater.deliver).toHaveBeenCalledTimes(6);
+  expect(mocks.bus.history.listeners.size).toBe(1);
   view.unmount();
   expect(mocks.bus.history.listeners.size).toBe(0);
   expect(mocks.focusListeners.size).toBe(0);

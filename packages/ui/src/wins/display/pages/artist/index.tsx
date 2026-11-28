@@ -1,8 +1,8 @@
 import { memo, useRef, type FC } from "react";
 import { useLocation } from "react-router-dom";
-import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useListenable } from "@/common/hooks/use-listenable";
 import { RoutePath, RoutePathDisplay } from "@/common/routes";
+import { RendererPlayerView } from "@/common/player/view_rust";
 import { playlistMarkId } from "@/common/utils/playlist-mark-id";
 import { useRouterActive } from "@/common/hooks/use-router-active";
 import { useUserTrackManager } from "@/common/hooks/use-user-track-manager";
@@ -16,7 +16,7 @@ import Artist, { type ArtistRef } from "@/common/components/page/artist-switch";
 const ArtistDisplay: FC<object> = () => {
   const location = useLocation();
   const artistRef = useRef<ArtistRef>(null);
-  const trackMetaBus = useListenable(RendererIPCMessageBus.trackMeta);
+  const trackMetaBus = useListenable(RendererPlayerView.trackMeta);
   const routerActive = useRouterActive(RoutePathDisplay, "artist");
   const { heartManager, playableManager } = useUserTrackManager();
   const { id } = RoutePath.parseQuery<{ id: number }>(location, RoutePathDisplay.artist);

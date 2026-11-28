@@ -1,6 +1,6 @@
 import { release } from "node:os";
 import { Log } from "@/lib/log";
-import { MainIPC } from "@mahiru/ipc/main";
+import { MainPlayer } from "@/lib/player";
 import { MainNativeAddon } from "@/lib/native-addon";
 import { MainWindowManager } from "@/lib/window-manager";
 import { getThumbarIcons } from "@/utils/thumbar-button";
@@ -45,12 +45,7 @@ export class MainTaskBarCoverPreview {
   }
 
   private static sendAction(action: TaskbarAction) {
-    MainIPC.MessageChannel.commit({
-      type: "bus_dispatch_player_action",
-      sender: "process",
-      receiver: "main",
-      data: action
-    });
+    MainPlayer.send({ type: action });
   }
 
   private static onAction: TaskbarActionHandler = (err, action) => {
@@ -178,10 +173,12 @@ export class MainTaskBarCoverPreview {
     }
   }
 
-  static {
-    if (this.native) {
+  private static unsubscribePlayback?: () => boolean;
+
+  private static observePlayback() {
+    if (this.native && !this.unsubscribePlayback) {
       // 窗口显示前到达的曲目信息也要记下来，否则启动时那一首永远没有封面
-      MainIPC.MessageChannel.listen("bus_deliver_track_meta", ({ track, status }) => {
+      this.unsubscribePlayback = MainPlayer.subscribeTrack(({ track, status }) => {
         const cover =
           status === "idle" || status === "error"
             ? undefined
@@ -224,6 +221,7 @@ export class MainTaskBarCoverPreview {
    * 等窗口首次显示后再挂任务栏按钮，避免错过 TaskbarButtonCreated。
    */
   static attach() {
+    this.observePlayback();
     if (!this.native || this.attached) return;
 
     const win = MainWindowManager.get("main");

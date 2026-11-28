@@ -1,0 +1,11 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM"],
+    "types": ["node", "vitest/globals"],
+    "noEmit": true,
+    "tsBuildInfoFile": "../node_modules/.buildinfo-tests"
+  },
+  "references": [{ "path": "../tsconfig.json" }],
+  "include": [".", "../../../types/**/*"]
+}

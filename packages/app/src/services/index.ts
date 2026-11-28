@@ -14,6 +14,7 @@ import type { MainServicesName } from "@/types/service";
 import AgentService from "./agent";
 import ProxyService from "./proxy";
 import StoreService from "./store";
+import PlayerService from "./player";
 import NeteaseMusicApiService from "./ncm";
 
 export class MainServices extends MainServicesBase {
@@ -53,10 +54,25 @@ export class MainServices extends MainServicesBase {
         count: 5
       })
     );
-    return { ncm, store, proxy, agent: 0 };
+    return { ncm, store, proxy, agent: 0, player: 0 };
   }
 
   protected override readonly creators: Record<MainServicesName, MainServicesCreator> = {
+    player: ({ ncm, proxy, store }) => {
+      return new PlayerService({
+        binary: MainPathResolver.playerBinaryPath,
+        dataDir: MainPathResolver.playerDataDir,
+        token: MainRuntime.playerAccessToken,
+        storeToken: MainRuntime.storeAccessToken,
+        origin: MainRuntime.isDev
+          ? `http://localhost:${process.env.VITE_SERVER_PORT}`
+          : `https://localhost:${proxy}`,
+        ncmPort: ncm,
+        storePort: store,
+        onPanicError: (error) => this.panic("player", error),
+        logger: (level, ...message) => this.logger("player", level, ...message)
+      });
+    },
     agent: ({ agent }) => {
       const endpoint = MainAgentMcp.endpoint;
       if (!endpoint) throw new Error("MCP 尚未就绪，无法启动 Agent 服务");

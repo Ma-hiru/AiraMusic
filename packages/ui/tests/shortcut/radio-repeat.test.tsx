@@ -11,6 +11,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/common/lib/bus", () => ({ RendererIPCMessageBus: mocks.bus }));
+vi.mock("@/common/player/view_rust", () => ({
+  RendererPlayerView: mocks.bus,
+  playlistAction: mocks.bus.playlistAction.deliver,
+  playerAction: mocks.bus.playerAction.deliver
+}));
 vi.mock("@/common/hooks/use-listenable", () => ({ useListenable: (bus: unknown) => bus }));
 vi.mock("@/common/hooks/use-user-track-manager", () => ({
   useUserTrackManager: () => ({ heartManager: undefined })

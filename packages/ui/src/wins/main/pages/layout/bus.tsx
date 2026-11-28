@@ -25,7 +25,7 @@ import {
   NeteaseServicesTrack,
   NeteaseServicesPlaylist
 } from "@/common/netease/services";
-import RendererPlayerHandle from "@/wins/main/lib/handle";
+import RendererPlayerHandle from "@/wins/main/lib/handle_browser";
 import type { MessageData } from "@mahiru/ipc/types";
 
 // 组件重建保留消息顺序；渲染进程重载后用新身份隔离展示窗缓存的位置。

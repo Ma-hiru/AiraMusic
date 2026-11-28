@@ -1,10 +1,10 @@
 import { memo } from "react";
 import { RendererFormat } from "@/common/lib/format";
-import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useListenable } from "@/common/hooks/use-listenable";
+import { RendererPlayerView } from "@/common/player/view_rust";
 
 const PlayListProgress = ({ active }: { active: boolean }) => {
-  const progressBus = useListenable(RendererIPCMessageBus.progress, !active);
+  const progressBus = useListenable(RendererPlayerView.progress, !active);
   const progress = progressBus.data;
 
   return (

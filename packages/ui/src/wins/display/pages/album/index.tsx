@@ -1,9 +1,9 @@
 import { useLocation } from "react-router-dom";
 import { memo, useRef, type FC, useEffect } from "react";
 import { useUser } from "@/common/store/user";
-import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { RendererModified } from "@/common/lib/modified";
 import { useListenable } from "@/common/hooks/use-listenable";
+import { RendererPlayerView } from "@/common/player/view_rust";
 import { playlistMarkId } from "@/common/utils/playlist-mark-id";
 import { useRouterActive } from "@/common/hooks/use-router-active";
 import { useAlbumModifySync } from "@/common/hooks/use-album-modify-sync";
@@ -21,7 +21,7 @@ const AlbumDisplay: FC<object> = () => {
   const user = useUser();
   const location = useLocation();
   const albumRef = useRef<Nullable<AlbumPageRef>>(null);
-  const trackMetaBus = useListenable(RendererIPCMessageBus.trackMeta);
+  const trackMetaBus = useListenable(RendererPlayerView.trackMeta);
   const routerActive = useRouterActive(RoutePathDisplay, "album");
   const { id } = RoutePath.parseQuery<{ id: number }>(location, RoutePathMain.album);
   const { heartManager, playableManager } = useUserTrackManager();

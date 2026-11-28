@@ -10,6 +10,7 @@ import {
 } from "node:http2";
 import { MainChild } from "@/lib/child";
 import express from "express";
+import type { Duplex } from "node:stream";
 import type { ProxyChildMessage, ProxyParentMessage } from "@/types/proxy.child";
 import type {
   ErrorMessage,
@@ -28,6 +29,8 @@ class ProxyChildService extends MainChild<ProxyParentMessage, ProxyChildMessage>
   private cacheAgent?: Agent;
   private closeApiProxy?: () => void;
   private closeCacheProxy?: () => void;
+  private playerPort?: number;
+  private playerSockets = new Set<Duplex>();
 
   constructor() {
     super("proxy");
@@ -138,6 +141,26 @@ class ProxyChildService extends MainChild<ProxyParentMessage, ProxyChildMessage>
     // allowHTTP1 兼容旧客户端；Chromium 通过 ALPN 自动协商 HTTP/2，
     // 多路复用解除浏览器对每 host 6 条 HTTP/1.1 连接的限制
     const server = createSecureServer({ key, cert, allowHTTP1: true }, onRequest);
+    const playerProxy = createProxyServer({ ws: true });
+    // Renderer 生产页面沿用同源 TLS。升级后的连接直接转给回环上的 Rust 服务。
+    server.on("upgrade", (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+      if (req.url !== "/player/ws" || this.playerPort === undefined) {
+        socket.destroy();
+        return;
+      }
+      this.playerSockets.add(socket);
+      socket.once("close", () => this.playerSockets.delete(socket));
+      req.url = "/ws";
+      playerProxy.ws(
+        req,
+        socket,
+        head,
+        {
+          target: `ws://127.0.0.1:${this.playerPort}`
+        },
+        () => socket.destroy()
+      );
+    });
     // 跟踪会话：部分 Node 版本的 http2 close() 不会销毁存活会话，
     // 关闭时显式销毁，避免 close 回调被 h2 长连接挂住
     server.on("session", (session) => {
@@ -170,6 +193,8 @@ class ProxyChildService extends MainChild<ProxyParentMessage, ProxyChildMessage>
     this.instance = undefined;
 
     if (server) {
+      for (const socket of this.playerSockets) socket.destroy();
+      this.playerSockets.clear();
       // http2 服务器没有 closeAllConnections；先显式销毁全部 h2 会话，
       // 再关闭空闲的 h1 keep-alive 连接（allowHTTP1 兼容模式），
       // 避免 close 回调被长连接挂住（Node 22 的 close 不会销毁会话）。
@@ -215,9 +240,12 @@ class ProxyChildService extends MainChild<ProxyParentMessage, ProxyChildMessage>
   }
 
   protected override handleParentMessage(
-    _message: Exclude<ProxyParentMessage, ControlMessage>
+    message: Exclude<ProxyParentMessage, ControlMessage>
   ): void | Promise<void> {
-    void _message;
+    if (message.type === "playerPort") {
+      this.playerPort = message.port;
+      this.send({ type: "playerPortReady", port: message.port });
+    }
   }
 }
 

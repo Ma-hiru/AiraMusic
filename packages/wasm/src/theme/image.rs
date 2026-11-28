@@ -1,14 +1,17 @@
 use super::model::{DecodedResult, FilterOptions, HSV, Pixel};
 use anyhow::Result;
-use image::ImageReader;
+use image::{ImageReader, RgbaImage};
 use std::io::Cursor;
 
 pub fn decode_image(image_bytes: &[u8]) -> Result<DecodedResult> {
     let image = ImageReader::new(Cursor::new(image_bytes))
         .with_guessed_format()?
         .decode()?
-        .to_rgba8();
+        .into_rgba8();
+    Ok(decode_rgba(&image))
+}
 
+pub fn decode_rgba(image: &RgbaImage) -> DecodedResult {
     let (width, height) = image.dimensions();
 
     let pixels = image
@@ -21,11 +24,11 @@ pub fn decode_image(image_bytes: &[u8]) -> Result<DecodedResult> {
         })
         .collect();
 
-    Ok(DecodedResult {
+    DecodedResult {
         pixels,
         width,
         height,
-    })
+    }
 }
 
 pub fn resize_bilinear(

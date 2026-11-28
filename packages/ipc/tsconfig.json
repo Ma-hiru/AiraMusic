@@ -13,7 +13,8 @@
   "references": [
     {
       "path": "../log/tsconfig.json"
-    }
+    },
+    { "path": "../player/tsconfig.json" }
   ],
   "include": ["../../types/**/*", "."]
 }

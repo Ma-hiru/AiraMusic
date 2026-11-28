@@ -1,5 +1,6 @@
 use std::cmp::Ordering;
 use std::fmt::{Display, Formatter};
+#[cfg(feature = "bindings")]
 use wasm_bindgen::prelude::wasm_bindgen;
 
 /// RGBA像素结构体
@@ -214,7 +215,7 @@ pub struct DecodedResult {
     pub height: u32,
 }
 
-#[wasm_bindgen]
+#[cfg_attr(feature = "bindings", wasm_bindgen)]
 #[derive(Debug, Clone, Copy)]
 pub struct FilterOptions {
     pub alpha_limit: u8,

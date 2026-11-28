@@ -4,6 +4,7 @@ export type ProxyParentMessage =
   | {
       type: "stop";
     }
+  | { port: number; type: "playerPort" }
   | {
       key: string;
       cert: string;
@@ -18,6 +19,7 @@ export type ProxyChildMessage =
   | {
       type: "stopped";
     }
+  | { port: number; type: "playerPortReady" }
   | {
       port: number;
       type: "ready";

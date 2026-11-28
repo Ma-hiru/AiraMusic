@@ -82,6 +82,9 @@ jobs:
             cargo install wasm-pack --version 0.15.0 --locked
           fi
 
+      - name: Install audio build dependencies
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libasound2-dev
+
       - name: Build native binaries
         run: yarn build:bin
 

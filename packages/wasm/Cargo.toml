@@ -4,20 +4,29 @@ version = "1.0.0"
 edition = "2024"
 
 [lib]
-crate-type = ["cdylib"]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["bindings"]
+bindings = [
+    "palette", "image/default", "dep:wasm-bindgen", "dep:console_error_panic_hook", "dep:tsify",
+    "dep:serde", "dep:serde_json", "dep:serde-wasm-bindgen", "dep:js-sys",
+    "dep:regex", "dep:csscolorparser", "dep:web-sys",
+]
+palette = ["dep:image", "dep:anyhow"]
 
 [dependencies]
-wasm-bindgen = { version = "0.2", features = ["serde-serialize"] }
-image = "0.25"
-tsify = "0.5.6"
-serde = { version = "1.0.228", features = ["derive"] }
-serde_json = "1"
-serde-wasm-bindgen = "0.6"
-js-sys = "0.3.8"
-regex = "1"
+wasm-bindgen = { version = "0.2", features = ["serde-serialize"], optional = true }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"], optional = true }
+tsify = { version = "0.5.6", optional = true }
+serde = { version = "1.0.228", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
+serde-wasm-bindgen = { version = "0.6", optional = true }
+js-sys = { version = "0.3.8", optional = true }
+regex = { version = "1", optional = true }
 rustfft = "6"
-csscolorparser = "0.7"
-web-sys = { version = "0.3", features = [
+csscolorparser = { version = "0.7", optional = true }
+web-sys = { version = "0.3", optional = true, features = [
     "console",
     "HtmlCanvasElement",
     "HtmlImageElement",
@@ -33,12 +42,12 @@ web-sys = { version = "0.3", features = [
     "WebGlTexture",
     "WebGlUniformLocation"
 ] }
-anyhow = "1.0.100"
+anyhow = { version = "1.0.100", optional = true }
 
 # 只在 wasm 目标下使用（lib.rs 的 `init` 里 `set_once`）
 # 标成 target 依赖以免宿主端 clippy 误报 unused dependency
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-console_error_panic_hook = "0.1"
+console_error_panic_hook = { version = "0.1", optional = true }
 
 [profile.release]
 opt-level = 3

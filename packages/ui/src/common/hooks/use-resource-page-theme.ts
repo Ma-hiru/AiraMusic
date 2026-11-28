@@ -11,7 +11,7 @@ import {
 import { RendererCache } from "@/common/lib/cache";
 import { applyMonetPalette, type MonetPalettes } from "@/common/player/monet";
 
-import { useMonet } from "./use-monet";
+import { useMonet } from "./use-monet-rust";
 
 export interface ResourceBackdrop {
   src: string;

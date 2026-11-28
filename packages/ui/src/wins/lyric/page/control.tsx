@@ -3,9 +3,9 @@ import { X, AArrowUp, AArrowDown, LucideLock, LockKeyholeOpen } from "lucide-rea
 import { NeteaseImageSize } from "@/common/enum";
 import { RendererFormat } from "@/common/lib/format";
 import { RendererWindow } from "@/common/lib/window";
-import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useListenable } from "@/common/hooks/use-listenable";
 import { NeteaseLyric, NeteaseNetworkImage } from "@/common/netease/models";
+import { playerAction, RendererPlayerView } from "@/common/player/view_rust";
 import React, {
   memo,
   type FC,
@@ -50,8 +50,8 @@ const Control: FC<ControlProps> = ({
   controlReverse,
   ...rest
 }) => {
-  const trackMetaBus = useListenable(RendererIPCMessageBus.trackMeta);
-  const progressBus = useListenable(RendererIPCMessageBus.progress);
+  const trackMetaBus = useListenable(RendererPlayerView.trackMeta);
+  const progressBus = useListenable(RendererPlayerView.progress);
   const [openColorSelect, setOpenColorSelect] = useState(false);
   const { rmExisted, tlExisted } = lyric?.info || {};
   const track = trackMetaBus.data?.track?.detail;
@@ -72,7 +72,7 @@ const Control: FC<ControlProps> = ({
 
   const setLyricVersion = useCallback(
     (version: "toggle-lyric-version-rm" | "toggle-lyric-version-tl") => {
-      RendererIPCMessageBus.playerAction.deliver(version);
+      playerAction(version);
     },
     []
   );

@@ -1,9 +1,9 @@
 import { cx } from "@emotion/css";
 import { memo, useRef, type FC, useCallback } from "react";
-import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useLatestRef } from "@/common/hooks/use-latest-ref";
 import { useListenable } from "@/common/hooks/use-listenable";
 import { useLyricSyncFromBus } from "@/common/hooks/use-lyric-sync-from-bus";
+import { playlistAction, RendererPlayerView } from "@/common/player/view_rust";
 import { useStableLyricInstanceFromBus } from "@/common/hooks/use-stable-lyric-instance-from-bus";
 import NoDrag from "@/common/components/layout/drag/no-drag";
 import LyricComponent, { type LyricRef } from "@/common/components/display/lyric";
@@ -13,8 +13,8 @@ interface RadioLyricProps {
 }
 
 const RadioLyric: FC<RadioLyricProps> = ({ className }) => {
-  const trackMetaBus = useListenable(RendererIPCMessageBus.trackMeta);
-  const progressBusRef = useLatestRef(useListenable(RendererIPCMessageBus.progress).data);
+  const trackMetaBus = useListenable(RendererPlayerView.trackMeta);
+  const progressBusRef = useLatestRef(useListenable(RendererPlayerView.progress).data);
   const lyricRef = useRef<Nullable<LyricRef>>(null);
   // 歌词稳定的实例
   const lyric = useStableLyricInstanceFromBus(trackMetaBus.data?.lyric);
@@ -23,7 +23,7 @@ const RadioLyric: FC<RadioLyricProps> = ({ className }) => {
   // 点击歌词跳转
   const handleWordClick = useCallback(
     (timeMS: number) => {
-      RendererIPCMessageBus.playlistAction.deliver({
+      playlistAction({
         type: "lyricJump",
         timeMS: timeMS > (progressBusRef.current?.currentTime ?? 0) * 1000 ? timeMS + 200 : timeMS
       });

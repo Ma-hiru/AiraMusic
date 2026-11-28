@@ -7,8 +7,8 @@ import { NavConstants } from "@/wins/main/constants";
 import { NeteaseUser } from "@/common/netease/models";
 import { playModalAtom } from "@/wins/main/atoms/layout";
 import { usePageJump } from "@/wins/main/hooks/use-page-jump";
-import { fmModeAtom, fmSessionAtom } from "@/wins/main/atoms/track";
 import AppToast from "@/common/components/display/toast";
+import RendererPlayerHandle from "@/wins/main/lib/handle";
 
 interface NavMenuProps {
   barOpened: boolean;
@@ -18,18 +18,15 @@ interface NavMenuProps {
 const NavMenu: FC<NavMenuProps> = ({ className, barOpened }) => {
   const { jumpStarPage, jumpHistoryPage, jumpPlaylistPage } = usePageJump();
   const setPlayModal = useSetAtom(playModalAtom);
-  const setFMMode = useSetAtom(fmModeAtom);
-  const setFMSession = useSetAtom(fmSessionAtom);
   const location = useLocation();
   const navigate = useNavigate();
 
   const enableFM = useCallback(() => {
+    void RendererPlayerHandle.player.setMode("fm");
     startTransition(() => {
-      setFMMode(true);
       setPlayModal(true);
-      setFMSession((s) => s + 1);
     });
-  }, [setFMMode, setFMSession, setPlayModal]);
+  }, [setPlayModal]);
 
   const jump = useCallback(
     (path: string, active: boolean) => {

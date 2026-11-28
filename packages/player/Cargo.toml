@@ -3,6 +3,23 @@ name = "player"
 version = "0.1.0"
 edition = "2024"
 
+[workspace]
+members = ["crates/core", "crates/playlist", "crates/service"]
+resolver = "3"
+
 [dependencies]
 tokio = { version = "1.54.1", default-features = false, features = ["full"] }
 
+service = { path = "crates/service" }
+serde_json = "1"
+tracing-subscriber = "0.3"
+anyhow = "1"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = false
+debug-assertions = false
+overflow-checks = false
+panic = "abort"

@@ -68,7 +68,7 @@ it("reacts to real RendererWindow IPC notifications without a manual component r
   }
 });
 
-it("dispatches theme and track metadata after the display becomes ready", async () => {
+it("resolves when display becomes ready without requesting playback through IPC", async () => {
   vi.useFakeTimers();
   const display = RendererWindow.display;
   try {
@@ -77,10 +77,7 @@ it("dispatches theme and track metadata after the display becomes ready", async 
     display.reactReady = true;
     await vi.advanceTimersByTimeAsync(200);
     await ready;
-    expect(ipc.commit).toHaveBeenCalledExactlyOnceWith("bus_dispatch_update", [
-      "theme",
-      "track-meta"
-    ]);
+    expect(ipc.commit).not.toHaveBeenCalled();
   } finally {
     display.reactReady = false;
     vi.clearAllTimers();

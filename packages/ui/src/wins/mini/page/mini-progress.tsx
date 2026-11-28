@@ -1,8 +1,8 @@
 import { memo, useRef, type FC, useEffect, useCallback } from "react";
 import { RendererFormat } from "@/common/lib/format";
 import { useSettings } from "@/common/store/settings";
-import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useListenable } from "@/common/hooks/use-listenable";
+import { playerAction, RendererPlayerView } from "@/common/player/view_rust";
 import NoDrag from "@/common/components/layout/drag/no-drag";
 import WavePlayerProgress from "@/common/components/display/player-progress/wave";
 import NormalPlayerProgress from "@/common/components/display/player-progress/normal";
@@ -16,7 +16,7 @@ const MiniProgress: FC<{
 }> = ({ color, track, playing, visible }) => {
   const wave = useSettings().preference.useWaveMiniPlayerProgress;
   const progressRef = useRef<PlayerProgressRef>(null);
-  const bus = useListenable(RendererIPCMessageBus.progress, !visible);
+  const bus = useListenable(RendererPlayerView.progress, !visible);
   const trackID = track?.id;
   const progress = trackID && bus.data?.trackID === trackID ? bus.data : null;
   const seekable = !!progress && Number.isFinite(progress.duration) && progress.duration > 0;
@@ -48,7 +48,7 @@ const MiniProgress: FC<{
   const seek = useCallback(
     (percent: number) => {
       if (!trackID || bus.data?.trackID !== trackID || !(bus.data.duration > 0)) return;
-      RendererIPCMessageBus.playerAction.deliver({ type: "seek", trackID, percent });
+      playerAction({ type: "seek", trackID, percent });
     },
     [bus, trackID]
   );

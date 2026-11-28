@@ -1916,6 +1916,7 @@ __metadata:
   resolution: "@mahiru/ipc@workspace:packages/ipc"
   dependencies:
     "@mahiru/log": "workspace:*"
+    "@mahiru/player": "workspace:*"
   languageName: unknown
   linkType: soft
 
@@ -1930,6 +1931,12 @@ __metadata:
   resolution: "@mahiru/native@workspace:packages/native"
   dependencies:
     tsx: "npm:^4.22.3"
+  languageName: unknown
+  linkType: soft
+
+"@mahiru/player@workspace:*, @mahiru/player@workspace:packages/player":
+  version: 0.0.0-use.local
+  resolution: "@mahiru/player@workspace:packages/player"
   languageName: unknown
   linkType: soft
 
@@ -1956,6 +1963,7 @@ __metadata:
     "@mahiru/agent": "workspace:*"
     "@mahiru/ipc": "workspace:*"
     "@mahiru/log": "workspace:*"
+    "@mahiru/player": "workspace:*"
     "@mahiru/wasm": "workspace:*"
     "@material/material-color-utilities": "npm:^0.4.0"
     "@rolldown/plugin-babel": "npm:^0.2.2"
@@ -4575,6 +4583,7 @@ __metadata:
     "@mahiru/ipc": "workspace:*"
     "@mahiru/log": "workspace:*"
     "@mahiru/native": "workspace:*"
+    "@mahiru/player": "workspace:*"
     "@mahiru/store": "workspace:*"
     "@modelcontextprotocol/client": "npm:2.4.0"
     "@modelcontextprotocol/express": "npm:2.0.2"

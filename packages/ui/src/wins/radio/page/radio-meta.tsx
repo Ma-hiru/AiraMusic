@@ -34,6 +34,7 @@ import { useListenable } from "@/common/hooks/use-listenable";
 import { repeatModeControls } from "@/common/constants/repeat";
 import { useUserTrackManager } from "@/common/hooks/use-user-track-manager";
 import { NeteaseTrack, NeteaseArtist, NeteaseNetworkImage } from "@/common/netease/models";
+import { playerAction, playlistAction, RendererPlayerView } from "@/common/player/view_rust";
 import Tag from "@/common/components/display/tag";
 import Marquee from "@/common/components/display/marquee";
 import NoDrag from "@/common/components/layout/drag/no-drag";
@@ -45,8 +46,8 @@ interface RadioMetaProps {
 }
 
 const RadioMeta: FC<RadioMetaProps> = ({ className }) => {
-  const progressBus = useListenable(RendererIPCMessageBus.progress);
-  const trackMetaBus = useListenable(RendererIPCMessageBus.trackMeta);
+  const progressBus = useListenable(RendererPlayerView.progress);
+  const trackMetaBus = useListenable(RendererPlayerView.trackMeta);
 
   const isPlaying = trackMetaBus.data?.status === "playing";
   const quality = useMemo(
@@ -125,7 +126,7 @@ const RadioMeta: FC<RadioMetaProps> = ({ className }) => {
           icon={Pause}
           iconClassName="scale-85"
           iconProps={{ fill: "currentColor" }}
-          onClick={() => RendererIPCMessageBus.playerAction.deliver("pause")}
+          onClick={() => playerAction("pause")}
         />
       );
     } else if (status === "loading") {
@@ -146,7 +147,7 @@ const RadioMeta: FC<RadioMetaProps> = ({ className }) => {
         icon={Play}
         iconClassName="scale-85"
         iconProps={{ fill: "currentColor" }}
-        onClick={() => RendererIPCMessageBus.playerAction.deliver("play")}
+        onClick={() => playerAction("play")}
       />
     );
   }, [status]);
@@ -160,7 +161,7 @@ const RadioMeta: FC<RadioMetaProps> = ({ className }) => {
       const percent = clamp((e.clientX - rect.left) / (rect.width || 1), 0, 1);
       const timeMS = duration * 1000 * percent;
 
-      RendererIPCMessageBus.playlistAction.deliver({
+      playlistAction({
         type: "lyricJump",
         timeMS
       });
@@ -298,7 +299,7 @@ const RadioMeta: FC<RadioMetaProps> = ({ className }) => {
           iconClassName="scale-85"
           iconProps={{ fill: "currentColor" }}
           label={fmMode ? "私人 FM 不支持上一首" : "上一首"}
-          onClick={() => RendererIPCMessageBus.playerAction.deliver("previous")}
+          onClick={() => playerAction("previous")}
         />
         {centerIcon}
         <ControlBtn
@@ -306,14 +307,14 @@ const RadioMeta: FC<RadioMetaProps> = ({ className }) => {
           icon={SkipForward}
           iconClassName="scale-85"
           iconProps={{ fill: "currentColor" }}
-          onClick={() => RendererIPCMessageBus.playerAction.deliver("next")}
+          onClick={() => playerAction("next")}
         />
         {fmMode ? (
           <ControlBtn
             icon={Trash2}
             label="不喜欢这首歌"
             iconClassName="scale-85"
-            onClick={() => RendererIPCMessageBus.playlistAction.deliver({ type: "fmModeDislike" })}
+            onClick={() => playlistAction({ type: "fmModeDislike" })}
           />
         ) : intelligenceMode ? (
           <ControlBtn
@@ -321,7 +322,7 @@ const RadioMeta: FC<RadioMetaProps> = ({ className }) => {
             icon={HeartPulse}
             iconClassName="scale-85"
             onClick={() =>
-              RendererIPCMessageBus.playlistAction.deliver({
+              playlistAction({
                 type: "intelligenceMode",
                 value: false
               })
@@ -334,7 +335,7 @@ const RadioMeta: FC<RadioMetaProps> = ({ className }) => {
             label={shuffle ? "关闭随机播放" : "开启随机播放"}
             icon={shuffle ? Shuffle : ArrowRightLeft}
             onClick={() =>
-              RendererIPCMessageBus.playlistAction.deliver({
+              playlistAction({
                 type: "shuffleMode",
                 value: !shuffle
               })
@@ -347,7 +348,7 @@ const RadioMeta: FC<RadioMetaProps> = ({ className }) => {
           label={repeatControl.label}
           aria-pressed={repeat !== "off"}
           onClick={() =>
-            RendererIPCMessageBus.playlistAction.deliver({
+            playlistAction({
               type: "repeatMode",
               value: repeatControl.next
             })

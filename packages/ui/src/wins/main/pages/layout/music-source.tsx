@@ -9,15 +9,15 @@ import { useMediaSession } from "@/wins/main/hooks/use-media-session";
 import { RendererShortcutConstants } from "@/common/constants/shortcut";
 import { useSpectrumActive } from "@/wins/main/hooks/use-spectrum-active";
 import { useSpectrumWorker } from "@/wins/main/hooks/use-spectrum-worker";
-import { useShortcutActions } from "@/wins/main/hooks/use-shortcut-actions";
 import { useIntelligenceMode } from "@/wins/main/hooks/use-intelligence-mode";
+import { useShortcutActions } from "@/wins/main/hooks/use-shortcut-actions-browser";
 import { type ShortcutConfig, useKeyboardShortcut } from "@/common/hooks/use-keyboard-shortcut";
 import {
   spectrumDataAtom,
   spectrumReadyAtom,
   spectrumOptionsAtom
 } from "@/wins/main/atoms/spectrum";
-import RendererPlayerHandle from "@/wins/main/lib/handle";
+import RendererPlayerHandle from "@/wins/main/lib/handle_browser";
 
 const MusicSource: FC<object> = () => {
   const player = RendererPlayerHandle.usePlayer();

@@ -99,10 +99,6 @@ const LayoutDisplay: FC<object> = () => {
   }, [navigate, pathRef, displayBus.data, displayBus.type]);
 
   useEffect(() => {
-    RendererIPCMessageBus.updater.deliver("track-meta");
-  }, []);
-
-  useEffect(() => {
     const modifies = modifiedBus.data;
     RendererIPCMessageBus.consume(modifiedBus.type);
 

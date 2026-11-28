@@ -6,8 +6,8 @@ import { NeteaseImageSize } from "@/common/enum";
 import { RendererIPC } from "@mahiru/ipc/renderer";
 import { RendererWindow } from "@/common/lib/window";
 import { NeteaseURL } from "@/common/netease/models";
-import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useListenable } from "@/common/hooks/use-listenable";
+import { RendererPlayerView } from "@/common/player/view_rust";
 import { useWindowTitle } from "@/common/hooks/use-window-title";
 import { useWindowVisible } from "@/common/hooks/use-window-visible";
 import { useShortcutForwarder } from "@/common/hooks/use-shortcut-forwarder";
@@ -23,7 +23,7 @@ const RadioPage: FC = () => {
   useShortcutForwarder();
   const [openCommentPanel, setOpenCommentPanel] = useState(true);
   const themeBus = useThemeInjectFromBus();
-  const trackMetaBus = useListenable(RendererIPCMessageBus.trackMeta);
+  const trackMetaBus = useListenable(RendererPlayerView.trackMeta);
 
   const track = trackMetaBus.data?.track?.detail;
   const coverURL = useMemo(
@@ -37,11 +37,6 @@ const RadioPage: FC = () => {
     RendererWindow.current.hide();
     RendererWindow.main.show();
     RendererWindow.main.focus();
-  }, []);
-
-  useEffect(() => {
-    RendererIPCMessageBus.updater.deliver("track-meta");
-    RendererIPCMessageBus.updater.deliver("track-progress");
   }, []);
 
   const visible = useWindowVisible();

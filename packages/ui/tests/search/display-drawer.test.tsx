@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("@/common/lib/bus", () => ({ RendererIPCMessageBus: mocks.bus }));
+vi.mock("@/common/player/view_rust", () => ({ RendererPlayerView: mocks.bus }));
 vi.mock("@/common/lib/window", () => ({
   RendererWindow: { current: { addEventListener: vi.fn() }, comment: { reactReadyAwait: vi.fn() } }
 }));
@@ -101,7 +102,7 @@ it("opens a drawer-variant search without taking over the page route", async () 
   });
   expect(view.getByLabelText("搜索内容")).toHaveAttribute("data-variant", "drawer");
   expect(view.getByTestId("location")).toHaveTextContent(RoutePathDisplay.album);
-  expect(mocks.bus.updater.deliver).toHaveBeenCalledWith("track-meta");
+  expect(mocks.bus.updater.deliver).not.toHaveBeenCalled();
 });
 
 it("closes the drawer after jumping to an album so the target page is visible", async () => {

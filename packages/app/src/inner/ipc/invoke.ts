@@ -13,9 +13,19 @@ import { MainCacheStoreConstants } from "@/constants/store";
 import { MainStoreForConfig, MainStoreForRenderer } from "@/lib/key-value-store";
 import { Log, exportLogFiles, getLogFileNames, runWithLogContext } from "@/lib/log";
 import Fs from "node:fs/promises";
+import type PlayerService from "@/services/player";
 import type { InvokeHandlers } from "@mahiru/ipc/types";
 
 export const invokeHandlers: InvokeHandlers = {
+  invoke_player_connection: (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    const id = MainWindowManager.getId(window);
+    const player = MainHandle.get()?.services?.getInstance("player") as null | PlayerService;
+    if (!id || id === "external" || event.senderFrame !== event.sender.mainFrame || !player) {
+      throw new Error("音频服务连接不可用");
+    }
+    return player.getRendererConnection(event.senderFrame.url);
+  },
   invoke_net_fetch: (_event, request) => fetchFromNode(request),
   invoke_agent_feature_settings_get: (event) =>
     MainAgentGuard.callSync(event, "settings", () => getAgent().getState()),

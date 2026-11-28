@@ -21,15 +21,12 @@ const TopControl: FC = () => {
   const close = useCallback(
     async (quiting: boolean) => {
       const hidden = () => RendererWindow.current.hide();
-      const exit = () => {
-        RendererPlayerHandle[Symbol.dispose]();
-        RendererWindow.current.hide();
-        RendererWindow.all.hide();
-        RendererIPC.MessageChannel.send("message_deliver_renderer_exited", "process", true);
-        setTimeout(() => RendererWindow.current.close(), 100);
-      };
+      const exit = () => RendererWindow.process.send("message_dispatch_should_close", true);
 
-      if (quiting) return exit();
+      if (quiting) {
+        RendererPlayerHandle[Symbol.dispose]();
+        return hidden();
+      }
       if ((await RendererDevice.platform) === "darwin") return hidden();
 
       const behavior = RendererCache.browser.getOne<Behavior>("main-exit-behavior");

@@ -18,6 +18,7 @@ import { RendererWindow } from "@/common/lib/window";
 import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useListenable } from "@/common/hooks/use-listenable";
 import { useShortcutForwarder } from "@/common/hooks/use-shortcut-forwarder";
+import { playerAction, RendererPlayerView } from "@/common/player/view_rust";
 import { useThemeInjectFromBus } from "@/common/hooks/use-theme-inject-from-bus";
 import AppToast from "@/common/components/display/toast";
 import AcrylicBackground from "@/common/components/display/acrylic-background";
@@ -38,8 +39,8 @@ type TrayAction = {
 const TrayPage: FC = () => {
   // 托盘窗聚焦时，命中的快捷键转发给主窗口执行
   useShortcutForwarder();
-  const trackMetaBus = useListenable(RendererIPCMessageBus.trackMeta);
-  const progressBus = useListenable(RendererIPCMessageBus.progress);
+  const trackMetaBus = useListenable(RendererPlayerView.trackMeta);
+  const progressBus = useListenable(RendererPlayerView.progress);
   const themeBus = useThemeInjectFromBus();
   const trackRecord = trackMetaBus.data?.track;
   const track = trackRecord?.detail;
@@ -87,17 +88,17 @@ const TrayPage: FC = () => {
         icon: isPlaying ? Pause : Play,
         text: isPlaying ? "暂停" : "播放",
         active: true,
-        onClick: () => RendererIPCMessageBus.playerAction.deliver(isPlaying ? "pause" : "play")
+        onClick: () => playerAction(isPlaying ? "pause" : "play")
       },
       {
         icon: SkipBack,
         text: "上一首",
-        onClick: () => RendererIPCMessageBus.playerAction.deliver("previous")
+        onClick: () => playerAction("previous")
       },
       {
         icon: SkipForward,
         text: "下一首",
-        onClick: () => RendererIPCMessageBus.playerAction.deliver("next")
+        onClick: () => playerAction("next")
       }
     ],
     [isPlaying]

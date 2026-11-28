@@ -13,6 +13,8 @@ export type NormalEventMaps = {
   event_radio_comment_panel: boolean;
   event_tray_capsule: TrayCapsuleConfig;
   event_window_browser: { url: string };
+  /** 省内存模式：隐藏后是否允许释放主窗口 */
+  event_main_window_memory_mode: boolean;
   event_window_show: Optional<WindowType>;
   event_miniplayer_focus_window: undefined;
   event_window_close: Optional<WindowType>;

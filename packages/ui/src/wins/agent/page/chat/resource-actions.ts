@@ -1,6 +1,6 @@
-import { RendererIPC } from "@mahiru/ipc/renderer";
 import { RendererWindow } from "@/common/lib/window";
 import { RendererIPCMessageBus } from "@/common/lib/bus";
+import { runPlaylistAction } from "@/common/player/view_rust";
 import { resolveAiraResourceAction } from "@/wins/agent/lib/rich-content";
 import {
   NeteaseServicesAlbum,
@@ -8,10 +8,7 @@ import {
   NeteaseServicesPlaylist
 } from "@/common/netease/services";
 import AppToast from "@/common/components/display/toast";
-import type { MessageData } from "@mahiru/ipc/types";
 import type { AiraResourceAction, AiraResourceReference } from "@/wins/agent/lib/rich-content";
-
-const PlaylistActionTimeoutMs = 15_000;
 
 const resourceLabels = {
   album: "专辑",
@@ -24,44 +21,9 @@ function ensureResourceID(id: number) {
   if (!Number.isSafeInteger(id) || id <= 0) throw new TypeError("资源 ID 无效");
 }
 
-function dispatchPlaylistAction(action: MessageData<"bus_dispatch_playlist_action">) {
-  const requestID = window.crypto.randomUUID();
-  const { reject, promise, resolve } = Promise.withResolvers<void>();
-  let settled = false;
-
-  const finish = (error?: Error) => {
-    if (settled) return;
-    settled = true;
-    window.clearTimeout(timer);
-    unsubscribe();
-    if (error) reject(error);
-    else resolve();
-  };
-  const unsubscribe = RendererIPC.MessageChannel.listen(
-    "bus_deliver_playlist_action_result",
-    "main",
-    (result) => {
-      if (result.requestID !== requestID) return;
-      finish(result.ok ? undefined : new Error(result.error || "播放操作失败"));
-    }
-  );
-  const timer = window.setTimeout(
-    () => finish(new Error("播放器响应超时，请确认主窗口仍在运行")),
-    PlaylistActionTimeoutMs
-  );
-
-  try {
-    RendererIPCMessageBus.playlistAction.deliver({ ...action, requestID });
-  } catch (error) {
-    finish(error instanceof Error ? error : new Error("无法连接播放器"));
-  }
-
-  return promise;
-}
-
 async function openResource(resource: AiraResourceReference) {
   if (resource.kind === "track") {
-    await dispatchPlaylistAction({ type: "playTrack", trackID: resource.id });
+    await runPlaylistAction({ type: "playTrack", trackID: resource.id });
     return;
   }
 
@@ -127,7 +89,7 @@ export async function runAiraResourceAction(
     }
 
     if (resource.kind === "track") {
-      await dispatchPlaylistAction(
+      await runPlaylistAction(
         action === "play"
           ? { type: "playTrack", trackID: resource.id }
           : {
@@ -148,7 +110,7 @@ export async function runAiraResourceAction(
     if (!firstID) throw new Error(`${resourceLabels[resource.kind]}中没有可用歌曲`);
 
     if (action === "play") {
-      await dispatchPlaylistAction({
+      await runPlaylistAction({
         ...tracks,
         type: "replacePlaylistAndPlay",
         trackID: firstID,
@@ -157,7 +119,7 @@ export async function runAiraResourceAction(
       return;
     }
 
-    await dispatchPlaylistAction({
+    await runPlaylistAction({
       ...tracks,
       type: "addListToPlaylistEnd"
     });

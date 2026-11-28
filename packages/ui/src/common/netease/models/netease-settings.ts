@@ -19,6 +19,8 @@ export interface NeteaseSettingsModel {
     playerFluidSpeed: number;
     homeFluidWithPlaying: boolean;
     playerFluidWithPlaying: boolean;
+    /** 省内存模式：主窗口隐藏后延迟释放，下次显示时重建 */
+    memorySaveMode: boolean;
   };
   preference: {
     useWavePlayerProgress: boolean;
@@ -56,7 +58,8 @@ export const defaultSettings: NeteaseSettingsModel = {
     homeFluidWithPlaying: false,
     usePlayerFluid: true,
     playerFluidSpeed: 2,
-    playerFluidWithPlaying: true
+    playerFluidWithPlaying: true,
+    memorySaveMode: false
   },
   preference: {
     defaultUseDisplayWindow: false,

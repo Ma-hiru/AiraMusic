@@ -1,4 +1,3 @@
-import { NeteaseAPIAuth } from "@/common/netease/api";
 import Cookies from "js-cookie";
 
 export class NeteaseCookie {
@@ -34,7 +33,8 @@ export class NeteaseCookie {
 
   static async refresh() {
     if (!NeteaseCookie.isLoggedIn()) return false;
-    return NeteaseAPIAuth.refreshCookie()
+    return import("@/common/netease/api/auth")
+      .then(({ default: auth }) => auth.refreshCookie())
       .then(() => true)
       .catch(() => false);
   }

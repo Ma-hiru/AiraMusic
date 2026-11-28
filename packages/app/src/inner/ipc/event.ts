@@ -7,6 +7,7 @@ import { MainWindowConstants } from "@/constants/window";
 import { MainWindowCreator } from "@/lib/window-creator";
 import { MainWindowManager } from "@/lib/window-manager";
 import { MainScreenResolver } from "@/lib/screen-resolver";
+import { MainWindowLifecycle } from "@/lib/window-lifecycle";
 import { MainExitCodeConstants } from "@/constants/exit-code";
 import type { EventHandlers } from "@mahiru/ipc/types";
 
@@ -21,6 +22,11 @@ export const eventHandlers: EventHandlers = {
     if (!sender) return;
     MainTray.applyCapsuleConfig(config);
   },
+  event_main_window_memory_mode: (e, enabled) => {
+    const sender = BrowserWindow.fromWebContents(e.sender);
+    if (!sender) return;
+    MainWindowLifecycle.setMemorySaveMode(Boolean(enabled));
+  },
   event_window_open: (e, type) => {
     const sender = BrowserWindow.fromWebContents(e.sender);
     if (!sender) return;
@@ -28,6 +34,8 @@ export const eventHandlers: EventHandlers = {
       Log.warn("event_window_open", "Agent 已关闭，拒绝创建 Agent 窗口");
       return;
     }
+    // 主窗口统一交给生命周期处理：省内存模式释放后需要重建并绑定监听器
+    if (type === "main") return MainWindowManager.checkAndShow("main");
     return MainWindowCreator.create(MainWindowPreset.get(type));
   },
   event_window_title: (e, { type, title }) => {
@@ -37,6 +45,18 @@ export const eventHandlers: EventHandlers = {
   },
   event_window_focus: (e, type) => {
     if (type === "agent" && !MainHandle.get()?.agent?.running) return;
+    if (type === "main") {
+      // 省内存模式下主窗口可能已被释放，checkAndShow 会按需重建
+      const win = MainWindowManager.get("main");
+      if (!win) {
+        MainWindowManager.checkAndShow("main");
+        return;
+      }
+      // 重建中的窗口等 ready-to-show 自己显示，避免把空白窗口提前抬到前台
+      if (MainWindowLifecycle.isPreparing(win)) return;
+      win.focus();
+      return;
+    }
     const win = type ? MainWindowManager.get(type) : BrowserWindow.fromWebContents(e.sender);
     Log.debug("event_window_focus", type, "win found:", !!win);
     win?.focus();
@@ -95,6 +115,11 @@ export const eventHandlers: EventHandlers = {
   },
   event_window_show: (e, type) => {
     if (type === "agent" && !MainHandle.get()?.agent?.running) return;
+    if (type === "main") {
+      // 省内存模式下主窗口可能已被释放，checkAndShow 会按需重建
+      MainWindowManager.checkAndShow("main");
+      return;
+    }
     const win = type ? MainWindowManager.get(type) : BrowserWindow.fromWebContents(e.sender);
     Log.debug("event_window_show", type, "win found:", !!win);
     win && !win.isVisible() && win.show();
@@ -104,10 +129,8 @@ export const eventHandlers: EventHandlers = {
     Log.debug("event_window_close", type, "win found:", !!win);
     if (!win || win.isDestroyed()) return;
     try {
-      if (type === "main") {
-        for (const [type, win] of MainWindowManager.getAll()) {
-          type !== "main" && win.destroy();
-        }
+      if (MainWindowManager.getId(win) === "main") {
+        // 只关闭当前窗口。迷你播放器、歌词和展示窗口继续连接音频服务。
         win.close();
       } else {
         win.destroy();

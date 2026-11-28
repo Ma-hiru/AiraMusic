@@ -10,6 +10,7 @@ type ImageResponse = { ok: boolean; bytes: () => Promise<Uint8Array> };
 
 const mocks = vi.hoisted(() => ({
   listeners: new Map<string, (data: unknown) => void>(),
+  latest: undefined as unknown,
   getWindow: vi.fn(),
   commit: vi.fn(),
   debug: vi.fn(),
@@ -35,14 +36,14 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@mahiru/app/lib/log", () => ({
   Log: { debug: mocks.debug, info: mocks.info, warn: mocks.warn, error: mocks.error }
 }));
-vi.mock("@mahiru/ipc/main", () => ({
-  MainIPC: {
-    MessageChannel: {
-      listen: (channel: string, listener: (data: unknown) => void) => {
-        mocks.listeners.set(channel, listener);
-      },
-      commit: mocks.commit
-    }
+vi.mock("@mahiru/app/lib/player", () => ({
+  MainPlayer: {
+    subscribeTrack(listener: (data: unknown) => void) {
+      mocks.listeners.set("track", listener);
+      if (mocks.latest) listener(mocks.latest);
+      return () => mocks.listeners.delete("track");
+    },
+    send: mocks.commit
   }
 }));
 vi.mock("@mahiru/app/lib/native-addon", () => ({
@@ -76,10 +77,11 @@ function response(image: Uint8Array, ok = true): ImageResponse {
 }
 
 function deliver(cover?: string, playing = true) {
-  mocks.listeners.get("bus_deliver_track_meta")!({
+  mocks.latest = {
     track: cover ? { detail: { al: { picUrl: cover } } } : null,
     status: playing ? "playing" : "paused"
-  });
+  };
+  mocks.listeners.get("track")?.(mocks.latest);
 }
 
 async function flush() {
@@ -95,6 +97,7 @@ beforeEach(async () => {
   vi.resetModules();
   vi.resetAllMocks();
   mocks.listeners.clear();
+  mocks.latest = undefined;
   win = new TestWindow();
   mocks.getWindow.mockReturnValue(win);
   icons = {
@@ -386,7 +389,7 @@ it.each(["idle", "error"])(
     await flush();
     mocks.native.setCover.mockClear();
 
-    mocks.listeners.get("bus_deliver_track_meta")!({
+    mocks.listeners.get("track")!({
       track: { detail: { al: { picUrl: coverA } } },
       status
     });
@@ -415,12 +418,7 @@ it.each<Action>(["previous", "play", "pause", "next"])(
     taskbar.attach();
     const callback = mocks.native.setTaskbarButtons.mock.calls[0]![3];
     callback(null, action);
-    expect(mocks.commit).toHaveBeenCalledExactlyOnceWith({
-      type: "bus_dispatch_player_action",
-      sender: "process",
-      receiver: "main",
-      data: action
-    });
+    expect(mocks.commit).toHaveBeenCalledExactlyOnceWith({ type: action });
   }
 );
 

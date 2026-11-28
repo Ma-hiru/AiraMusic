@@ -38,12 +38,10 @@ vi.mock("electron", () => {
   };
 });
 vi.mock("@mahiru/app/lib/log", () => ({ Log: { debug: vi.fn(), warn: vi.fn() } }));
-vi.mock("@mahiru/ipc/main", () => ({
-  MainIPC: {
-    MessageChannel: {
-      listen: (channel: string, listener: (data: unknown) => void) => {
-        mocks.listeners.set(channel, listener);
-      }
+vi.mock("@mahiru/app/lib/player", () => ({
+  MainPlayer: {
+    subscribeTrack(listener: (data: unknown) => void) {
+      mocks.listeners.set("track", listener);
     }
   }
 }));
@@ -80,7 +78,7 @@ function meta(id: number, status: Meta["status"] = "playing", picUrl = ""): Meta
 }
 
 function deliver(data: Meta) {
-  mocks.listeners.get("bus_deliver_track_meta")!(data);
+  mocks.listeners.get("track")!(data);
 }
 
 beforeAll(() => {

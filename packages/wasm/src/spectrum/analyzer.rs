@@ -5,6 +5,7 @@ use rustfft::Fft;
 use rustfft::FftPlanner;
 use rustfft::num_complex::Complex;
 use std::sync::Arc;
+#[cfg(feature = "bindings")]
 use wasm_bindgen::prelude::wasm_bindgen;
 
 const ANALYSIS_BANDS: usize = 64;
@@ -12,7 +13,7 @@ const ANALYSIS_BANDS: usize = 64;
 const MIN_VISUAL_HZ: f32 = 45.0;
 const MAX_VISUAL_HZ: f32 = 16_000.0;
 
-#[wasm_bindgen]
+#[cfg_attr(feature = "bindings", wasm_bindgen)]
 pub struct SpectrumAnalyzer {
     /// FFT 大小
     fft_size: usize,
@@ -42,9 +43,9 @@ pub struct SpectrumAnalyzer {
     auto_processor: SpectrumAutoProcessor,
 }
 
-#[wasm_bindgen]
+#[cfg_attr(feature = "bindings", wasm_bindgen)]
 impl SpectrumAnalyzer {
-    #[wasm_bindgen(constructor)]
+    #[cfg_attr(feature = "bindings", wasm_bindgen(constructor))]
     pub fn new(fft_size: usize, num_bands: usize, sample_rate: f32) -> Self {
         let mut planner = FftPlanner::<f32>::new();
         let fft = planner.plan_fft_forward(fft_size);
@@ -67,24 +68,24 @@ impl SpectrumAnalyzer {
         }
     }
 
-    #[wasm_bindgen]
+    #[cfg_attr(feature = "bindings", wasm_bindgen)]
     pub fn set_window_function(&mut self, window: WindowFunction) {
         self.window_function = window;
         self.window_coeffs = build_window_coeffs(self.fft_size, window);
     }
 
-    #[wasm_bindgen]
+    #[cfg_attr(feature = "bindings", wasm_bindgen)]
     pub fn set_smoothing(&mut self, factor: f32) {
         self.smoother.set_smoothing_factor(factor);
     }
 
-    #[wasm_bindgen]
+    #[cfg_attr(feature = "bindings", wasm_bindgen)]
     pub fn set_peak_decay(&mut self, decay: f32) {
         self.smoother.set_peak_decay(decay);
     }
 
     /// 使用采样之间的实际间隔，兼容未设置时的 30 FPS 调用。
-    #[wasm_bindgen]
+    #[cfg_attr(feature = "bindings", wasm_bindgen)]
     pub fn set_frame_interval(&mut self, elapsed_ms: f32) {
         self.frame_interval_ms = if elapsed_ms.is_finite() {
             elapsed_ms.clamp(1.0, 1000.0)
@@ -93,13 +94,13 @@ impl SpectrumAnalyzer {
         };
     }
 
-    #[wasm_bindgen]
+    #[cfg_attr(feature = "bindings", wasm_bindgen)]
     pub fn reset(&mut self) {
         self.smoother.reset();
         self.auto_processor.reset();
     }
 
-    #[wasm_bindgen]
+    #[cfg_attr(feature = "bindings", wasm_bindgen)]
     pub fn get_frequency(&self, bin: usize) -> f32 {
         if self.fft_size == 0 {
             return 0.0;
@@ -108,19 +109,19 @@ impl SpectrumAnalyzer {
     }
 }
 
-#[wasm_bindgen]
+#[cfg_attr(feature = "bindings", wasm_bindgen)]
 impl SpectrumAnalyzer {
-    #[wasm_bindgen]
+    #[cfg_attr(feature = "bindings", wasm_bindgen)]
     pub fn analyze(&mut self, samples: &[f32]) -> Vec<f32> {
         self.analyze_frame(samples)
     }
 
-    #[wasm_bindgen]
+    #[cfg_attr(feature = "bindings", wasm_bindgen)]
     pub fn analyze_with_peaks(&mut self, samples: &[f32]) -> Vec<f32> {
         self.analyze_frame_with_peaks(samples)
     }
 
-    #[wasm_bindgen]
+    #[cfg_attr(feature = "bindings", wasm_bindgen)]
     pub fn analyze_frame(&mut self, samples: &[f32]) -> Vec<f32> {
         let targets = self.compute_heights(samples);
         let smoothed = self.smoother.smooth(&targets, self.frame_interval_ms);
@@ -128,7 +129,7 @@ impl SpectrumAnalyzer {
     }
 
     /// 数据排列为 [band, peak, band, peak, ...]
-    #[wasm_bindgen]
+    #[cfg_attr(feature = "bindings", wasm_bindgen)]
     pub fn analyze_frame_with_peaks(&mut self, samples: &[f32]) -> Vec<f32> {
         let targets = self.compute_heights(samples);
         let (bands, peaks) = self

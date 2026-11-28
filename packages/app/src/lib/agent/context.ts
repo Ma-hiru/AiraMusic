@@ -1,18 +1,12 @@
 import { z } from "zod";
+import { MainPlayer } from "@/lib/player";
 import type { BrowserWindow } from "electron";
-import type {
-  MessageData,
-  ForwardChecker,
-  AgentAppContext,
-  AgentFocusContext
-} from "@mahiru/ipc/types";
+import type { ForwardChecker, AgentAppContext, AgentFocusContext } from "@mahiru/ipc/types";
 
 /** 页面自己上报轻量标识；窗口身份与焦点由主进程确认。 */
 export class MainAgentContext {
   private static readonly pages = new Map<ContextWindow, ContextEntry>();
   private static lastFocused?: ContextWindow;
-  private static currentTrack: AgentAppContext["currentTrack"] = null;
-  private static trackWindow?: BrowserWindow;
   private static unsubscribe?: NormalFunc;
   private static windows?: ContextWindows;
 
@@ -20,17 +14,6 @@ export class MainAgentContext {
     this.windows = windows;
     this.unsubscribe ??= subscribe((window, message) => {
       const type = this.windows?.getId(window);
-      if (message.type === "bus_deliver_track_meta" && type === "main") {
-        const { track } = message.data as MessageData<"bus_deliver_track_meta">;
-        this.trackWindow = window;
-        this.currentTrack = track
-          ? {
-              id: track.id,
-              name: track.name.slice(0, 512),
-              artists: track.detail.ar.slice(0, 10).map((artist) => artist.name.slice(0, 128))
-            }
-          : null;
-      }
       if (message.type !== "bus_deliver_focus_context") return true;
       if (type !== "main" && type !== "display" && type !== "comments") return false;
       const parsed = focusContextSchema.safeParse(message.data);
@@ -52,10 +35,17 @@ export class MainAgentContext {
       available.find(([type]) => type === this.lastFocused) ??
       available.find(([type]) => type === "main") ??
       available[0];
+    const track = MainPlayer.track();
     return structuredClone({
       window: selected?.[0] ?? null,
       page: selected?.[1].context ?? null,
-      currentTrack: this.windows?.get("main") === this.trackWindow ? this.currentTrack : null
+      currentTrack: track
+        ? {
+            id: track.id,
+            name: track.name.slice(0, 512),
+            artists: track.detail.ar.slice(0, 10).map((artist) => artist.name.slice(0, 128))
+          }
+        : null
     });
   }
 
@@ -84,8 +74,6 @@ export class MainAgentContext {
     this.unsubscribe = undefined;
     for (const { focus, window } of this.pages.values()) window.removeListener("focus", focus);
     this.pages.clear();
-    this.currentTrack = null;
-    this.trackWindow = undefined;
     this.lastFocused = undefined;
     this.windows = undefined;
   }

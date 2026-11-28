@@ -5,6 +5,7 @@ import { CommentSort, CommentType } from "@/common/enum";
 import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { NeteaseAPIComment } from "@/common/netease/api";
 import { useListenable } from "@/common/hooks/use-listenable";
+import { RendererPlayerView } from "@/common/player/view_rust";
 import { useRequestAutoRun, useRequestStatusWrap } from "@/common/hooks/use-request-wrap";
 import Item from "@/wins/comments/page/item";
 import NoDrag from "@/common/components/layout/drag/no-drag";
@@ -19,7 +20,7 @@ interface RadioCommentProps {
 }
 
 const RadioComment: FC<RadioCommentProps> = ({ className }) => {
-  const trackMetaBus = useListenable(RendererIPCMessageBus.trackMeta);
+  const trackMetaBus = useListenable(RendererPlayerView.trackMeta);
   const track = trackMetaBus.data?.track?.detail;
   const { data, status, fetchData } = useRequestStatusWrap(fetchHottestComment);
   const { reload } = useRequestAutoRun(fetchData, [track?.id]);

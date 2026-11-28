@@ -7,7 +7,9 @@ import ListeningFootprint, {
   type ListeningFootprintScope,
   type ListeningFootprintActions
 } from "@/common/components/page/listening-footprint";
-import type RendererPlayer from "@/common/player/core";
+import type RustPlayer from "@/common/player";
+import type BrowserPlayer from "@/common/player/core";
+type RendererPlayer = RustPlayer | BrowserPlayer;
 
 import AppDrawer from "../use";
 import type { DrawerRender } from "../drawer-provider";

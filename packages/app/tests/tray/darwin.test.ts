@@ -21,12 +21,13 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("electron", () => ({ Menu: { setApplicationMenu: vi.fn() }, BrowserWindow: class {} }));
 vi.mock("@mahiru/app/lib/log", () => ({ Log: { debug: vi.fn(), warn: vi.fn() } }));
-vi.mock("@mahiru/ipc/main", () => ({
-  MainIPC: {
-    MessageChannel: {
-      listen: (channel: string, listener: (data: unknown) => void) => {
-        mocks.listeners.set(channel, listener);
-      }
+vi.mock("@mahiru/app/lib/player", () => ({
+  MainPlayer: {
+    subscribeTrack(listener: (data: unknown) => void) {
+      mocks.listeners.set("track", listener);
+    },
+    subscribeProgress(listener: (data: unknown) => void) {
+      mocks.listeners.set("progress", listener);
     }
   }
 }));
@@ -90,12 +91,12 @@ function meta(id: number, prefix = `Song ${id}`, status: Meta["status"] = "playi
 }
 
 function deliverMeta(data: Meta) {
-  mocks.listeners.get("bus_deliver_track_meta")!(data);
+  mocks.listeners.get("track")!(data);
 }
 
 function deliverProgress(trackID: number, currentTime: number) {
   const data: Progress = { trackID, currentTime, duration: 180, volume: 1, buffered: 0 };
-  mocks.listeners.get("bus_deliver_track_progress")!(data);
+  mocks.listeners.get("progress")!(data);
 }
 
 function click(kind: MenuLyricEvent["kind"]) {

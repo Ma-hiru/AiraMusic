@@ -1,8 +1,7 @@
 import { useRef, useMemo, useState, useEffect, useCallback } from "react";
-import { RendererWindow } from "@/common/lib/window";
-import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useListenable } from "@/common/hooks/use-listenable";
 import { NeteaseHistoryRecord } from "@/common/netease/models";
+import { playlistAction, RendererPlayerView } from "@/common/player/view_rust";
 import { useArtistOrAlbumDisplayJump } from "@/wins/display/hooks/use-artist-or-album-display-jump";
 import { usePlayerChangeActionForPlaylistFromDisplay } from "@/wins/display/hooks/use-player-change-action-for-playlist-from-display";
 import type { NeteaseTrackRecord } from "@/common/netease/models";
@@ -28,8 +27,8 @@ export function useDisplayListeningFootprint(
   active = true,
   onJumpPage?: NormalFunc
 ): DisplayListeningFootprintProps {
-  const trackMetaBus = useListenable(RendererIPCMessageBus.trackMeta, !active);
-  const historyBus = useListenable(RendererIPCMessageBus.history, !active);
+  const trackMetaBus = useListenable(RendererPlayerView.trackMeta, !active);
+  const historyBus = useListenable(RendererPlayerView.history, !active);
   const tracksRef = useRef<NeteaseTrackRecord[]>([]);
   const historyDataRef = useRef(historyBus.data);
   const [historyRevision, setHistoryRevision] = useState(0);
@@ -44,16 +43,6 @@ export function useDisplayListeningFootprint(
     setHistoryRevision((revision) => revision + 1);
   }, [historyBus.data]);
 
-  useEffect(() => {
-    if (!active) return;
-    const request = () => {
-      RendererIPCMessageBus.updater.deliver("track-meta");
-      RendererIPCMessageBus.updater.deliver("history");
-    };
-    request();
-    return RendererWindow.current.addEventListener("focus", request);
-  }, [active]);
-
   const onTracksLoaded = useCallback((tracks: NeteaseTrackRecord[]) => {
     tracksRef.current = tracks;
   }, []);
@@ -61,7 +50,7 @@ export function useDisplayListeningFootprint(
     const tracks = tracksRef.current;
     const index = tracks.findIndex((item) => item.id === track.id);
     if (index < 0) return;
-    RendererIPCMessageBus.playlistAction.deliver({
+    playlistAction({
       type: "replacePlaylistAndPlay",
       sourceType: "other",
       detailType: "history",

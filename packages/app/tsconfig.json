@@ -17,6 +17,7 @@
     { "path": "../log/tsconfig.json" },
     { "path": "../store/tsconfig.json" },
     { "path": "../ipc/tsconfig.json" },
+    { "path": "../player/tsconfig.json" },
     { "path": "../native/tsconfig.json" },
     { "path": "../agent/tsconfig.json" }
   ],

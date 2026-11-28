@@ -1,16 +1,15 @@
 import { Tray } from "electron";
-import { MainIPC } from "@mahiru/ipc/main";
-import type { MessageData } from "@mahiru/ipc/types";
+import { MainPlayer, type NativePlayback } from "@/lib/player";
 
 import { TrayUtils } from "./utils";
 
 export class LinuxTray extends TrayUtils {
-  private playerBus: Nullable<MessageData<"bus_deliver_track_meta">> = null;
+  private playerBus: Nullable<NativePlayback> = null;
 
   constructor(tray: Tray) {
     super(tray);
 
-    const showMenu = (playerBus: Nullable<MessageData<"bus_deliver_track_meta">>) => {
+    const showMenu = (playerBus: Nullable<NativePlayback>) => {
       this.playerBus = playerBus;
       this.showRawMenu({
         setMenu: (menu) => tray.setContextMenu(menu),
@@ -18,8 +17,7 @@ export class LinuxTray extends TrayUtils {
       });
     };
 
-    MainIPC.MessageChannel.listen("bus_deliver_track_meta", showMenu);
-
     showMenu(null);
+    MainPlayer.subscribeTrack(showMenu);
   }
 }

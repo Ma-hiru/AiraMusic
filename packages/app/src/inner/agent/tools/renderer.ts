@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MainPlayer } from "@/lib/player";
 import { MainAgentTool } from "@/lib/agent/tool";
 import { McpToolRisk, type McpTool } from "@/types/tool";
 
@@ -53,14 +54,29 @@ export const AgentToolTrackSimilar = MainAgentTool.createRendererTool({
   })
 });
 
-export const AgentToolTrackPlay = MainAgentTool.createRendererTool({
+export const AgentToolTrackPlay = MainAgentTool.createMcpTool({
   name: "agent-tool-track-play",
   description: "播放指定 ID 的歌曲",
   risk: McpToolRisk.Write,
   timeoutMs: 30000,
   inputSchema: z.object({
     id: z.number().describe("歌曲 ID")
-  })
+  }),
+  async execute({ id }) {
+    if (!Number.isSafeInteger(id) || id <= 0) throw new Error("歌曲 ID 无效");
+    // queueAdd 已有项目时沿用原来源，并在同一次命令中选中，避免跨窗口追加与跳转交错。
+    await MainPlayer.execute({
+      type: "queueAdd",
+      entry: { trackId: id, origin: { kind: "other", sourceId: null } },
+      position: "next",
+      play: true
+    });
+    return {
+      ok: true,
+      message: "已切换到歌曲",
+      currentTrackID: MainPlayer.state?.current?.trackId ?? null
+    };
+  }
 });
 
 export const AgentToolComment = MainAgentTool.createRendererTool({
@@ -107,7 +123,7 @@ export const AgentToolPlaylistDetail = MainAgentTool.createRendererTool({
   })
 });
 
-export const AgentToolPlayerAction = MainAgentTool.createRendererTool({
+export const AgentToolPlayerAction = MainAgentTool.createMcpTool({
   name: "agent-tool-player-action",
   description: "执行即时播放器操作，包括播放、暂停、上一首、下一首，以及切换歌词翻译或罗马音显示",
   risk: McpToolRisk.Write,
@@ -123,7 +139,23 @@ export const AgentToolPlayerAction = MainAgentTool.createRendererTool({
         "toggle-lyric-version-tl"
       ])
       .describe("播放器操作")
-  })
+  }),
+  async execute({ action }, context) {
+    if (action === "toggle-lyric-version-rm" || action === "toggle-lyric-version-tl") {
+      return MainAgentTool.requestRendererTool(
+        { name: "agent-tool-player-action", risk: McpToolRisk.Write, timeoutMs: 5000 },
+        { action },
+        context
+      );
+    }
+    await MainPlayer.execute({ type: action });
+    return {
+      ok: true,
+      action,
+      currentTrackID: MainPlayer.state?.current?.trackId ?? null,
+      status: MainPlayer.status()
+    };
+  }
 });
 
 export const AgentToolChangeSettings = MainAgentTool.createRendererTool({

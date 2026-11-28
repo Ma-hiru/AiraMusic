@@ -29,6 +29,7 @@ import { useWindowTitle } from "@/common/hooks/use-window-title";
 import { useWindowVisible } from "@/common/hooks/use-window-visible";
 import { useUserTrackManager } from "@/common/hooks/use-user-track-manager";
 import { useShortcutForwarder } from "@/common/hooks/use-shortcut-forwarder";
+import { playerAction, RendererPlayerView } from "@/common/player/view_rust";
 import { useThemeInjectFromBus } from "@/common/hooks/use-theme-inject-from-bus";
 import { NeteaseURL, NeteaseArtist, NeteaseNetworkImage } from "@/common/netease/models";
 import RendererTheme from "@/common/player/ui";
@@ -54,7 +55,7 @@ const MiniPlayerPage: FC = () => {
   const visible = useWindowVisible();
   const themeBus = useThemeInjectFromBus();
   const lyricWindow = useListenable(RendererWindow.lyric);
-  const { data: meta } = useListenable(RendererIPCMessageBus.trackMeta, !visible);
+  const { data: meta } = useListenable(RendererPlayerView.trackMeta, !visible);
   const { heartManager } = useUserTrackManager();
   const { checkLiked, likedChange } = useHeart(heartManager);
 
@@ -123,12 +124,6 @@ const MiniPlayerPage: FC = () => {
     await RendererWindow.display.reactReadyAwait();
     RendererIPCMessageBus.display.deliver({ type: "play-list" });
   }, []);
-
-  useEffect(() => {
-    if (!visible) return;
-    RendererIPCMessageBus.updater.deliver("track-meta");
-    RendererIPCMessageBus.updater.deliver("track-progress");
-  }, [visible]);
 
   useEffect(() => {
     return RendererWindow.main.addEventListener("show", () => {
@@ -255,20 +250,20 @@ const MiniPlayerPage: FC = () => {
               icon={SkipBack}
               disabled={meta?.mode === "fm"}
               label={meta?.mode === "fm" ? "私人 FM 不支持上一首" : "上一首"}
-              onClick={() => RendererIPCMessageBus.playerAction.deliver("previous")}
+              onClick={() => playerAction("previous")}
               filled
             />
             <ControlButton
               icon={isPlaying ? Pause : Play}
               label={isPlaying ? "暂停" : "播放"}
-              onClick={() => RendererIPCMessageBus.playerAction.deliver("play-toggle")}
+              onClick={() => playerAction("play-toggle")}
               filled
               primary
             />
             <ControlButton
               label="下一首"
               icon={SkipForward}
-              onClick={() => RendererIPCMessageBus.playerAction.deliver("next")}
+              onClick={() => playerAction("next")}
               filled
             />
           </div>
@@ -277,7 +272,7 @@ const MiniPlayerPage: FC = () => {
               pressed={meta?.shuffle ?? false}
               disabled={!meta || meta.mode !== "normal"}
               icon={meta?.shuffle ? Shuffle : ArrowRightLeft}
-              onClick={() => RendererIPCMessageBus.playerAction.deliver("shuffle-toggle")}
+              onClick={() => playerAction("shuffle-toggle")}
               label={
                 !meta || meta.mode !== "normal"
                   ? "当前播放模式不可切换随机"
@@ -291,7 +286,7 @@ const MiniPlayerPage: FC = () => {
               icon={repeatControl.icon}
               pressed={repeat !== "off"}
               label={repeatControl.label}
-              onClick={() => RendererIPCMessageBus.playerAction.deliver("repeat-cycle")}
+              onClick={() => playerAction("repeat-cycle")}
             />
             <ControlButton
               icon={Heart}

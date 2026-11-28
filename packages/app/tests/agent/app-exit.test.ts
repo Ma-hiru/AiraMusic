@@ -1,8 +1,16 @@
 import { MainApp } from "../../src/entry/app";
 import { MainExitCodeConstants } from "../../src/constants/exit-code";
 
-const mocks = vi.hoisted(() => ({ quit: vi.fn(), exit: vi.fn(), warn: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  quit: vi.fn(),
+  exit: vi.fn(),
+  warn: vi.fn(),
+  pause: vi.fn(async () => undefined)
+}));
 vi.mock("electron", () => ({ app: { quit: mocks.quit, exit: mocks.exit } }));
+vi.mock("../../src/lib/player", () => ({
+  MainPlayer: { client: {}, execute: mocks.pause, send: vi.fn() }
+}));
 vi.mock("../../src/lib/log", () => ({
   Log: { warn: mocks.warn, error: vi.fn() },
   runWithLogContext: <T>(_context: unknown, callback: () => T) => callback()
@@ -14,6 +22,14 @@ vi.mock("../../src/services", () => ({ MainServices: {} }));
 vi.mock("@mahiru/ipc/main", () => ({ MainIPC: {} }));
 vi.mock("../../src/lib/window-preset", () => ({ MainWindowPreset: {} }));
 vi.mock("../../src/lib/window-creator", () => ({ MainWindowCreator: {} }));
+vi.mock("../../src/lib/window-lifecycle", () => ({
+  MainWindowLifecycle: {
+    setCloseHandler: vi.fn(),
+    launch: vi.fn(),
+    beginQuit: vi.fn(),
+    isReleased: false
+  }
+}));
 vi.mock("../../src/lib/screen-resolver", () => ({ MainScreenResolver: {} }));
 vi.mock("../../src/lib/taskbar-cover", () => ({ MainTaskBarCoverPreview: {} }));
 vi.mock("../../src/inner/ipc", () => ({
@@ -23,6 +39,7 @@ vi.mock("../../src/inner/ipc", () => ({
 
 describe("MainApp 退出 deadline", () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     vi.useFakeTimers();
   });
   afterEach(() => {
@@ -58,6 +75,7 @@ describe("MainApp 退出 deadline", () => {
     const { app, stopAll } = create();
     app.exit(MainExitCodeConstants.NORMAL_EXIT, "test");
     await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.pause).toHaveBeenCalledExactlyOnceWith({ type: "pause" });
     expect(stopAll).toHaveBeenCalledOnce();
     expect(mocks.quit).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);

@@ -1,6 +1,6 @@
-import { useRef, useEffect, useInsertionEffect } from "react";
+import { useRef, useInsertionEffect } from "react";
 import { RendererWindow } from "@/common/lib/window";
-import { RendererIPCMessageBus } from "@/common/lib/bus";
+import { RendererPlayerView } from "@/common/player/view_rust";
 import { applyMonetPalette, type MonetPalettes } from "@/common/player/monet";
 
 import { useListenable } from "./use-listenable";
@@ -9,7 +9,7 @@ const needInject = !RendererWindow.current.isMainWindow;
 let isInjectedID = "";
 
 export function useThemeInjectFromBus() {
-  const themeBus = useListenable(RendererIPCMessageBus.theme, !needInject);
+  const themeBus = useListenable(RendererPlayerView.theme, !needInject);
   const id = useRef("");
 
   useInsertionEffect(() => {
@@ -27,11 +27,6 @@ export function useThemeInjectFromBus() {
       id.current = "";
     };
   }, [themeBus.data?.theme]);
-
-  useEffect(() => {
-    if (isInjectedID !== id.current) return;
-    RendererIPCMessageBus.updater.deliver("theme");
-  }, []);
 
   return themeBus;
 }

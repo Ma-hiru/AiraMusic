@@ -1,18 +1,20 @@
 import { app } from "electron";
 import { MainTray } from "@/lib/tray";
 import { MainAgent } from "@/inner/agent";
+import { MainPlayer } from "@/lib/player";
 import { MainServices } from "@/services";
 import { MainIPC } from "@mahiru/ipc/main";
 import { MainDockMenu } from "@/lib/dock-menu";
 import { Log, runWithLogContext } from "@/lib/log";
-import { MainWindowPreset } from "@/lib/window-preset";
-import { MainWindowCreator } from "@/lib/window-creator";
 import { MainWindowManager } from "@/lib/window-manager";
 import { MainScreenResolver } from "@/lib/screen-resolver";
+import { MainWindowLifecycle } from "@/lib/window-lifecycle";
 import { MainExitCodeConstants } from "@/constants/exit-code";
 import { MainTaskBarCoverPreview } from "@/lib/taskbar-cover";
 import { ipcInit, broadcastAgentFeatureSettings } from "@/inner/ipc";
 import { MainNowPlayingNotification } from "@/lib/now-playing-notification";
+import type ProxyService from "@/services/proxy";
+import type PlayerService from "@/services/player";
 
 /**
  * @desc 应用实例 \
@@ -23,7 +25,6 @@ export class MainApp {
   private _agent?: MainAgent;
   private _status: "exiting" | "running" | "initializing" = "initializing";
   private _quitting = false;
-  private _renderer_exited = false;
 
   /** @desc 是否进入退出流程 */
   private get isExiting() {
@@ -43,7 +44,7 @@ export class MainApp {
    * error: exit \
    * code: MainExitCodeConstants.SERVICES_RUN_ERROR
    * */
-  private createServices() {
+  private async createServices() {
     this._services = new MainServices({
       services: ["store", "ncm", "proxy"],
       onPanic: (service, err) => {
@@ -57,7 +58,14 @@ export class MainApp {
         this.exit(MainExitCodeConstants.SERVICES_RUN_ERROR, `${service} service run error`);
       }
     });
-    return this._services.ready();
+    await this._services.ready();
+    if (this.isExiting) return;
+    await this._services.startService("player");
+    const player = this._services.getInstance("player") as PlayerService;
+    const proxy = this._services.getInstance("proxy") as ProxyService;
+    await proxy.setPlayerPort(player.boundPort);
+    MainPlayer.client = player.client;
+    MainPlayer.onError = (error) => Log.warn("player controls", error);
   }
 
   /**
@@ -99,34 +107,20 @@ export class MainApp {
    * */
   private launchMainWindow() {
     try {
-      let isQuitting = process.platform !== "darwin";
-      const mainWindow = MainWindowCreator.create(MainWindowPreset.main);
+      // 主窗口非预期关闭时（例如渲染进程被外部销毁）走应用退出流程
+      MainWindowLifecycle.setCloseHandler(() => this.exit(MainExitCodeConstants.NORMAL_EXIT, ""));
+      MainWindowLifecycle.launch();
 
       if (process.platform === "darwin") {
         app.addListener("activate", () => MainWindowManager.checkAndShow("main"));
       }
-      mainWindow.addListener("close", (event) => {
-        if (!isQuitting) {
-          event.preventDefault();
-          mainWindow.hide();
-        }
-        if (process.platform !== "darwin" && !this._renderer_exited) {
-          Log.info(
-            "main window close but renderer not exited, so prevent close and emit stop message to main renderer"
-          );
-          event.preventDefault();
-          mainWindow.hide();
-          void this.emitStopMessageToMainRenderer();
-        }
-      });
-      // window/linux 触发
-      mainWindow.addListener("closed", () => {
-        isQuitting = true;
-        this.exit(MainExitCodeConstants.NORMAL_EXIT, "");
-      });
-      // 已经关闭直接退出
+      // 主窗口通常隐藏。真正退出时由 App 统一关闭窗口与音频服务。
+      // 省内存模式释放主窗口属于预期行为，此时应用继续驻留托盘。
       app.addListener("window-all-closed", () => {
-        isQuitting = true;
+        if (MainWindowLifecycle.isReleased) {
+          Log.info("window", "main window released by memory save mode, keep app running");
+          return;
+        }
         this.exit(MainExitCodeConstants.NORMAL_EXIT, "");
       });
       // mac 上触发 app.quit
@@ -143,7 +137,7 @@ export class MainApp {
           return;
         }
 
-        isQuitting = true;
+        MainWindowLifecycle.beginQuit();
         // 正常退出使用quit，避免再次触发，不使用isExiting是因为防止退出时外部二次触发，导致这里直接关闭
         if (this._quitting) return Log.info("app quit due to exiting");
         e.preventDefault();
@@ -152,15 +146,9 @@ export class MainApp {
       // ipc 触发
       MainIPC.MessageChannel.listen("message_dispatch_should_close", (close) => {
         if (!close) return;
-        isQuitting = true;
+        MainWindowLifecycle.beginQuit();
         this.exit(MainExitCodeConstants.NORMAL_EXIT, "");
       });
-      MainIPC.MessageChannel.listen(
-        "message_deliver_renderer_exited",
-        (exit) => (this._renderer_exited = exit)
-      );
-
-      return mainWindow;
     } catch (err) {
       Log.error("window", "failed to launch main window", err);
       this.exit(MainExitCodeConstants.LAUNCH_MAIN_RENDERER_FAILED, "failed to launch main window");
@@ -227,7 +215,7 @@ export class MainApp {
     const { promise, resolve } = Promise.withResolvers<void>();
 
     Log.info("quit", "emit 'message_dispatch_should_close' message");
-    // 发送给renderer，监听后，main renderer会自己close自己的窗口示例（触发 window close）
+    // 通知 renderer 释放连接，Rust 的队列与历史由主进程停止 sidecar 时落盘。
     MainIPC.MessageChannel.commit({
       sender: "process",
       receiver: "main",
@@ -340,13 +328,22 @@ export class MainApp {
    * 第三类（强杀/崩溃）
    * 无解，靠子进程的 stdin 管道 EOF 自检来进行非JS部分的清理
    * 第四类（主窗口关闭）
-   * window、linux上主窗口可以关闭，且直接调用 exit 退出，mac上不会关闭，靠第一类退出流程
+   * 关闭主窗口只隐藏它，音频服务继续向其它窗口提供播放。
+   * 开启省内存模式后，隐藏 10s 会释放主窗口，再次显示时重建，应用继续驻留托盘。
    * ```
    * */
   exit(code: number, reason: string) {
     runWithLogContext({ traceId: "exiting" }, () => {
       if (this._status === "exiting") return;
       this._status = "exiting";
+      // 停止省内存模式的延迟释放，并放行主窗口关闭
+      MainWindowLifecycle.beginQuit();
+      // 先暂停播放：退出流程会等待渲染层释放连接，不暂停会让音频多响约 2s
+      const pausing = MainPlayer.client
+        ? MainPlayer.execute({ type: "pause" }).catch((error) =>
+            Log.warn("app exit", "failed to pause playback", error)
+          )
+        : Promise.resolve();
 
       // 异常退出输出错误日志
       if (code !== MainExitCodeConstants.NORMAL_EXIT) {
@@ -367,6 +364,8 @@ export class MainApp {
 
       this.emitStopMessageToMainRenderer()
         .catch((error) => Log.warn("app exit", "failed to notify renderer", error))
+        // 确保暂停已经下发，再停止音频服务
+        .then(() => pausing)
         .then(async () => {
           try {
             await this._agent?.shutdown();

@@ -17,6 +17,9 @@ vi.mock("@/lib/log", () => ({
 vi.mock("@/lib/window-preset", () => ({ MainWindowPreset: {} }));
 vi.mock("@/lib/window-creator", () => ({ MainWindowCreator: {} }));
 vi.mock("@/lib/window-manager", () => ({ MainWindowManager: mocks }));
+vi.mock("@/lib/window-lifecycle", () => ({
+  MainWindowLifecycle: { setMemorySaveMode: vi.fn() }
+}));
 
 const event = { sender: {} } as IpcMainEvent;
 

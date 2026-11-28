@@ -1,6 +1,6 @@
 import { cx } from "@emotion/css";
-import { useAtom, useSetAtom, useAtomValue } from "jotai";
-import { memo, type FC, useMemo, useCallback, startTransition } from "react";
+import { useSetAtom } from "jotai";
+import { memo, type FC, useMemo, useCallback } from "react";
 import {
   Play,
   Pause,
@@ -14,12 +14,10 @@ import {
   ArrowRightLeft
 } from "lucide-react";
 import { useSettings } from "@/common/store/settings";
-import { NeteaseAPITrack } from "@/common/netease/api";
 import { playModalAtom } from "@/wins/main/atoms/layout";
 import { useLatestRef } from "@/common/hooks/use-latest-ref";
 import { usePageJump } from "@/wins/main/hooks/use-page-jump";
 import { repeatModeControls } from "@/common/constants/repeat";
-import { fmModeAtom, intelligenceModeAtom } from "@/wins/main/atoms/track";
 import { openPlayListDisplay } from "@/wins/main/lib/open-play-list-display";
 import { usePlayerActionInList } from "@/wins/main/hooks/use-player-action-in-list";
 import AppToast from "@/common/components/display/toast";
@@ -43,8 +41,8 @@ const Control: FC<ControlProps> = ({ className, itemClassName, containerClassNam
   const player = RendererPlayerHandle.usePlayer();
   const repeatControl = repeatModeControls[player.playlist.repeat];
   const setPlayModalAtom = useSetAtom(playModalAtom);
-  const fmMode = useAtomValue(fmModeAtom);
-  const [intelligenceMode, setIntelligenceMode] = useAtom(intelligenceModeAtom);
+  const fmMode = player.mode === "fm";
+  const intelligenceMode = player.mode === "intelligence";
 
   const actionRef = useLatestRef<PlaylistDrawerProps>({
     ...usePageJump(),
@@ -62,19 +60,15 @@ const Control: FC<ControlProps> = ({ className, itemClassName, containerClassNam
   const dislike = useCallback(() => {
     const current = player.current.track;
     if (!current || !fmMode) return;
-    void NeteaseAPITrack.personalFMTrash(current.id);
-    player.playlist.remove(current);
-    AppToast.show({
-      type: "success",
-      text: `已移除 ${current.name}`
-    });
+    void player.command({ type: "fmDislike" }).then(
+      () => AppToast.show({ type: "success", text: `已移除 ${current.name}` }),
+      (error) => AppToast.show({ type: "error", text: String(error) })
+    );
   }, [fmMode, player]);
 
   const disableHeart = useCallback(() => {
-    startTransition(() => {
-      setIntelligenceMode(false);
-    });
-  }, [setIntelligenceMode]);
+    void player.setMode("normal");
+  }, [player]);
 
   const centerIcon = useMemo(() => {
     if (player.playing) {

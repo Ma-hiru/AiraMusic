@@ -13,6 +13,10 @@ import type { MessageData } from "@mahiru/ipc/types";
 export class MainWindowManager {
   private static readonly BrowserWindowList = new Map<WindowType, BrowserWindow>();
   private static readonly AppFrameURLList = new WeakMap<BrowserWindow, string>();
+  /** 窗口缺失时的重建函数（省内存模式释放主窗口后需要） */
+  private static readonly revivers = new Map<WindowType, NormalFunc<[], Nullable<BrowserWindow>>>();
+  /** 正在执行重建，避免 rebuild 内部再次触发自身 */
+  private static readonly reviving = new Set<WindowType>();
   private static tray: Nullable<Tray> = null;
 
   /**
@@ -103,6 +107,14 @@ export class MainWindowManager {
     }
   }
 
+  /**
+   * @desc 注册窗口缺失时的重建函数 \
+   * 目前只有省内存模式下的主窗口需要：窗口被销毁后 checkAndShow 仍能把它恢复出来
+   */
+  static registerReviver(id: WindowType, reviver: NormalFunc<[], Nullable<BrowserWindow>>) {
+    this.revivers.set(id, reviver);
+  }
+
   static checkAndShow<T extends WindowType | BrowserWindow>(
     id: T
   ): T extends WindowType ? Nullable<BrowserWindow> : BrowserWindow {
@@ -114,7 +126,22 @@ export class MainWindowManager {
         existingWindow.show();
       }
       existingWindow.focus();
+      return existingWindow as T extends WindowType ? Nullable<BrowserWindow> : BrowserWindow;
     }
+
+    // 窗口已被主动释放（省内存模式），按注册的重建函数补回来
+    if (typeof id === "string" && !this.reviving.has(id)) {
+      const reviver = this.revivers.get(id);
+      if (reviver) {
+        this.reviving.add(id);
+        try {
+          return reviver() as T extends WindowType ? Nullable<BrowserWindow> : BrowserWindow;
+        } finally {
+          this.reviving.delete(id);
+        }
+      }
+    }
+
     return existingWindow as T extends WindowType ? Nullable<BrowserWindow> : BrowserWindow;
   }
 

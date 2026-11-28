@@ -5,12 +5,14 @@ import type { BrowserWindow } from "electron";
 import type { ForwardChecker } from "@mahiru/ipc/types";
 
 const mocks = vi.hoisted(() => ({
+  track: vi.fn(),
   windows: new Map<string, unknown>(),
   checker: undefined as undefined | ForwardChecker<any>,
   remove: vi.fn(),
   add: vi.fn()
 }));
 
+vi.mock("@mahiru/app/lib/player", () => ({ MainPlayer: { track: mocks.track } }));
 vi.mock("@mahiru/ipc/main", () => ({ MainIPC: {} }));
 vi.mock("@mahiru/app/lib/web-search", () => ({ WebBrowser: {} }));
 vi.mock("@mahiru/app/lib/bangumi", () => ({ BangumiAPI: {} }));
@@ -63,6 +65,7 @@ function subscribe(checker: ForwardChecker<any>) {
 beforeEach(() => {
   MainAgentContext[Symbol.dispose]();
   mocks.windows.clear();
+  mocks.track.mockReset();
   vi.clearAllMocks();
   MainAgentContext.init(subscribe, windows);
 });
@@ -122,13 +125,13 @@ it("only accepts registered application context windows and bounded resource ide
 });
 
 it("supplies comments and lightweight playback context through a read-only main-process tool", async () => {
-  const main = createWindow("main");
+  createWindow("main");
   const comments = createWindow("comments");
-  deliver(
-    main,
-    { track: { id: 20, name: "正在播放", detail: { ar: [{ name: "歌手" }], secret: "private" } } },
-    "bus_deliver_track_meta"
-  );
+  mocks.track.mockReturnValue({
+    id: 20,
+    name: "正在播放",
+    detail: { ar: [{ name: "歌手" }], secret: "private" }
+  });
   comments.focus();
   deliver(comments, { page: "comments", id: 21, type: "album" });
   expect(AgentToolAppContext.execution).toBe("main");
@@ -143,7 +146,7 @@ it("supplies comments and lightweight playback context through a read-only main-
   copy.currentTrack!.name = "外部修改";
   expect(MainAgentContext.snapshot().currentTrack!.name).toBe("正在播放");
   createWindow("main");
-  expect(MainAgentContext.snapshot().currentTrack).toBeNull();
+  expect(MainAgentContext.snapshot().currentTrack?.id).toBe(20);
 });
 
 it("initializes once and removes window focus subscriptions on shutdown", () => {

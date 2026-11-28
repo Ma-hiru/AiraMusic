@@ -15,6 +15,7 @@ import { MainWindowConstants } from "@/constants/window";
 import { MainWindowCreator } from "@/lib/window-creator";
 import { MainWindowManager } from "@/lib/window-manager";
 import { MainExitCodeConstants } from "@/constants/exit-code";
+import { MainPlayer, type NativePlayback } from "@/lib/player";
 import type { MessageData } from "@mahiru/ipc/types";
 
 export class TrayUtils {
@@ -22,7 +23,7 @@ export class TrayUtils {
   constructor(tray: Nullable<Tray>) {
     if (!tray) return;
     tray.setToolTip(process.env.APP_NAME);
-    MainIPC.MessageChannel.listen("bus_deliver_track_meta", (data) => {
+    MainPlayer.subscribeTrack((data) => {
       const track = data.track?.detail;
       track?.name
         ? tray.setToolTip(`${process.env.APP_NAME} - ${track.name}`)
@@ -159,7 +160,7 @@ export class TrayUtils {
 
   protected showRawMenu(register: {
     setMenu: NormalFunc<[menu: Menu]>;
-    getData: NormalFunc<[], Nullable<MessageData<"bus_deliver_track_meta">>>;
+    getData: NormalFunc<[], Nullable<NativePlayback>>;
   }) {
     Log.debug("tray", "create raw menu");
     const copy = (text: string) => {
@@ -172,35 +173,19 @@ export class TrayUtils {
       {
         label: playerBus?.status === "playing" ? "暂停" : "播放",
         click: () => {
-          MainIPC.MessageChannel.commit({
-            sender: "process",
-            receiver: "main",
-            type: "bus_dispatch_player_action",
-            data: playerBus?.status === "playing" ? "pause" : "play"
-          });
-          setTimeout(() => this.showRawMenu(register), 1000);
+          MainPlayer.send({ type: "toggle" });
         }
       },
       {
         label: "上一首",
         click: () => {
-          MainIPC.MessageChannel.commit({
-            sender: "process",
-            receiver: "main",
-            type: "bus_dispatch_player_action",
-            data: "previous"
-          });
+          MainPlayer.send({ type: "previous" });
         }
       },
       {
         label: "下一首",
         click: () => {
-          MainIPC.MessageChannel.commit({
-            sender: "process",
-            receiver: "main",
-            type: "bus_dispatch_player_action",
-            data: "next"
-          });
+          MainPlayer.send({ type: "next" });
         }
       }
     ];

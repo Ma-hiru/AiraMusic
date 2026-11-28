@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useRef, useState, useEffect, useCallback } from "react";
 import { RendererWindow } from "@/common/lib/window";
 import { useAppLoaded } from "@/common/hooks/use-app-loaded";
 import { useListenable } from "@/common/hooks/use-listenable";
@@ -27,10 +27,24 @@ export default function LoginPage() {
   const mainWindow = useListenable(RendererWindow.get("main"));
   const currentWindow = useListenable(RendererWindow.current);
 
+  const dispatching = useRef(false);
   const dispatchLogin = useCallback(
-    (cookie: string) => {
-      mainWindow.send("message_dispatch_login", cookie);
-      queueMicrotask(() => currentWindow.close());
+    async (cookie: string) => {
+      if (dispatching.current) return;
+      dispatching.current = true;
+      try {
+        await mainWindow.reactReadyAwait();
+        mainWindow.show();
+        mainWindow.focus();
+        mainWindow.send("message_dispatch_login", cookie);
+        currentWindow.close();
+      } catch (error) {
+        dispatching.current = false;
+        AppToast.show({
+          type: "error",
+          text: error instanceof Error ? error.message : "无法打开主窗口"
+        });
+      }
     },
     [currentWindow, mainWindow]
   );

@@ -102,7 +102,7 @@ vi.mock("@/common/hooks/use-listenable", () => ({ useListenable: (value: unknown
 vi.mock("@/common/hooks/use-audio-output", () => ({ useAudioOutput: () => mocks.output }));
 vi.mock("@/wins/main/hooks/use-agent-tool-handle", () => ({ useAgentToolHandle: vi.fn() }));
 vi.mock("@/wins/main/hooks/use-tray-capsule-bridge", () => ({ useTrayCapsuleBridge: vi.fn() }));
-vi.mock("@/wins/main/lib/handle", () => ({
+vi.mock("@/wins/main/lib/handle_browser", () => ({
   default: { usePlayer: () => mocks.player }
 }));
 

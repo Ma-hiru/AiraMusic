@@ -35,9 +35,17 @@ func CryptStream(key string, idx int, in io.Reader, out io.Writer, ctx context.C
 		return 0, errors.New("nil writer")
 	}
 
-	var block, err = aes.NewCipher(deriveAESKey(key))
+	reader, err := newCryptReader(key, idx, in, ctx)
 	if err != nil {
 		return 0, err
+	}
+	return io.Copy(out, reader)
+}
+
+func newCryptReader(key string, idx int, in io.Reader, ctx context.Context) (io.Reader, error) {
+	block, err := aes.NewCipher(deriveAESKey(key))
+	if err != nil {
+		return nil, err
 	}
 
 	if ctx != nil {
@@ -48,12 +56,10 @@ func CryptStream(key string, idx int, in io.Reader, out io.Writer, ctx context.C
 	}
 
 	var stream = cipher.NewCTR(block, deriveChunkIV(key, idx))
-	var reader = &cipher.StreamReader{
+	return &cipher.StreamReader{
 		S: stream,
 		R: in,
-	}
-
-	return io.Copy(out, reader)
+	}, nil
 }
 
 func deriveAESKey(key string) []byte {

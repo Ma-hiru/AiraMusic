@@ -1,4 +1,5 @@
 use std::f32::consts::PI;
+#[cfg(feature = "bindings")]
 use wasm_bindgen::prelude::wasm_bindgen;
 
 /// # 窗函数（window function）是在对有限时域数据做 FFT 之前，与信号逐点相乘的函数，用来减小由于截断/边界不连续引起的频谱泄露（spectral leakage）。
@@ -13,7 +14,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 ///     - Blackman——旁瓣很低但主瓣较宽。 \
 ///   + 选择依据：是否优先抑制旁瓣（选 Blackman/Hann）或优先频率分辨率（选矩形/无窗）。
 #[derive(Clone, Copy)]
-#[wasm_bindgen]
+#[cfg_attr(feature = "bindings", wasm_bindgen)]
 pub enum WindowFunction {
     /// 矩形窗，主瓣最窄、旁瓣最高
     None,

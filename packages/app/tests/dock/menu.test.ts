@@ -17,14 +17,12 @@ vi.mock("electron", () => ({
   }
 }));
 vi.mock("@mahiru/app/lib/log", () => ({ Log: { debug: vi.fn(), warn: vi.fn() } }));
-vi.mock("@mahiru/ipc/main", () => ({
-  MainIPC: {
-    MessageChannel: {
-      commit: mocks.commit,
-      listen: (channel: string, listener: (data: unknown) => void) => {
-        mocks.listeners.set(channel, listener);
-      }
-    }
+vi.mock("@mahiru/app/lib/player", () => ({
+  MainPlayer: {
+    subscribeTrack(listener: (data: unknown) => void) {
+      mocks.listeners.set("track", listener);
+    },
+    send: mocks.commit
   }
 }));
 
@@ -57,7 +55,7 @@ function meta(
 }
 
 function deliver(data: Meta) {
-  mocks.listeners.get("bus_deliver_track_meta")!(data);
+  mocks.listeners.get("track")!(data);
 }
 
 beforeAll(() => {
@@ -110,28 +108,17 @@ it("dispatches player actions and repeat modes", () => {
 
   const template = lastTemplate();
   template[1]!.click!(undefined as never, undefined as never, undefined as never);
-  expect(mocks.commit).toHaveBeenLastCalledWith(
-    expect.objectContaining({ type: "bus_dispatch_player_action", data: "next" })
-  );
+  expect(mocks.commit).toHaveBeenLastCalledWith({ type: "next" });
 
   template[0]!.click!(undefined as never, undefined as never, undefined as never);
-  expect(mocks.commit).toHaveBeenLastCalledWith(
-    expect.objectContaining({ type: "bus_dispatch_player_action", data: "play-toggle" })
-  );
+  expect(mocks.commit).toHaveBeenLastCalledWith({ type: "toggle" });
 
   const repeatItems = template[4]!.submenu as MenuItemConstructorOptions[];
   repeatItems[1]!.click!(undefined as never, undefined as never, undefined as never);
-  expect(mocks.commit).toHaveBeenLastCalledWith(
-    expect.objectContaining({
-      type: "bus_dispatch_player_action",
-      data: { type: "repeat", mode: "one" }
-    })
-  );
+  expect(mocks.commit).toHaveBeenLastCalledWith({ type: "repeat", mode: "one" });
 
   template[5]!.click!(undefined as never, undefined as never, undefined as never);
-  expect(mocks.commit).toHaveBeenLastCalledWith(
-    expect.objectContaining({ type: "bus_dispatch_player_action", data: "shuffle-toggle" })
-  );
+  expect(mocks.commit).toHaveBeenLastCalledWith({ type: "shuffleToggle" });
 });
 
 it("disables shuffle outside the normal playback mode", () => {
