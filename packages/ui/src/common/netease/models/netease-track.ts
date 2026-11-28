@@ -140,7 +140,7 @@ export class NeteaseTrack implements NeteaseTrackModel {
     // 0: 免费或无版权 1: VIP 歌曲 4: 购买专辑 8: 非会员可免费播放低音质，会员可播放高音质及下载
     if (
       (this.fee === 1 || this.privilege.fee === 1) && // vip
-      !(NeteaseUser.isLoggedIn && NeteaseUser.isVIP(user))
+      !(NeteaseUser.isLoggedIn && NeteaseUser.isTrackVip(user))
     ) {
       // VIP 歌曲
       result.playable = false;

@@ -1,6 +1,7 @@
 import { cx } from "@emotion/css";
 import { LogIn, LogOut, UserRound } from "lucide-react";
 import { memo, type FC, useMemo, useState, useEffect } from "react";
+import { RendererIdle } from "@/common/lib/idle";
 import { RendererFormat } from "@/common/lib/format";
 import { getCityNameByCode } from "@/common/utils/city-code";
 import { NeteaseUser, NeteaseNetworkImage } from "@/common/netease/models";
@@ -17,15 +18,32 @@ interface UserDetailProps {
 
 const UserDetail: FC<UserDetailProps> = ({ user, login, logout }) => {
   const [city, setCity] = useState<Nullable<string>>(null);
+  const [heartNumber, setHeartNumber] = useState(0);
   const profileSignature = user?.profile.signature || "暂无签名";
   const profileName = user?.profile.nickname ?? user?.profile.userId ?? "未登录";
   const avatar = useMemo(() => NeteaseNetworkImage.fromUserAvatar(user)?.setSize(150), [user]);
   const joinTime = RendererFormat.yearsAndDays(user?.profile.createTime);
   const fans = user?.profile.followeds ?? 0;
+  const primaryVipPackage = useMemo(() => user?.vipPackages?.[0] ?? null, [user?.vipPackages]);
+  const vipLabel = useMemo(() => {
+    let text = RendererFormat.vipText(primaryVipPackage?.vipCode);
+    if (primaryVipPackage?.vipLevel) {
+      text += ` ${primaryVipPackage?.vipLevel}`;
+    }
+    return text;
+  }, [primaryVipPackage?.vipCode, primaryVipPackage?.vipLevel]);
+  const level = user?.level ? `Lv.${user?.level}` : "Lv.0";
 
   useEffect(() => {
-    getCityNameByCode(user?.profile?.city).then((name) => setCity(name ?? "未设置"));
-  }, [user?.profile?.city]);
+    let cancel = false;
+    RendererIdle.normal(() => {
+      getCityNameByCode(user?.profile?.city).then((name) => !cancel && setCity(name ?? "未设置"));
+      !cancel && setHeartNumber(Object.keys(user?.likedTrackIDs.ids ?? {}).length);
+    });
+    return () => {
+      cancel = true;
+    };
+  }, [user?.likedTrackIDs.ids, user?.profile?.city]);
 
   return (
     <Card>
@@ -55,13 +73,16 @@ const UserDetail: FC<UserDetailProps> = ({ user, login, logout }) => {
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <h1 className="truncate text-xl font-bold tracking-normal">{profileName}</h1>
+            <h1 className="truncate text-xl font-bold tracking-normal">
+              <span>{profileName}</span>
+              <span className="ml-1 text-sm text-ink/80">{level}</span>
+            </h1>
             <span
               className={cx(
                 `text-[10px] font-semibold  rounded-sm px-1.5 border border-ink/30`,
-                user?.isVIP() && "bg-primary text-primary-text"
+                user?.isTrackVip() ? "bg-primary text-primary-text" : "invisible"
               )}>
-              VIP
+              {vipLabel}
             </span>
           </div>
           <p className="mt-1 line-clamp-2 text-[12px] leading-5 opacity-50">{profileSignature}</p>
@@ -71,6 +92,9 @@ const UserDetail: FC<UserDetailProps> = ({ user, login, logout }) => {
         <MiniStat label="城市" value={city} />
         <MiniStat label="粉丝" value={fans} />
         <MiniStat label="村龄" value={joinTime} />
+        <MiniStat label="关注" value={user?.profile.follows} />
+        <MiniStat label="歌单" value={user?.profile.playlistCount} />
+        <MiniStat label="红心" value={heartNumber} />
       </div>
       <button
         className={cx(

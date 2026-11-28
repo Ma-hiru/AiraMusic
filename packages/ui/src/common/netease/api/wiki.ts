@@ -5,10 +5,11 @@ export default class _NeteaseWikiAPI {
    * 音乐百科 - 简要信息
    * @desc 调用此接口可以获取歌曲的音乐百科简要信息
    * */
-  static songWikiSummary(id: number) {
-    return apiRequest<any, NeteaseAPI.NeteaseAPIResponse>({
+  static songWikiSummary(id: number, signal?: AbortSignal) {
+    return apiRequest<any, NeteaseAPI.NeteaseWikiSummaryResponse>({
       url: "/song/wiki/summary",
-      params: { id }
+      params: { id },
+      signal
     });
   }
 

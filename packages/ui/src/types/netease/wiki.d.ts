@@ -1,4 +1,65 @@
 namespace NeteaseAPI {
+  /** 音乐百科 - 简要信息（/song/wiki/summary） */
+  interface NeteaseWikiSummaryResponse extends NeteaseAPIResponse {
+    data: NeteaseWikiSummaryData;
+  }
+
+  interface NeteaseWikiSummaryData {
+    cursor?: string;
+    blocks: NeteaseWikiSummaryBlock[];
+  }
+
+  interface NeteaseWikiSummaryBlock {
+    code: string;
+    channel?: string;
+    showType?: string;
+    creatives?: Nullable<NeteaseWikiSummaryCreative[]>;
+  }
+
+  interface NeteaseWikiSummaryCreative {
+    /** 区块类型：songTag（曲风）、songBizTag（推荐标签）、language、bpm 等 */
+    creativeType?: Nullable<string>;
+    uiElement?: Nullable<NeteaseWikiUIElement>;
+    resources?: Nullable<NeteaseWikiSummaryResource[]>;
+  }
+
+  interface NeteaseWikiSummaryResource {
+    /** 资源类型，曲风为 melody_style */
+    resourceType?: Nullable<string>;
+    uiElement?: Nullable<NeteaseWikiUIElement>;
+  }
+
+  interface NeteaseWikiUIElement {
+    buttons?: Nullable<NeteaseWikiButton[]>;
+    textLinks?: Nullable<NeteaseWikiTextLink[]>;
+    mainTitle?: Nullable<NeteaseWikiTitleElement>;
+  }
+
+  interface NeteaseWikiButton {
+    text?: Nullable<string>;
+    imageUrl?: Nullable<string>;
+    action?: Nullable<NeteaseWikiAction>;
+  }
+
+  interface NeteaseWikiTitleElement {
+    title?: Nullable<string>;
+    action?: Nullable<NeteaseWikiAction>;
+  }
+
+  interface NeteaseWikiAction {
+    clickAction?: Nullable<NeteaseWikiClickAction>;
+  }
+
+  interface NeteaseWikiClickAction {
+    action?: number;
+    targetUrl?: Nullable<string>;
+  }
+
+  interface NeteaseWikiTextLink {
+    url?: Nullable<string>;
+    text?: Nullable<string>;
+  }
+
   interface NeteaseUGCSongResponse extends NeteaseAPIResponse {
     message: string;
     data: NeteaseUGCSongData;

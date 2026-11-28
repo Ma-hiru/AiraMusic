@@ -48,6 +48,9 @@ export default class _NeteaseUserSource {
       ids.forEach((id) => (idsSet[id] = true));
       return {
         profile,
+        level: detailResponse.value.level,
+        listenSongs: detailResponse.value.listenSongs,
+        peopleCanSeeMyPlayRecord: detailResponse.value.peopleCanSeeMyPlayRecord,
         likedTrackIDs: {
           ids: idsSet,
           checkPoint
@@ -90,16 +93,22 @@ export default class _NeteaseUserSource {
         });
       }
 
-      const userProfile = await _NeteaseUserSource.getUserProfile(uid);
-      if (!userProfile) return null;
-      const userPlaylist = await _NeteaseUserSource.getUserPlaylist(uid);
-      if (!userPlaylist) return null;
+      const [userProfile, userPlaylist, vipInfoResponse] = await Promise.allSettled([
+        _NeteaseUserSource.getUserProfile(uid),
+        _NeteaseUserSource.getUserPlaylist(uid),
+        NeteaseAPIUser.vipInfo({ uid })
+      ]);
+      const vipInfo = vipInfoResponse.status === "fulfilled" ? vipInfoResponse.value.data : null;
+      if (userProfile.status !== "fulfilled" || userPlaylist.status !== "fulfilled") return null;
+      if (!userProfile.value || !userPlaylist.value) return null;
+      if (vipInfoResponse.status === "rejected") Log.error(vipInfoResponse.reason);
 
       Log.info("refresh user info success");
       return NeteaseUser.fromNeteaseAPI({
-        ...userProfile,
-        ...userPlaylist,
-        refreshCookiesDate
+        ...userProfile.value,
+        ...userPlaylist.value,
+        refreshCookiesDate,
+        vipInfo
       });
     } catch (err) {
       Log.error(`refresh user info error: ${err}`);
@@ -138,7 +147,8 @@ export default class _NeteaseUserSource {
     });
   }
 
-  static vipInfo(uid: number) {
+  static vipInfo(uid?: number) {
+    if (!uid) return null;
     return NeteaseAPIUser.vipInfo({ uid });
   }
 }

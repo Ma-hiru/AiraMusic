@@ -142,7 +142,7 @@ export default class RendererPlayer extends Listenable<
   private checkStatus() {
     // 如果是登录且为会员，但是任然只能获取到预览资源，可能是登录过期
     if (
-      NeteaseUser.isVIP(userStoreSnapshot()._user) &&
+      NeteaseUser.isTrackVip(userStoreSnapshot()._user) &&
       this.audio.progress.duration < 30 &&
       NeteaseUser.isLoggedIn
     ) {

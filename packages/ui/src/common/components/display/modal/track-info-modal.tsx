@@ -3,6 +3,7 @@ import { RendererFormat } from "@/common/lib/format";
 import { NeteaseNetworkImage, type NeteaseTrackRecord } from "@/common/netease/models";
 import NeteaseImage from "@/common/components/display/image/netease-image";
 
+import { TrackWikiInfo } from "./track-wiki-info";
 import type { ModalRender } from "./modal-provider";
 
 type Quality = { br: number; sr: number; size: number };
@@ -53,7 +54,7 @@ function formatSampleRate(sr: number) {
   return `${+(sr / 1000).toFixed(1)} kHz`;
 }
 
-/** 歌曲信息弹层：只读当前曲目已加载的元数据，不发请求 */
+/** 歌曲信息弹层：基础元数据同步展示，音乐百科信息进弹窗后异步补全 */
 export function createTrackInfoModal({ track }: { track: NeteaseTrackRecord }): ModalRender {
   const detail = track.detail;
   const cover = NeteaseNetworkImage.fromTrackCover(track).setSize(NeteaseImageSize.md);
@@ -73,7 +74,6 @@ export function createTrackInfoModal({ track }: { track: NeteaseTrackRecord }): 
     title: "歌曲信息",
     subTitle: "Track",
     width: 520,
-    height: 272,
     content: (
       <div className="flex h-full min-h-0 gap-4">
         <div className="flex shrink-0 flex-col gap-1">
@@ -112,6 +112,7 @@ export function createTrackInfoModal({ track }: { track: NeteaseTrackRecord }): 
               </div>
             ))}
           </dl>
+          <TrackWikiInfo songID={detail.id} />
         </div>
       </div>
     )

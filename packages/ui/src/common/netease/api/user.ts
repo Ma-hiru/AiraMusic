@@ -154,10 +154,13 @@ export default class _NeteaseUserAPI {
     });
   }
 
-  /** @desc 获取当前 VIP 信息。 (需要登录) */
+  /**
+   * @desc 获取 VIP 信息（client 版接口） \
+   * 相比 `/vip/info`，无论查自己还是查他人都返回完整权益包（associator / musicPackage / redplus / albumVip / voiceBookVip）
+   * */
   static vipInfo(params: { uid: number }) {
-    return apiRequest({
-      url: "/vip/info",
+    return apiRequest<any, NeteaseAPI.NeteaseVipInfoResponse>({
+      url: "/vip/info/v2",
       params: {
         ...params,
         timestamp: Date.now()

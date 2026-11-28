@@ -831,7 +831,7 @@ const updateAgentSetting = (
       };
     }
     const user = userStoreSnapshot()._user;
-    if ((value === TrackQuality.sq || value === TrackQuality.hr) && !NeteaseUser.isVIP(user)) {
+    if ((value === TrackQuality.sq || value === TrackQuality.hr) && !NeteaseUser.isTrackVip(user)) {
       return { ok: false, reason: `设置 ${key} 的值 ${value} 需要会员权限` };
     }
     const previousValue = settings.trackQuality.quality;

@@ -127,8 +127,8 @@ const SettingsContent: FC<SettingsContentProps> = ({
         <>
           <Quality
             data={settings.trackQuality}
-            vip={user?.isVIP() ?? false}
             updateQuality={updateQuality}
+            vip={user?.isTrackVip() ?? false}
           />
           <Device output={output} updateOutput={updateOutput} />
           <Capsule data={settings.preference} patchSettings={patchSettings} />

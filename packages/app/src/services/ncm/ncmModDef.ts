@@ -496,9 +496,9 @@ const moduleDefs: ModuleDefinition[] = [
     module: require("@neteasecloudmusicapienhanced/api/module/user_record")
   },
   {
-    identifier: "vip_info",
-    route: "/vip/info",
-    module: require("@neteasecloudmusicapienhanced/api/module/vip_info")
+    identifier: "vip_info_v2",
+    route: "/vip/info/v2",
+    module: require("@neteasecloudmusicapienhanced/api/module/vip_info_v2")
   }
 ];
 

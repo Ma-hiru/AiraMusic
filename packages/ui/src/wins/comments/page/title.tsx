@@ -1,11 +1,9 @@
 import { cx } from "@emotion/css";
-import { memo, useRef, type FC, useMemo, useState, useEffect, startTransition } from "react";
+import { memo, type FC, useMemo, useState, useEffect } from "react";
 import { Log } from "@/common/lib/log";
 import { NeteaseImageSize } from "@/common/enum";
-import { RendererFormat } from "@/common/lib/format";
-import { NeteaseAPIWiki } from "@/common/netease/api";
-import { useCacheRequest } from "@/common/utils/cache";
 import { RendererIPCMessageBus } from "@/common/lib/bus";
+import { useTrackWiki } from "@/common/hooks/use-track-wiki";
 import { useWindowTitle } from "@/common/hooks/use-window-title";
 import {
   NeteaseAlbum,
@@ -27,10 +25,11 @@ interface TitleProps {
 }
 
 const Title: FC<TitleProps> = ({ className, commentBus }) => {
-  const [tags, setTags] = useState<string[]>([]);
   const [track, setTrack] = useState<Nullable<NeteaseTrack>>(null);
   const [playlist, setPlaylist] = useState<Nullable<NeteasePlaylist>>(null);
   const [album, setAlbum] = useState<Nullable<NeteaseAlbum>>(null);
+  const wiki = useTrackWiki(track?.id);
+  const tags = wiki?.tags ?? [];
   const cover = useMemo(() => {
     if (commentBus.data?.type === "track") {
       return NeteaseNetworkImage.fromTrackCover(track)
@@ -46,29 +45,6 @@ const Title: FC<TitleProps> = ({ className, commentBus }) => {
         .setAlt(album?.content.name);
     }
   }, [album, commentBus.data?.type, playlist, track]);
-
-  const buildCacheKey = useRef((id: number) => id).current;
-  const ugcSongRequestCache = useCacheRequest(NeteaseAPIWiki.ugcSong, buildCacheKey, "memory");
-  useEffect(() => {
-    if (!track || commentBus.data?.type !== "track") {
-      setTags([]);
-      return;
-    }
-
-    let cancel = false;
-    ugcSongRequestCache(track.id).then((res) => {
-      if (cancel) return;
-      const tags: string[] = [];
-      if (res.data.language && res.data.language !== "未知") tags.push(res.data.language);
-      if (Array.isArray(res.data.mvIds) && res.data.mvIds.length > 0) tags.push("MV");
-      if (res.data.publishTime) tags.push(RendererFormat.time(res.data.publishTime));
-      startTransition(() => setTags(tags));
-    });
-
-    return () => {
-      cancel = true;
-    };
-  }, [commentBus.data?.type, track, ugcSongRequestCache]);
 
   useEffect(() => {
     if (!commentBus.data?.id) return;
@@ -140,7 +116,7 @@ const Title: FC<TitleProps> = ({ className, commentBus }) => {
             options={marqueeOpts}
             text={track?.artist.join(" / ")}
           />
-          <div className="flex flex-row items-center justify-start gap-1 flex-wrap text-center">
+          <div className="flex flex-row items-center justify-center gap-1 flex-wrap text-center">
             {tags.map((tag) => {
               return (
                 <span

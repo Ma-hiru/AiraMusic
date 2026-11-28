@@ -35,6 +35,8 @@ export interface NeteaseSettingsModel {
     trayCapsuleEnabled: boolean;
     /** macOS 菜单栏胶囊：歌词视口宽度（pt） */
     trayCapsuleWidth: number;
+    /** 使用迷你播放器时，是否展示歌曲风格标签 */
+    useMiniPlayerTrackStyleTag: boolean;
   };
 }
 
@@ -62,7 +64,8 @@ export const defaultSettings: NeteaseSettingsModel = {
     useWaveMiniPlayerProgress: true,
     useExtraTTML: false,
     trayCapsuleEnabled: true,
-    trayCapsuleWidth: 150
+    trayCapsuleWidth: 150,
+    useMiniPlayerTrackStyleTag: true
   },
   shortcuts: RendererShortcutConstants.defaultBindings
 };

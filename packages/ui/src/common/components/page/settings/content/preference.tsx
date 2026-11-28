@@ -1,5 +1,5 @@
 import { memo, type FC } from "react";
-import { Monitor, Palette, PanelLeft, FlaskConical, AudioWaveform } from "lucide-react";
+import { Monitor, Palette, BadgeInfo, PanelLeft, FlaskConical, AudioWaveform } from "lucide-react";
 import { NeteaseSettings, type NeteaseSettingsModel } from "@/common/netease/models";
 import Card from "@/common/components/layout/card";
 
@@ -79,6 +79,20 @@ const Preference: FC<PreferenceSettings> = ({ data, patchSettings }) => {
             preference: {
               ...data,
               useExtraTTML: !data.useExtraTTML
+            }
+          })
+        }
+      />
+      <ToggleRow
+        icon={BadgeInfo}
+        title="在迷你播放器展示歌曲风格标签"
+        checked={data.useMiniPlayerTrackStyleTag}
+        description="在迷你播放器右边展示歌曲风格标签，会挤占一定的现实空间"
+        onClick={() =>
+          patchSettings({
+            preference: {
+              ...data,
+              useMiniPlayerTrackStyleTag: !data.useMiniPlayerTrackStyleTag
             }
           })
         }

@@ -1,3 +1,4 @@
+import { NeteaseVipType } from "@/common/netease/models";
 import { TrackQuality, NeteaseMusicLevel } from "@/common/enum";
 import { type ShortcutBinding, RendererShortcutConstants } from "@/common/constants/shortcut";
 import dayjs, { type QUnitType, type OpUnitType } from "dayjs";
@@ -210,5 +211,23 @@ export class RendererFormat {
     }
 
     return res * time;
+  }
+
+  static vipText(vipCode: Optional<NeteaseAPI.VipType>) {
+    if (!vipCode) return "";
+    switch (vipCode as unknown as NeteaseVipType) {
+      case NeteaseVipType.VIP:
+        return "黑胶VIP";
+      case NeteaseVipType.SVIP:
+        return "黑胶SVIP";
+      case NeteaseVipType.MUSIC_PACKAGE:
+        return "畅听会员";
+      case NeteaseVipType.ALBUM_VIP:
+        return "数字专辑";
+      case NeteaseVipType.VOICE_BOOK_VIP:
+        return "有声书";
+      default:
+        return "未知";
+    }
   }
 }

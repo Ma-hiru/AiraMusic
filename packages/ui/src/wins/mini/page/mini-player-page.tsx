@@ -1,5 +1,5 @@
 import { cx } from "@emotion/css";
-import { memo, type FC, useMemo, Fragment, useEffect, useCallback } from "react";
+import { memo, useRef, type FC, useMemo, Fragment, useEffect, useCallback } from "react";
 import {
   X,
   Play,
@@ -9,7 +9,9 @@ import {
   Music2,
   Shuffle,
   SkipBack,
+  ListMusic,
   SkipForward,
+  MessageSquare,
   ArrowRightLeft,
   type LucideIcon
 } from "lucide-react";
@@ -18,7 +20,9 @@ import { NeteaseImageSize } from "@/common/enum";
 import { RendererIPC } from "@mahiru/ipc/renderer";
 import { useHeart } from "@/common/hooks/use-heart";
 import { RendererWindow } from "@/common/lib/window";
+import { useSettings } from "@/common/store/settings";
 import { RendererIPCMessageBus } from "@/common/lib/bus";
+import { useTrackWiki } from "@/common/hooks/use-track-wiki";
 import { useListenable } from "@/common/hooks/use-listenable";
 import { repeatModeControls } from "@/common/constants/repeat";
 import { useWindowTitle } from "@/common/hooks/use-window-title";
@@ -54,6 +58,7 @@ const MiniPlayerPage: FC = () => {
   const { heartManager } = useUserTrackManager();
   const { checkLiked, likedChange } = useHeart(heartManager);
 
+  const useStyleTag = useSettings().preference.useMiniPlayerTrackStyleTag;
   const track = meta?.track?.detail;
   const album = track?.al;
   const isPlaying = meta?.status === "playing";
@@ -70,6 +75,12 @@ const MiniPlayerPage: FC = () => {
   const progressColor =
     themeBus.data?.theme.palette?.["neutral"]?.[bg ? 95 : 20] ??
     (bg ? RendererTheme.themeDefault.text : RendererTheme.themeDefault.textOnSecondary);
+  const alias = track?.tns?.[0] ?? track?.alia?.[0];
+  const wiki = useTrackWiki(track?.id);
+  const tag = useMemo(() => {
+    const raw = wiki?.styleNames?.[0]?.split("-") ?? [];
+    return raw[1] ?? raw[0];
+  }, [wiki?.styleNames]);
 
   const close = useCallback(() => {
     RendererWindow.current.hide();
@@ -90,6 +101,29 @@ const MiniPlayerPage: FC = () => {
     }
   }, [lyricWindow]);
 
+  const commentOpenPadding = useRef(false);
+  const toggleComment = useCallback(() => {
+    if (RendererWindow.comment.opened) return RendererWindow.comment.close();
+    if (commentOpenPadding.current) return;
+
+    commentOpenPadding.current = true;
+    const id = track?.id;
+    if (!id) return;
+    RendererWindow.comment
+      .reactReadyAwait()
+      .then(() => {
+        RendererIPCMessageBus.comment.deliver({ type: "track", id });
+      })
+      .finally(() => {
+        commentOpenPadding.current = false;
+      });
+  }, [track?.id]);
+
+  const openList = useCallback(async () => {
+    await RendererWindow.display.reactReadyAwait();
+    RendererIPCMessageBus.display.deliver({ type: "play-list" });
+  }, []);
+
   useEffect(() => {
     if (!visible) return;
     RendererIPCMessageBus.updater.deliver("track-meta");
@@ -103,6 +137,17 @@ const MiniPlayerPage: FC = () => {
   }, []);
 
   useWindowTitle(track);
+
+  const ctl = (
+    <>
+      <ControlButton
+        label="定位应用窗口"
+        onClick={() => RendererIPC.NormalChannel.send("event_miniplayer_focus_window", undefined)}>
+        <img className="size-4" alt="" draggable={false} src="/images/logo.svg" />
+      </ControlButton>
+      <ControlButton icon={X} label="隐藏迷你播放器" onClick={close} />
+    </>
+  );
 
   return (
     <Drag className={cx("relative overflow-hidden", !bg && "bg-inverse-surface text-inverse-ink")}>
@@ -148,11 +193,16 @@ const MiniPlayerPage: FC = () => {
           </NoDrag>
           <div className="min-w-0">
             <Marquee
-              className="text-[12px] font-semibold leading-4"
+              className="text-[13px] font-semibold leading-4"
               options={marqueeOpts}
               text={meta?.track?.name || "暂无播放"}
             />
-            <Marquee className="text-[10px] font-medium leading-4 opacity-80" options={marqueeOpts}>
+            <Marquee
+              className="text-[10px] font-semibold opacity-85 leading-3 mb-px"
+              text={alias}
+              options={marqueeOpts}
+            />
+            <Marquee className="text-[10px] font-medium leading-4 opacity-75" options={marqueeOpts}>
               <span>
                 {track?.ar.map((artist, index) => (
                   <Fragment key={NeteaseArtist.computedKey(artist, index)}>
@@ -185,16 +235,18 @@ const MiniPlayerPage: FC = () => {
               )}
             </Marquee>
           </div>
-          <NoDrag className="flex items-center gap-0.5 self-start">
-            <ControlButton
-              label="定位应用窗口"
-              onClick={() =>
-                RendererIPC.NormalChannel.send("event_miniplayer_focus_window", undefined)
-              }>
-              <img className="size-4" alt="" draggable={false} src="/images/logo.svg" />
-            </ControlButton>
-            <ControlButton icon={X} label="隐藏迷你播放器" onClick={close} />
-          </NoDrag>
+          {useStyleTag ? (
+            <NoDrag className="flex flex-col justify-between self-start">
+              <div className="flex shrink-0 items-center gap-0.5 justify-end" children={ctl} />
+              <Marquee className="text-right">
+                <span className="text-[10px] font-semibold bg-primary-container py-px px-1 rounded-md text-ink text-ellipsis overflow-hidden">
+                  {tag}
+                </span>
+              </Marquee>
+            </NoDrag>
+          ) : (
+            <NoDrag className="flex items-center gap-0.5 self-start" children={ctl} />
+          )}
         </div>
         <MiniProgress track={track} visible={visible} playing={isPlaying} color={progressColor} />
         <NoDrag className="flex items-center justify-between gap-2">
@@ -248,6 +300,20 @@ const MiniPlayerPage: FC = () => {
               label={isLiked ? "取消喜欢" : "喜欢这首歌"}
               disabled={!track || !heartManager.TrackLikedSource}
               onClick={() => likedChange(track)}
+            />
+            <ControlButton
+              icon={ListMusic}
+              filled={RendererWindow.display.opened}
+              pressed={RendererWindow.display.opened}
+              label={RendererWindow.display.opened ? "关闭列表" : "打开列表"}
+              onClick={openList}
+            />
+            <ControlButton
+              icon={MessageSquare}
+              filled={RendererWindow.comment.opened}
+              pressed={RendererWindow.comment.opened}
+              label={RendererWindow.comment.opened ? "关闭评论" : "打开评论"}
+              onClick={toggleComment}
             />
             <ControlButton
               pressed={lyricWindow.isShow}

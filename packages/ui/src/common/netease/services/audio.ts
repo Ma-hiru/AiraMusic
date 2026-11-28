@@ -148,7 +148,7 @@ export default class _NeteaseAudioSource {
   /** 结合vip状态、偏好、实际音质列表，计算应该请求的音质 */
   private static resolveQuality(track: NeteaseTrack) {
     track = NeteaseTrack.fromObject(track);
-    const qualities = track.qualities(NeteaseUser.isVIP(userStoreSnapshot()._user));
+    const qualities = track.qualities(NeteaseUser.isTrackVip(userStoreSnapshot()._user));
     return {
       quality: (qualities.find((q) => q.label === this.preference) ?? qualities[0])?.label,
       qualities

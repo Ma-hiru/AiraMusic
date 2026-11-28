@@ -1,0 +1,20 @@
+[package]
+name = "audio-engine"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.104"
+audioadapter-buffers = "5.2.0"
+bytes = "1.12.2"
+cpal = "0.18.2"
+reqwest = "0.13.5"
+ringbuf = "0.6.0"
+rubato = "5.1.0"
+rustfft = "6.4.1"
+serde = "1.0.229"
+symphonia = { version = "0.6.1", features = ["mp3"] }
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["fs", "macros", "rt", "sync", "time"] }
+tokio-util = "0.7.20"
+tracing = "0.1.44"
