@@ -160,7 +160,7 @@ AiraMusic 的 Agent 工作区把模型循环、应用上下文、音乐工具和
 |---------------------|----------------|----------------------------|
 | Windows x64 / arm64 | 已配置发布构建 | NSIS、MSI                  |
 | Linux x64 / arm64   | 已配置发布构建 | AppImage、deb、rpm、tar.gz |
-| macOS x64 / arm64   | 已配置发布构建 | DMG                        |
+| macOS x64 / arm64   | 已配置发布构建 | DMG、ZIP                   |
 
 ## 架构设计
 
@@ -252,18 +252,20 @@ yarn dev
 
 ### 构建与打包
 
-```bash
-# 构建二进制模块、Agent、桌面端，并为当前系统生成安装包
-yarn build
+在仓库根目录构建二进制和桌面应用，然后为当前系统打包。
 
-# 已完成各工作区构建时，仅重新执行指定平台的打包阶段
-yarn build:electron:win32
-yarn build:electron:linux
-yarn build:electron:darwin
+```bash
+yarn build
 ```
 
-Go、Rust 原生产物和 Electron 安装包应在对应目标系统和架构上构建。
-Release 工作流配置了 Windows、Linux 和 macOS 的 x64/arm64 构建；安装包是否可用以对应 Release 的资产为准。
+二进制和桌面应用已构建时，可以只重新打包。
+
+```bash
+yarn build:electron
+```
+
+安装包和适用的更新清单按目标输出到 `dist/release/<target>/`，例如 `dist/release/nsis/`。
+Release 工作流在 Windows、Linux 和 macOS 的 x64 和 arm64 上运行 `yarn build`，再从 `dist/release-assets/` 上传附件。
 
 ### 质量检查
 

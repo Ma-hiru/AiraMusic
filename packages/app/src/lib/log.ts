@@ -16,7 +16,8 @@ import {
 
 import { createCtxRunning } from "./async_store";
 
-const level = ParseLogLevel(getArgValue("log-level") || process.env.APP_LOG_LEVEL);
+const logLevelArg = getArgValue("log-level");
+const level = ParseLogLevel(logLevelArg || process.env.APP_LOG_LEVEL);
 
 const raw_console = globalThis.console;
 
@@ -136,9 +137,15 @@ export type ExtendLog = LogInstance & {
 };
 
 const fileWriter = MainRuntime.isDev ? null : new LoggerFileWriter();
+const writer = new ContextLoggerWriter(fileWriter ?? raw_console);
 
-export const Log = <ExtendLog>(
-  createLog(level, new ContextLoggerWriter(fileWriter ?? raw_console), true)
+export const Log = <ExtendLog>createLog(level, writer, true);
+
+// 正式版默认只记录 ERROR。更新状态写入同一日志，方便从版本卡片导出并排查。
+export const UpdateLog = createLog(
+  logLevelArg ? level : Math.min(level, LogLevel.INFO),
+  writer,
+  true
 );
 
 export function getLogFileNames(scope: "all" | "recent") {

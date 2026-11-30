@@ -34,6 +34,7 @@ export type {
 
 export type {
   InvokeEvent,
+  AppUpdateState,
   AgentConnection,
   InvokeEventArgs,
   InvokeEventMaps,

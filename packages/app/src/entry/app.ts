@@ -11,6 +11,7 @@ import { MainWindowManager } from "@/lib/window-manager";
 import { MainScreenResolver } from "@/lib/screen-resolver";
 import { MainExitCodeConstants } from "@/constants/exit-code";
 import { MainTaskBarCoverPreview } from "@/lib/taskbar-cover";
+import { MainUpdater, type InstallUpdate } from "@/lib/updater";
 import { ipcInit, broadcastAgentFeatureSettings } from "@/inner/ipc";
 import { MainNowPlayingNotification } from "@/lib/now-playing-notification";
 
@@ -19,6 +20,7 @@ import { MainNowPlayingNotification } from "@/lib/now-playing-notification";
  * 管理服务编排，IPC注册，窗口管理，自定义协议等
  * */
 export class MainApp {
+  readonly updater = new MainUpdater();
   private _services?: MainServices;
   private _agent?: MainAgent;
   private _status: "exiting" | "running" | "initializing" = "initializing";
@@ -103,9 +105,31 @@ export class MainApp {
       const mainWindow = MainWindowCreator.create(MainWindowPreset.main);
 
       if (process.platform === "darwin") {
-        app.addListener("activate", () => MainWindowManager.checkAndShow("main"));
+        app.addListener("activate", () => {
+          const displayVisible = MainWindowManager.get("display")?.isVisible();
+          const imageVisible = MainWindowManager.get("image")?.isVisible();
+          const commentVisible = MainWindowManager.get("comments")?.isVisible();
+          const miniMode =
+            MainWindowManager.get("main")?.isVisible() === false &&
+            MainWindowManager.get("miniplayer")?.isVisible() === true;
+
+          displayVisible === false && MainWindowManager.checkAndShow("display");
+          imageVisible === false && MainWindowManager.checkAndShow("image");
+          commentVisible === false && MainWindowManager.checkAndShow("comments");
+
+          if (
+            !miniMode ||
+            (displayVisible === undefined &&
+              imageVisible === undefined &&
+              commentVisible === undefined)
+          ) {
+            MainWindowManager.checkAndShow("main");
+          }
+        });
       }
+
       mainWindow.addListener("close", (event) => {
+        if (this._quitting) return;
         if (!isQuitting) {
           event.preventDefault();
           mainWindow.hide();
@@ -131,6 +155,8 @@ export class MainApp {
       });
       // mac 上触发 app.quit
       app.addListener("before-quit", (e) => {
+        // 清理后的最终退出必须放行，包含渲染层未应答和辅助窗口还聚焦的情况。
+        if (this._quitting) return Log.info("app quit due to exiting");
         const focus_window = MainWindowManager.getAll().find(([, win]) => win.isFocused());
         if (focus_window && focus_window[0] !== "main") {
           e.preventDefault();
@@ -144,8 +170,7 @@ export class MainApp {
         }
 
         isQuitting = true;
-        // 正常退出使用quit，避免再次触发，不使用isExiting是因为防止退出时外部二次触发，导致这里直接关闭
-        if (this._quitting) return Log.info("app quit due to exiting");
+        // 清理完成前仍拦截重复的外部退出请求。
         e.preventDefault();
         this.exit(MainExitCodeConstants.NORMAL_EXIT, "");
       });
@@ -273,6 +298,7 @@ export class MainApp {
         .then(async () => {
           Log.info("App ready");
           this._agent = new MainAgent({ onStateChange: broadcastAgentFeatureSettings });
+          this.updater.init();
 
           // 绑定 AppUserModelID, 多个窗口使用同一个 AppUserModelID 时，Windows 可以把它们归到同一个任务栏应用下面
           if (process.platform === "win32") {
@@ -314,6 +340,7 @@ export class MainApp {
 
           this._status = "running"; // 修改状态，完成初始化
           Log.info("App running");
+          void this.updater.check();
         })
         .catch((err) => {
           if (this.isExiting) return;
@@ -343,7 +370,7 @@ export class MainApp {
    * window、linux上主窗口可以关闭，且直接调用 exit 退出，mac上不会关闭，靠第一类退出流程
    * ```
    * */
-  exit(code: number, reason: string) {
+  exit(code: number, reason: string, installUpdate?: InstallUpdate) {
     runWithLogContext({ traceId: "exiting" }, () => {
       if (this._status === "exiting") return;
       this._status = "exiting";
@@ -362,7 +389,13 @@ export class MainApp {
         if (finished) return;
         finished = true;
         Log.warn("app exit", "shutdown timed out, exiting app");
-        app.exit(code);
+        try {
+          installUpdate?.("after-exit");
+        } catch (error) {
+          Log.error("app exit", "failed to schedule update after exit", error);
+        } finally {
+          app.exit(code);
+        }
       }, 10_000);
 
       this.emitStopMessageToMainRenderer()
@@ -382,12 +415,19 @@ export class MainApp {
           if (code === MainExitCodeConstants.NORMAL_EXIT) {
             this._quitting = true;
             // 使用 app.quit 退出才可以触发 electronmon hook,使用 code 37然后重启
-            app.quit();
+            if (installUpdate) installUpdate();
+            else app.quit();
           } else {
             app.exit(code);
           }
         });
     });
+  }
+
+  installUpdate() {
+    if (this._status !== "running") return;
+    const install = this.updater.prepareInstall();
+    if (install) this.exit(MainExitCodeConstants.NORMAL_EXIT, "", install);
   }
 
   /** 重启应用 */

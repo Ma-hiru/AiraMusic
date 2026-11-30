@@ -1,4 +1,4 @@
-import type { AgentFeatureSettingsState } from "./invoke";
+import type { AppUpdateState, AgentFeatureSettingsState } from "./invoke";
 import type {
   AgentToolCancel,
   AgentToolRequest,
@@ -178,6 +178,9 @@ type MessageBus = {
         type: "star";
       }
     | {
+        type: "update";
+      }
+    | {
         type: "history";
       }
     | {
@@ -270,6 +273,7 @@ type MessageSingle = {
   message_dispatch_should_close: boolean;
   message_deliver_renderer_exited: boolean;
   message_dispatch_cache_has_clear: boolean;
+  message_deliver_app_update: AppUpdateState;
   message_dispatch_device_output_set: string;
   message_cancel_agent_tool_request: AgentToolCancel;
   message_dispatch_agent_tool_request: AgentToolRequest;

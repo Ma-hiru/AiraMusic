@@ -56,6 +56,10 @@ export const DisplayRouter = createBrowserRouter(
           element: <SettingsDisplay />
         },
         {
+          path: RoutePathDisplay.update,
+          lazy: async () => ({ Component: (await import("../pages/update")).default })
+        },
+        {
           path: RoutePathDisplay.history,
           element: <HistoryDisplay />
         },

@@ -33,7 +33,7 @@ const SettingsAside: FC<SettingsAsideProps> = ({
       {showDetails && (
         <>
           <SettingsSummary settings={settings} cacheStoreConfig={cacheStoreConfig} />
-          <Version showExportLogs />
+          <Version showExportLogs showVersionPage />
         </>
       )}
     </aside>

@@ -1,3 +1,4 @@
+import { delay } from "@/common/utils/time";
 import { RendererIPC } from "@mahiru/ipc/renderer";
 import { RendererRuntime } from "@/common/lib/runtime";
 import { Listenable } from "@/common/utils/listenable";
@@ -329,8 +330,16 @@ export class RendererWindow extends Listenable<"react-ready" | RendererWindowEve
     RendererIPC.NormalChannel.send("event_window_open", this.type);
   }
 
-  reactReadyAwait(options: { signal?: AbortSignal } = {}) {
-    if (this.reactReady) return Promise.resolve();
+  checkAndShow() {
+    RendererIPC.NormalChannel.send("event_window_check_and_show", this.type);
+  }
+
+  reactReadyAwait(options: { signal?: AbortSignal } = {}): Promise<void> {
+    if (this.reactReady) {
+      if (options.signal && options.signal.aborted) return Promise.resolve();
+      this.checkAndShow();
+      return delay(50);
+    }
 
     const { reject, promise, resolve } = Promise.withResolvers<void>();
     const listenerState: { timer?: number; settled?: boolean; remove?: NormalFunc } = {};

@@ -30,6 +30,12 @@ export const eventHandlers: EventHandlers = {
     }
     return MainWindowCreator.create(MainWindowPreset.get(type));
   },
+  event_window_check_and_show: (e, type) => {
+    const sender = BrowserWindow.fromWebContents(e.sender);
+    if (!sender || !type) return;
+    Log.debug("event_window_check_and_show", "from", MainWindowManager.getId(sender), "to", type);
+    MainWindowManager.checkAndShow(type);
+  },
   event_window_title: (e, { type, title }) => {
     const sender = BrowserWindow.fromWebContents(e.sender);
     if (!sender) return;

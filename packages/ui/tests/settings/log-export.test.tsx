@@ -1,3 +1,4 @@
+import { Route, Routes, MemoryRouter } from "react-router-dom";
 import { act, render, cleanup, fireEvent } from "@testing-library/react";
 import Version from "@mahiru/ui/common/components/page/settings/aside/version";
 
@@ -17,6 +18,20 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+
+it("opens the version page from settings without checking or downloading an update", () => {
+  const view = render(
+    <MemoryRouter initialEntries={["/settings"]}>
+      <Routes>
+        <Route path="/settings" element={<Version showVersionPage />} />
+        <Route path="/update" element={<h1>更新日志</h1>} />
+      </Routes>
+    </MemoryRouter>
+  );
+  fireEvent.click(view.getByRole("link", { name: "版本页" }));
+  expect(view.getByRole("heading", { name: "更新日志" })).toBeInTheDocument();
+  expect(send).not.toHaveBeenCalled();
+});
 
 function openMenu() {
   const view = render(<Version showExportLogs />);

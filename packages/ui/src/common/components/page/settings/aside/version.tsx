@@ -1,6 +1,8 @@
+import { Link } from "react-router-dom";
 import { siGithub } from "simple-icons";
 import { memo, useRef, type FC, useState } from "react";
 import { Info, Download, ExternalLink } from "lucide-react";
+import { RoutePathDisplay } from "@/common/routes";
 import { RendererIPC } from "@mahiru/ipc/renderer";
 import { RendererVersion } from "@/common/lib/version";
 import Card from "@/common/components/layout/card";
@@ -10,9 +12,10 @@ import SimpleIcon from "@/common/components/display/simple-icon";
 
 interface VersionProps {
   showExportLogs?: boolean;
+  showVersionPage?: boolean;
 }
 
-const Version: FC<VersionProps> = ({ showExportLogs = false }) => {
+const Version: FC<VersionProps> = ({ showExportLogs = false, showVersionPage = false }) => {
   const [exporting, setExporting] = useState(false);
   const exportingRef = useRef(false);
   const { create } = AppContextMenu.useMenu();
@@ -100,7 +103,17 @@ const Version: FC<VersionProps> = ({ showExportLogs = false }) => {
           }}>
           <Download className="size-3.5" />
           <span>{exporting ? "导出中…" : "导出日志"}</span>
+          <ExternalLink className="size-3.5 opacity-60" />
         </button>
+      )}
+      {showVersionPage && (
+        <Link
+          className="mt-2 flex h-9 w-full items-center justify-center gap-2 rounded-md border border-ink/30 text-[12px] font-bold transition-colors hover:border-primary/40 hover:bg-primary hover:text-primary-text"
+          to={RoutePathDisplay.update}>
+          <Info className="size-3.5" aria-hidden />
+          版本页
+          <ExternalLink className="size-3.5 opacity-60" />
+        </Link>
       )}
     </Card>
   );

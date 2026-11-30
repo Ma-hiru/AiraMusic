@@ -26,8 +26,23 @@ export type AgentFeatureSettingsState = AgentFeatureSettingsConfig & {
 
 export type AgentFeatureSettingsUpdateInput = Partial<AgentFeatureSettingsConfig>;
 
+type AppUpdateRelease = { version: string; releaseUrl?: string; releaseNotes?: string };
+
+export type AppUpdateState = { revision?: number } & (
+  | { status: "idle" | "checking" }
+  | { error: string; status: "error" }
+  | (AppUpdateRelease &
+      (
+        | { status: "current" | "installing" }
+        | { percent: number; status: "downloading" }
+        | { status: "downloaded"; action: "install" | "open-installer" }
+        | { error?: string; status: "available"; action: "release" | "download" | "open-installer" }
+      ))
+);
+
 /** Invoke 事件类型以及参数 */
 export type InvokeEventMaps = {
+  invoke_app_update: ["get" | "check" | "install" | "download", Promise<AppUpdateState>];
   // runtime
   invoke_runtime_id: [undefined, string];
   invoke_runtime_token: [undefined, string];

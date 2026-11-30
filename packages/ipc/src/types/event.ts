@@ -23,6 +23,7 @@ export type NormalEventMaps = {
   event_window_minimize: Optional<WindowType>;
   event_window_unmaximize: Optional<WindowType>;
   event_window_unminimize: Optional<WindowType>;
+  event_window_check_and_show: Optional<WindowType>;
   event_window_external: { url: string; title: string };
   event_debug_fatal: { error?: string; message: string };
   event_window_title: { title: string; type: WindowType };

@@ -1,11 +1,13 @@
+import { app as electronApp } from "electron";
 import { MainHandle } from "@/lib/handle";
 import { MainApp, MainEntry } from "@/entry";
+import { runUpdateAfterExit, updateHandoffSwitch } from "@/lib/update-handoff";
 
-// 创建程序实例
-const app = new MainApp();
-// 创建入口实例
-const entry = new MainEntry(app);
-// 保存程序实例
-MainHandle.save(app);
-// 进入，多实例会退出
-entry.tryRun();
+if (electronApp.commandLine.hasSwitch(updateHandoffSwitch)) {
+  void runUpdateAfterExit(electronApp.commandLine.getSwitchValue(updateHandoffSwitch));
+} else {
+  const app = new MainApp();
+  const entry = new MainEntry(app);
+  MainHandle.save(app);
+  entry.tryRun();
+}

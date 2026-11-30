@@ -78,6 +78,17 @@ export class MainAgentGuard {
     }
   }
 
+  /**
+   * 应用外壳窗口：主窗口，以及由它派生的设置 / 详情窗口。
+   * 设置页渲染在 display 窗口，因此应用级操作不能用单窗口名单。
+   */
+  private static readonly appShellWindows = ["main", "display"] as const;
+
+  /** 应用外壳主框架；更新等应用级通道与 Agent 设置共用这份窗口名单。 */
+  static isAppShell(event: IpcMainInvokeEvent): boolean {
+    return MainAgentGuard.appShellWindows.some((type) => MainAgentGuard.isWindow(event, type));
+  }
+
   /** Agent 窗口主框架：控制 token 与页面上下文的唯一合法调用方。 */
   private static isAgent(event: IpcMainInvokeEvent) {
     return MainAgentGuard.isWindow(event, "agent");
@@ -85,7 +96,7 @@ export class MainAgentGuard {
 
   /** 功能设置属于另一层权限，只下放给主窗口与 display 主框架。 */
   private static isAgentSettings(event: IpcMainInvokeEvent) {
-    return MainAgentGuard.isWindow(event, "main") || MainAgentGuard.isWindow(event, "display");
+    return MainAgentGuard.isAppShell(event);
   }
 
   private static reject(event: IpcMainInvokeEvent, scope: MainAgentScope) {

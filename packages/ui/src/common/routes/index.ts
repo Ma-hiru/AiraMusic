@@ -22,6 +22,7 @@ const RoutePathDisplay = RoutePath.create({
     { name: "search", path: "/search" },
     { name: "blank", path: "/blank" },
     { name: "settings", path: "/settings" },
+    { name: "update", path: "/update" },
     { name: "playList", path: "/play-list" },
     { name: "listeningFootprint", path: "/listening-footprint" },
     { name: "history", path: "/history" },

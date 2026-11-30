@@ -23,6 +23,7 @@ import PlayerModal from "./modal";
 import TopBack from "./top/top-back";
 import Background from "./background";
 import MusicSource from "./music-source";
+import UpdateNotice from "./update-notice";
 
 const Layout: FC<object> = () => {
   const { stage } = useStage();
@@ -52,6 +53,7 @@ const Layout: FC<object> = () => {
       <TopBack />
       <NavSide />
       <Content />
+      {loaded && !wait && <UpdateNotice />}
       {stage >= Stage.Finally && <PlayerBar className="h-(--playbar-height) z-10 contain-layout" />}
       {stage >= Stage.Finally && <PlayerModal className="contain-strict z-20" />}
       <AppErrorBoundary name="Widget" showError={false} autoReset panicAfterReset>

@@ -65,4 +65,6 @@ export class MainPathResolver {
   static logDir = isDev
     ? MainPathResolver.appPathJoin("logs")
     : MainPathResolver.appUserDataJoin("logs");
+
+  static packageType = this.appResourcePathJoin("package-type");
 }

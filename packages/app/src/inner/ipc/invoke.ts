@@ -16,6 +16,30 @@ import Fs from "node:fs/promises";
 import type { InvokeHandlers } from "@mahiru/ipc/types";
 
 export const invokeHandlers: InvokeHandlers = {
+  invoke_app_update: async (event, action) => {
+    // 更新面板在设置窗口（display）里，主窗口也可能订阅，两者都算应用外壳
+    if (!MainAgentGuard.isAppShell(event)) throw new Error("无权访问应用更新");
+    const main = MainHandle.get();
+    if (!main) throw new Error("应用尚未初始化");
+
+    switch (action) {
+      case "get":
+        break;
+      case "check":
+        await main.updater.check();
+        break;
+      case "download":
+        await main.updater.download();
+        break;
+      case "install":
+        main.installUpdate();
+        break;
+      default:
+        throw new Error("无效的应用更新操作");
+    }
+
+    return main.updater.state;
+  },
   invoke_net_fetch: (_event, request) => fetchFromNode(request),
   invoke_agent_feature_settings_get: (event) =>
     MainAgentGuard.callSync(event, "settings", () => getAgent().getState()),

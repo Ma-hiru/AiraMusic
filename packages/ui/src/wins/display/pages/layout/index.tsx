@@ -85,6 +85,10 @@ const LayoutDisplay: FC<object> = () => {
           target = RoutePathDisplay.settings;
           AppDrawer.close();
           break;
+        case "update":
+          target = RoutePathDisplay.update;
+          AppDrawer.close();
+          break;
         case "history":
           target = RoutePathDisplay.history;
           break;

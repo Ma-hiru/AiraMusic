@@ -47,22 +47,28 @@ jobs:
         include:
           - name: Windows x64
             os: windows-latest
+            arch: x64
 
           - name: Windows ARM64
             os: windows-11-arm
+            arch: arm64
 
           - name: Linux x64
             os: ubuntu-22.04
+            arch: x64
 
           - name: Linux ARM64
             os: ubuntu-24.04-arm
+            arch: arm64
             container: ubuntu:22.04
 
           - name: macOS ARM64
             os: macos-latest
+            arch: arm64
 
           - name: macOS x64
             os: macos-15-intel
+            arch: x64
 
     runs-on: ${{ matrix.os }}
     # ARM64 宿主是 24.04，使用 22.04 用户空间保持相同的 glibc 构建基线。
@@ -87,6 +93,7 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: 24
+          architecture: ${{ matrix.arch }}
 
       - name: Enable Corepack
         run: corepack enable
@@ -130,43 +137,18 @@ jobs:
           sudo apt-get install --no-install-recommends -y rpm libopenjp2-tools
 
       - name: Build
+        env:
+          AIRA_RELEASE_ARCH: ${{ matrix.arch }}
         run: yarn build
 
-      - name: Upload Windows release assets
-        if: runner.os == 'Windows'
+      - name: Upload release assets
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "$GITHUB_REF_NAME" \
             --repo "$GITHUB_REPOSITORY" \
-            dist/*.exe \
-            dist/*.msi \
-            --clobber
-
-      - name: Upload Linux release assets
-        if: runner.os == 'Linux'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release upload "$GITHUB_REF_NAME" \
-            --repo "$GITHUB_REPOSITORY" \
-            dist/*.AppImage \
-            dist/*.deb \
-            dist/*.rpm \
-            dist/*.tar.gz \
-            --clobber
-
-      - name: Upload macOS release assets
-        if: runner.os == 'macOS'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release upload "$GITHUB_REF_NAME" \
-            --repo "$GITHUB_REPOSITORY" \
-            dist/*.dmg \
+            dist/release-assets/* \
             --clobber
 
   publish-release:
