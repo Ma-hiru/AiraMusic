@@ -72,8 +72,7 @@ export class NeteaseTrackWiki implements NeteaseTrackWikiModel {
   static fromNeteaseAPI(res: NeteaseAPI.NeteaseWikiSummaryResponse) {
     const block = res.data?.blocks?.find((b) => b.code === SongBasicBlockCode);
     const creatives = block?.creatives ?? [];
-    const creativeOf = (type: string) =>
-      creatives.find((c) => c.creativeType === type);
+    const creativeOf = (type: string) => creatives.find((c) => c.creativeType === type);
 
     const styles = (creativeOf("songTag")?.resources ?? [])
       .filter((r) => r.resourceType === "melody_style")
@@ -85,9 +84,7 @@ export class NeteaseTrackWiki implements NeteaseTrackWikiModel {
       .filter((tag): tag is string => !!tag);
 
     const awards = NeteaseTrackWiki.parseResourceNames(creativeOf("songAward"));
-    const entertainments = NeteaseTrackWiki.parseResourceNames(
-      creativeOf("entertainment")
-    );
+    const entertainments = NeteaseTrackWiki.parseResourceNames(creativeOf("entertainment"));
     const sheet = creativeOf("sheet");
     const sheetCount =
       NeteaseTrackWiki.parseCount(sheet?.uiElement?.buttons?.[0]?.text) ||
@@ -98,14 +95,12 @@ export class NeteaseTrackWiki implements NeteaseTrackWikiModel {
     return new NeteaseTrackWiki({
       styles: NeteaseTrackWiki.uniqueBy(styles, (style) => style.name),
       bizTags: NeteaseTrackWiki.uniqueBy(bizTags, (tag) => tag),
-      language:
-        creativeOf("language")?.uiElement?.textLinks?.[0]?.text ?? undefined,
+      language: creativeOf("language")?.uiElement?.textLinks?.[0]?.text ?? undefined,
       bpm: Number.isFinite(bpm) ? bpm : undefined,
       awards,
       awardCount:
-        NeteaseTrackWiki.parseCount(
-          creativeOf("songAward")?.uiElement?.buttons?.[0]?.text
-        ) || awards.length,
+        NeteaseTrackWiki.parseCount(creativeOf("songAward")?.uiElement?.buttons?.[0]?.text) ||
+        awards.length,
       entertainments,
       sheetCount
     });
@@ -121,16 +116,13 @@ export class NeteaseTrackWiki implements NeteaseTrackWikiModel {
     const name = resource.uiElement?.mainTitle?.title;
     if (!name) return null;
 
-    const targetUrl =
-      resource.uiElement?.mainTitle?.action?.clickAction?.targetUrl ?? "";
+    const targetUrl = resource.uiElement?.mainTitle?.action?.clickAction?.targetUrl ?? "";
     const tagId = Number(/[?&]tagId=(\d+)/.exec(targetUrl)?.[1]);
 
     return { name, tagId: Number.isFinite(tagId) ? tagId : undefined };
   }
 
-  private static parseResourceNames(
-    creative?: Nullable<NeteaseAPI.NeteaseWikiSummaryCreative>
-  ) {
+  private static parseResourceNames(creative?: Nullable<NeteaseAPI.NeteaseWikiSummaryCreative>) {
     return (creative?.resources ?? [])
       .map((r) => r.uiElement?.mainTitle?.title)
       .filter((name): name is string => !!name);

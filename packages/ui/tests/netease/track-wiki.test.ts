@@ -4,9 +4,7 @@ type WikiSummaryResponse = Parameters<typeof NeteaseTrackWiki.fromNeteaseAPI>[0]
 type WikiSummaryBlock = WikiSummaryResponse["data"]["blocks"][number];
 type WikiSummaryCreative = NonNullable<WikiSummaryBlock["creatives"]>[number];
 
-function buildResponse(
-  creatives: WikiSummaryCreative[]
-): WikiSummaryResponse {
+function buildResponse(creatives: WikiSummaryCreative[]): WikiSummaryResponse {
   return {
     code: 200,
     data: {
@@ -75,9 +73,7 @@ const songBasicCreatives: WikiSummaryCreative[] = [
   },
   {
     creativeType: "entertainment",
-    resources: [
-      { uiElement: { mainTitle: { title: "动画《英雄联盟：双城之战》主题曲" } } }
-    ]
+    resources: [{ uiElement: { mainTitle: { title: "动画《英雄联盟：双城之战》主题曲" } } }]
   },
   {
     creativeType: "sheet",

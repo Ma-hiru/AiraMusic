@@ -26,9 +26,7 @@ export function TrackWikiInfo({ songID }: { songID: number }) {
     { label: "曲风", value: wiki.styleNames.join("、") },
     {
       label: "语种",
-      value: [wiki.language, wiki.bpm ? `${wiki.bpm} BPM` : undefined]
-        .filter(Boolean)
-        .join(" · ")
+      value: [wiki.language, wiki.bpm ? `${wiki.bpm} BPM` : undefined].filter(Boolean).join(" · ")
     },
     {
       label: "获奖",
