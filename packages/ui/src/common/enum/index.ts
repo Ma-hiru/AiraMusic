@@ -1,3 +1,4 @@
+export * from "./vip";
 export * from "./home";
 export * from "./cache";
 export * from "./image";

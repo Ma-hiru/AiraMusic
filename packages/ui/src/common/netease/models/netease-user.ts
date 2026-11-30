@@ -166,12 +166,3 @@ export interface NeteaseUserModel {
     ids: Record<number, boolean>;
   };
 }
-
-/** 100=黑胶VIP、220=畅听会员（旧称音乐包）、300=黑胶SVIP、400=数字专辑、500=有声书 */
-export const enum NeteaseVipType {
-  VIP = 100,
-  MUSIC_PACKAGE = 220,
-  SVIP = 300,
-  ALBUM_VIP = 400,
-  VOICE_BOOK_VIP = 500
-}
