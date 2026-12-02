@@ -17,7 +17,6 @@ export default class RendererPlayerPlaylist extends Listenable<"currentChange"> 
   private cursor: number;
   private _repeat: "all" | "off" | "one";
   private _shuffle: boolean;
-  private _loop: boolean;
   private _listVersion = 0;
   // 可播判定与不可播提示由外部（播放器）注入，使本类不依赖 UI/用户态、可独立测试
   private playableOf: NormalFunc<[record: NeteaseTrackRecord], PlayableResult> = () => ({
@@ -29,15 +28,6 @@ export default class RendererPlayerPlaylist extends Listenable<"currentChange"> 
   /** 仅成员或显示顺序变化时推进，供窗口同步队列快照。 */
   get listVersion() {
     return this._listVersion;
-  }
-
-  get loop() {
-    return this._loop;
-  }
-
-  private set loop(value) {
-    this._loop = value;
-    this.executeListeners();
   }
 
   get repeat() {
@@ -98,7 +88,6 @@ export default class RendererPlayerPlaylist extends Listenable<"currentChange"> 
     this.tracks = props?.playlist ? [...props.playlist] : [];
     this._repeat = props?.repeat ?? "off";
     this._shuffle = props?.shuffle ?? false;
-    this._loop = props?.loop ?? false;
     this.order = [];
     this.cursor = -1;
     this.mark_id = crypto.randomUUID();
@@ -114,8 +103,7 @@ export default class RendererPlayerPlaylist extends Listenable<"currentChange"> 
       position: instance.order[instance.cursor] ?? -1,
       repeat: instance._repeat,
       playlist: instance.tracks,
-      _shuffle: instance._shuffle,
-      _loop: instance._loop
+      _shuffle: instance._shuffle
     };
   }
 
@@ -127,8 +115,7 @@ export default class RendererPlayerPlaylist extends Listenable<"currentChange"> 
       playlist,
       position: props.position,
       repeat: props.repeat,
-      shuffle: props._shuffle,
-      loop: props._loop
+      shuffle: props._shuffle
     });
   }
 
@@ -152,7 +139,6 @@ export default class RendererPlayerPlaylist extends Listenable<"currentChange"> 
     this.order = [];
     this.cursor = -1;
     this._shuffle = false;
-    this._loop = false;
     this.repeat = "off";
   }
 

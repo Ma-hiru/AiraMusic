@@ -6,6 +6,7 @@ type MarqueeTag = "p" | "h1" | "h2" | "h3" | "h4" | "div" | "span";
 
 interface MarqueeProps {
   text?: string;
+  show?: boolean;
   /** 渲染的标签，默认为 h1 */
   as?: MarqueeTag;
   className?: string;
@@ -29,6 +30,7 @@ const Marquee: FC<MarqueeProps> = ({
   options,
   children,
   as = "h1",
+  show = true,
   itemClassName
 }) => {
   const titleRef = useRef<Nullable<HTMLElement>>(null);
@@ -36,7 +38,7 @@ const Marquee: FC<MarqueeProps> = ({
     ...(options ?? DEFAULT_OPTIONS),
     disable: options?.disable || (!text && !children)
   });
-  if (!text && !children) return;
+  if ((!text && !children) || !show) return null;
   return createElement(
     as,
     {

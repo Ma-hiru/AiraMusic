@@ -238,7 +238,7 @@ const MiniPlayerPage: FC = () => {
           {useStyleTag ? (
             <NoDrag className="flex flex-col justify-between self-start">
               <div className="flex shrink-0 items-center gap-0.5 justify-end" children={ctl} />
-              <Marquee className="text-right">
+              <Marquee className="text-right" show={!!tag}>
                 <span className="text-[10px] font-semibold bg-primary-container py-px px-1 rounded-md text-ink text-ellipsis overflow-hidden">
                   {tag}
                 </span>
