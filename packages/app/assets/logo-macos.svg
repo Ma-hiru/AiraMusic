@@ -1,0 +1,30 @@
+<!-- macOS 图标网格：1024px 画布，824px 圆角方形，四边保留 100px 透明边距。 -->
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <clipPath id="tile">
+      <rect x="100" y="100" width="824" height="824" rx="185.4"/>
+    </clipPath>
+    <radialGradient id="bg" cx="50%" cy="40%" r="70%">
+      <stop offset="0%" stop-color="#ff6b81"/>
+      <stop offset="100%" stop-color="#ff3b5c"/>
+    </radialGradient>
+    <linearGradient id="highlight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.05"/>
+    </linearGradient>
+  </defs>
+
+  <g clip-path="url(#tile)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#bg)"/>
+    <rect x="100" y="100" width="824" height="824" fill="url(#highlight)"/>
+  </g>
+
+  <path transform="translate(545 534) scale(2.65) translate(-75 -95)" fill="#ffffff"
+        d="M56 0 v170
+           a34 34 0 1 1 -18 -30
+           v-95
+           l100 -25
+           v130
+           a34 34 0 1 1 -18 -30
+           v-150 z"/>
+</svg>

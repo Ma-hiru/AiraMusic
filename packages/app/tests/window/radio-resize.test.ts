@@ -1,4 +1,7 @@
 import { eventHandlers } from "@mahiru/app/inner/ipc/event";
+
+vi.mock("@mahiru/app/lib/dock-cover", () => ({ MainDockCover: {} }));
+vi.mock("@mahiru/app/lib/dynamic-island", () => ({ MainDynamicIsland: {} }));
 import type { Rectangle, IpcMainEvent } from "electron";
 
 const mocks = vi.hoisted(() => ({

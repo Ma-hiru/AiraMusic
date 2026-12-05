@@ -80,7 +80,7 @@
         "target": "dmg"
       }
     ],
-    "icon": "packages/app/assets/logo.png",
+    "icon": "packages/app/assets/logo-macos.png",
     "category": "public.app-category.music",
     "artifactName": "${productName}_${version}_mac_${arch}.${ext}",
     "identity": "-",

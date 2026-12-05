@@ -12,14 +12,19 @@ const MENUBAR_ICON_SIZE = 36;
 const MENUBAR_ICON_CONTENT = 34;
 
 export async function generateLogo() {
-  await Promise.all([generateAppLogo(), generateMenuBarIcon()]);
+  await Promise.all([generateAppLogo(), generateMacAppLogo(), generateMenuBarIcon()]);
   console.log("[generate logo]", "done");
 }
 
-/** 应用图标：带渐变底色，用于 Dock / 任务栏 / 安装包 */
+/** 通用应用图标，用于窗口、任务栏和非 macOS 安装包。 */
 async function generateAppLogo() {
   const svg = fs.readFileSync(join(AssetsDir, "logo.svg"));
   await sharp(svg).resize(512, 512).png().toFile(join(AssetsDir, "logo.png"));
+}
+
+/** macOS 安装包图标和播放时的封面蒙版共用同一轮廓。 */
+async function generateMacAppLogo() {
+  await sharp(join(AssetsDir, "logo-macos.svg")).png().toFile(join(AssetsDir, "logo-macos.png"));
 }
 
 /**

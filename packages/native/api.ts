@@ -24,6 +24,44 @@ export interface MenuBarLyricWord {
 /** napi ThreadsafeFunction 默认 err-first */
 export type MenuLyricEventHandler = (error: null | Error, event: MenuLyricEvent) => void;
 
+export interface IslandTrack {
+  title: string;
+  album?: string;
+  liked: boolean;
+  trackId: number;
+  playing: boolean;
+  shuffle: boolean;
+  likeEnabled: boolean;
+  coverEnabled: boolean;
+  shuffleEnabled: boolean;
+  previousEnabled: boolean;
+  repeat: "all" | "off" | "one";
+  artists: Array<{ id: number; name: string }>;
+}
+
+export type IslandAction = {
+  trackId: number;
+  percent?: number;
+  artistId?: number;
+  kind:
+    | "next"
+    | "open"
+    | "seek"
+    | "album"
+    | "cover"
+    | "heart"
+    | "queue"
+    | "artist"
+    | "comments"
+    | "previous"
+    | "play-toggle"
+    | "repeat-cycle"
+    | "request-chorus"
+    | "shuffle-toggle";
+};
+
+export type IslandActionHandler = (error: null | Error, action: IslandAction) => void;
+
 export type TaskbarAction = "next" | "play" | "pause" | "previous";
 
 export type TaskbarActionHandler = (error: null | Error, action: TaskbarAction) => void;
@@ -89,6 +127,25 @@ export interface DarwinNativeAddon {
   setMenuLyric(text: string, words: MenuBarLyricWord[], onEvent?: MenuLyricEventHandler): void;
   /** 同步播放进度（相对行首，ms），原生以该基准推进逐字动画 */
   setMenuLyricProgress(elapsed: number, playing: boolean): void;
+
+  // 灵动岛
+  destroyDynamicIsland(): void;
+  createDynamicIsland(onAction: IslandActionHandler): void;
+  /** 清空曲目时隐藏窗口。 */
+  setDynamicIslandTrack(track: null | IslandTrack): void;
+  setDynamicIslandTrackNotification(enabled: boolean): void;
+  setDynamicIslandPreferBuiltIn(preferBuiltIn: boolean): void;
+  setDynamicIslandChorus(trackId: number, points: number[]): void;
+  setDynamicIslandArtwork(trackId: number, artwork: null | Buffer): void;
+
+  // 灵动岛播放进度
+  /** 进度和时长均以秒为单位，位置以当前曲目实际加载的音频为准。 */
+  setDynamicIslandProgress(
+    trackId: number,
+    position: number,
+    duration: number,
+    buffered: number
+  ): void;
 }
 
 /**

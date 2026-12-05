@@ -1,9 +1,22 @@
 import { memo, type FC } from "react";
-import { Monitor, Palette, BadgeInfo, PanelLeft, FlaskConical, AudioWaveform } from "lucide-react";
+import {
+  Album,
+  Monitor,
+  Palette,
+  BellRing,
+  PanelTop,
+  BadgeInfo,
+  PanelLeft,
+  FlaskConical,
+  AudioWaveform
+} from "lucide-react";
+import { RendererDevice } from "@/common/lib/device";
 import { NeteaseSettings, type NeteaseSettingsModel } from "@/common/netease/models";
 import Card from "@/common/components/layout/card";
 
 import ToggleRow from "./toggle-row";
+
+const isDarwin = (await RendererDevice.platform) === "darwin";
 
 interface PreferenceSettings {
   data: NeteaseSettings["preference"];
@@ -97,6 +110,64 @@ const Preference: FC<PreferenceSettings> = ({ data, patchSettings }) => {
           })
         }
       />
+      {isDarwin && (
+        <ToggleRow
+          icon={Album}
+          title="Dock 图标显示专辑封面"
+          checked={data.dockCoverEnabled}
+          description="播放时在 Dock 显示当前专辑封面，暂停后恢复应用图标"
+          onClick={() =>
+            patchSettings({
+              preference: { ...data, dockCoverEnabled: !data.dockCoverEnabled }
+            })
+          }
+        />
+      )}
+      {isDarwin && (
+        <ToggleRow
+          title="灵动岛"
+          icon={PanelTop}
+          checked={data.dynamicIslandEnabled}
+          description="在屏幕顶部显示当前歌曲，悬停后展开播放控制"
+          onClick={() =>
+            patchSettings({
+              preference: { ...data, dynamicIslandEnabled: !data.dynamicIslandEnabled }
+            })
+          }
+        />
+      )}
+      {isDarwin && data.dynamicIslandEnabled && (
+        <ToggleRow
+          icon={BellRing}
+          title="灵动岛切歌提示"
+          description="切换歌曲时短暂展开收起的灵动岛，显示新歌曲的信息"
+          checked={data.dynamicIslandTrackNotification}
+          onClick={() =>
+            patchSettings({
+              preference: {
+                ...data,
+                dynamicIslandTrackNotification: !data.dynamicIslandTrackNotification
+              }
+            })
+          }
+        />
+      )}
+      {isDarwin && data.dynamicIslandEnabled && (
+        <ToggleRow
+          icon={Monitor}
+          title="优先使用内置刘海屏"
+          checked={data.dynamicIslandPreferBuiltIn}
+          description="有可用的内置刘海屏时优先显示在内屏，关闭后始终跟随系统主显示器"
+          onClick={() =>
+            patchSettings({
+              preference: {
+                ...data,
+                dynamicIslandPreferBuiltIn: !data.dynamicIslandPreferBuiltIn
+              }
+            })
+          }
+        />
+      )}
     </Card>
   );
 };

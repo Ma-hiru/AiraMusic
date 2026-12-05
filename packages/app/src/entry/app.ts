@@ -4,8 +4,10 @@ import { MainAgent } from "@/inner/agent";
 import { MainServices } from "@/services";
 import { MainIPC } from "@mahiru/ipc/main";
 import { MainDockMenu } from "@/lib/dock-menu";
+import { MainDockCover } from "@/lib/dock-cover";
 import { Log, runWithLogContext } from "@/lib/log";
 import { MainWindowPreset } from "@/lib/window-preset";
+import { MainDynamicIsland } from "@/lib/dynamic-island";
 import { MainWindowCreator } from "@/lib/window-creator";
 import { MainWindowManager } from "@/lib/window-manager";
 import { MainScreenResolver } from "@/lib/screen-resolver";
@@ -205,14 +207,15 @@ export class MainApp {
   }
 
   /**
-   * @desc 注册 Dock 菜单（macOS） \
+   * @desc 注册 Dock 菜单和播放封面（macOS） \
    * error: log
    * */
-  private registerDockMenu() {
+  private registerDock() {
     try {
       MainDockMenu.register();
+      MainDockCover.register();
     } catch (err) {
-      Log.warn("dock", "failed to register dock menu", err);
+      Log.warn("dock", "failed to register dock integration", err);
     }
   }
 
@@ -322,9 +325,11 @@ export class MainApp {
           if (this.isExiting) return;
           Log.info("App tray registered");
 
-          this.registerDockMenu(); // 注册 Dock 菜单（macOS）
+          this.registerDock(); // 注册 Dock 菜单与播放封面（macOS）
           if (this.isExiting) return;
-          Log.info("App dock menu registered");
+          Log.info("App dock integration registered");
+
+          MainDynamicIsland.register(); // 灵动岛订阅播放状态。开关同步后再创建原生窗口
 
           this.registerNowPlayingNotification(); // 注册切歌通知（macOS）
           if (this.isExiting) return;
@@ -374,6 +379,8 @@ export class MainApp {
     runWithLogContext({ traceId: "exiting" }, () => {
       if (this._status === "exiting") return;
       this._status = "exiting";
+      MainDynamicIsland.dispose();
+      MainDockCover.dispose();
 
       // 异常退出输出错误日志
       if (code !== MainExitCodeConstants.NORMAL_EXIT) {

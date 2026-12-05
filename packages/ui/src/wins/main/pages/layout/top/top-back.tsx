@@ -5,16 +5,18 @@ import { memo, type FC, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { RendererDevice } from "@/common/lib/device";
 import { playModalAtom } from "@/wins/main/atoms/layout";
+import { usePlayerFullscreen } from "@/wins/main/hooks/use-player-fullscreen";
 import NoDrag from "@/common/components/layout/drag/no-drag";
 
 const isDarwin = (await RendererDevice.platform) === "darwin";
 
 const TopBack: FC = () => {
   const [playModal, setPlayModal] = useAtom(playModalAtom);
+  const { playerFullscreen } = usePlayerFullscreen();
   const onClick = useCallback(() => setPlayModal(false), [setPlayModal]);
   return (
     <AnimatePresence>
-      {playModal && (
+      {playModal && !playerFullscreen && (
         <motion.div
           key="back"
           className={cx("absolute top-1.5 left-4 z-50", isDarwin && "left-20!")}

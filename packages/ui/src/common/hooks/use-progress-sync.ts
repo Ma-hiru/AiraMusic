@@ -1,7 +1,7 @@
 import { clamp, throttle } from "lodash-es";
 import { useRef, useMemo, useState, useEffect, useCallback } from "react";
 import { useLatestRef } from "@/common/hooks/use-latest-ref";
-import { NeteaseServicesTrack } from "@/common/netease/services";
+import { loadTrackChorusPositions } from "@/common/lib/track-chorus";
 import type { PointerEvent, KeyboardEvent } from "react";
 
 export interface PlayerProgressValues {
@@ -148,12 +148,9 @@ export function useProgressSync({
   useEffect(() => {
     if (!id || !duration) return;
     const controller = new AbortController();
-    NeteaseServicesTrack.chorus(id, controller.signal)
-      .then((response) => {
+    loadTrackChorusPositions(id, duration, controller.signal)
+      .then((positions) => {
         if (controller.signal.aborted) return;
-        const positions = response.chorus.map((part) =>
-          Math.floor(clampProgress((part.startTime / duration) * 100))
-        );
         setChorus({ id, duration, positions });
       })
       .catch(() => {

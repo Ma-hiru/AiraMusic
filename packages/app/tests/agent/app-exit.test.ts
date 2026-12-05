@@ -9,6 +9,8 @@ vi.mock("../../src/lib/log", () => ({
 }));
 vi.mock("../../src/lib/window-manager", () => ({ MainWindowManager: { getAll: () => [] } }));
 vi.mock("../../src/lib/tray", () => ({ MainTray: {} }));
+vi.mock("../../src/lib/dock-cover", () => ({ MainDockCover: { dispose: vi.fn() } }));
+vi.mock("../../src/lib/dynamic-island", () => ({ MainDynamicIsland: { dispose: vi.fn() } }));
 vi.mock("../../src/lib/updater", () => ({ MainUpdater: class {} }));
 vi.mock("../../src/inner/agent", () => ({ MainAgent: {} }));
 vi.mock("../../src/services", () => ({ MainServices: {} }));

@@ -10,7 +10,7 @@ import {
 /**
  * 原生能力入口。两个平台的导出互不相交：
  * - win32：任务栏缩略图与预览按钮（`win.rs`）
- * - darwin：菜单栏歌词胶囊（`darwin.rs`）
+ * - darwin：菜单栏歌词胶囊与灵动岛（`darwin.rs`）
  *
  * 业务侧一律用 {@link MainNativeAddon.windows} / {@link MainNativeAddon.darwin} 取用，
  * 拿到的值在非本平台上是 null，避免在 mac 上调用 Windows 专属函数。
@@ -43,7 +43,7 @@ export class MainNativeAddon {
     return this.loadAddon() as Nullable<WindowsNativeAddon>;
   }
 
-  /** darwin 独占：菜单栏歌词胶囊；其他平台为 null */
+  /** darwin 独占：菜单栏歌词胶囊与灵动岛，其他平台为 null */
   static get darwin(): Nullable<DarwinNativeAddon> {
     if (process.platform !== "darwin") return null;
     return this.loadAddon() as Nullable<DarwinNativeAddon>;

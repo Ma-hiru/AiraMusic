@@ -19,7 +19,8 @@ import { useAudioOutput } from "@/common/hooks/use-audio-output";
 import { isDisplayResource } from "@/wins/main/hooks/use-display-action";
 import { fmModeAtom, intelligenceModeAtom } from "@/wins/main/atoms/track";
 import { useAgentToolHandle } from "@/wins/main/hooks/use-agent-tool-handle";
-import { useTrayCapsuleBridge } from "@/wins/main/hooks/use-tray-capsule-bridge";
+import { useIslandPlayerAction } from "@/wins/main/hooks/use-island-player-action";
+import { useMacOSPreferencesBridge } from "@/wins/main/hooks/use-macos-preferences-bridge";
 import {
   NeteaseServicesAlbum,
   NeteaseServicesTrack,
@@ -33,9 +34,12 @@ const playListSenderId = crypto.randomUUID();
 let playListSequence = 0;
 
 const Bus: FC<object> = () => {
-  const userRef = useLatestRef(useUser());
+  const user = useUser();
+  const userRef = useLatestRef(user);
+  const likes = user?.likedTrackIDs;
   const locationRef = useLatestRef(useLocation());
   const theme = useAtomValue(themeAtom);
+  const setPlayModal = useSetAtom(playModalAtom);
   const player = RendererPlayerHandle.usePlayer();
   const { setDevice, views, selected } = useAudioOutput(player.audio.outputTarget);
 
@@ -58,9 +62,12 @@ const Bus: FC<object> = () => {
   const fmMode = useAtomValue(fmModeAtom);
   const intelligenceMode = useAtomValue(intelligenceModeAtom);
   const updateMetaBus = useCallback(() => {
+    const track = player.current.track;
     RendererIPCMessageBus.trackMeta.deliver({
       playlistMarkId: player.playlist.mark_id,
-      track: player.current.track,
+      track,
+      liked: !!(track && likes?.ids[track.id]),
+      likeEnabled: !!likes,
       lyric: player.current.lyric,
       repeat: player.playlist.repeat,
       shuffle: player.playlist.shuffle,
@@ -72,7 +79,7 @@ const Bus: FC<object> = () => {
       status: player.statusText,
       mode: fmMode ? "fm" : intelligenceMode ? "intelligence" : "normal"
     });
-  }, [fmMode, intelligenceMode, player]);
+  }, [fmMode, intelligenceMode, likes, player]);
   const updateThemeBus = useCallback(() => {
     RendererIPCMessageBus.theme.deliver(theme);
   }, [theme]);
@@ -97,6 +104,8 @@ const Bus: FC<object> = () => {
     };
   }, [player.audio, updateProgressBus]);
   useEffect(() => player.addListener(updateMetaBus), [player, updateMetaBus]);
+  // 红心状态由用户资料更新，不需要等播放器下次切歌才显示。
+  useEffect(updateMetaBus, [updateMetaBus]);
   useEffect(updateThemeBus, [updateThemeBus]);
 
   // 2. historyBus 播放历史推送（仅display）
@@ -194,6 +203,7 @@ const Bus: FC<object> = () => {
   // 1. playerAction 播放动作，比如上一首、下一首等
   const windowCurrent = useListenable(RendererWindow.current);
   const playerActionBus = useListenable(RendererIPCMessageBus.playerAction);
+  const handleIslandAction = useIslandPlayerAction();
   useEffect(() => {
     const actions = playerActionBus.data;
     if (actions.length === 0) return;
@@ -201,6 +211,15 @@ const Bus: FC<object> = () => {
 
     for (const action of actions) {
       if (typeof action !== "string") {
+        if (action.type === "island-track") {
+          const track = player.current.track;
+          if (track?.id === action.trackID) {
+            void handleIslandAction(action, track.detail).catch((error) =>
+              Log.warn("Bus", "灵动岛操作失败", error)
+            );
+          }
+          continue;
+        }
         if (action?.type === "repeat") {
           player.playlist.repeat = action.mode;
           continue;
@@ -237,6 +256,9 @@ const Bus: FC<object> = () => {
         case "next":
           player.playlist.next(true);
           break;
+        case "open-now-playing":
+          setPlayModal(true);
+          break;
         case "shuffle-toggle":
           if (!fmMode && !intelligenceMode) player.playlist.shuffle = !player.playlist.shuffle;
           break;
@@ -258,12 +280,14 @@ const Bus: FC<object> = () => {
     }
   }, [
     fmMode,
+    handleIslandAction,
     intelligenceMode,
     player,
     player.audio,
     player.playlist,
     playerActionBus.data,
     playerActionBus.type,
+    setPlayModal,
     updateBus,
     windowCurrent
   ]);
@@ -473,7 +497,6 @@ const Bus: FC<object> = () => {
 
   // 4. 处理 display 合并消息
   const navigate = useNavigate();
-  const setPlayModal = useSetAtom(playModalAtom);
   const displayBus = useListenable(RendererIPCMessageBus.display);
   useEffect(() => {
     const data = displayBus.data;
@@ -574,8 +597,8 @@ const Bus: FC<object> = () => {
   }, [modifiedBus.data, modifiedBus.type, navigate, userRef, locationRef]);
   // 7. 处理Agent工具请求
   useAgentToolHandle();
-  // 8. 顶栏胶囊设置同步给主进程
-  useTrayCapsuleBridge();
+  // 8. macOS 设置同步给主进程
+  useMacOSPreferencesBridge();
   //#endregion
 
   return null;

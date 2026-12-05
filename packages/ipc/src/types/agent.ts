@@ -9,7 +9,10 @@ type AgentToolLyricsInput = AgentToolIDInput & {
 };
 
 type AgentToolPlayerActionInput = {
-  action: Exclude<PlayerAction, "exit" | "update">;
+  action: Extract<
+    PlayerAction,
+    "next" | "play" | "pause" | "previous" | "toggle-lyric-version-rm" | "toggle-lyric-version-tl"
+  >;
 };
 
 type AgentToolCommentInput = {

@@ -21,3 +21,5 @@ export const layoutAtom = atom((get) => {
     scrollActions: get(scrollActionsAtom)
   };
 });
+
+export const playerFullscreenAtom = atom(false);

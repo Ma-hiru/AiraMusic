@@ -1,14 +1,13 @@
-import { nativeImage, Notification } from "electron";
+import { Notification } from "electron";
 import { Log } from "@/lib/log";
 import { MainIPC } from "@mahiru/ipc/main";
 import { MainWindowManager } from "@/lib/window-manager";
+import { loadNowPlayingCover } from "@/lib/now-playing-cover";
 import type { NativeImage } from "electron";
 import type { MessageData } from "@mahiru/ipc/types";
 
 /** 固定 identifier：同名通知会在通知中心原地替换，不会按 App 堆叠 */
 const NOTIFICATION_ID = "now-playing";
-/** 封面取图尺寸（px），通知横幅的缩略图足够 */
-const COVER_SIZE = 256;
 /** 等封面的上限；超时先发无图通知，避免横幅明显滞后 */
 const COVER_TIMEOUT_MS = 600;
 
@@ -28,8 +27,6 @@ export class MainNowPlayingNotification {
   /** 首次显示可能撞上系统授权弹窗，失败后重试一次 */
   private static retried = false;
   private static retryTimer: Nullable<NodeJS.Timeout> = null;
-  /** 单条封面缓存：同专辑连续切歌时省一次网络请求 */
-  private static cover: Nullable<{ url: string; image: Promise<Nullable<NativeImage>> }> = null;
 
   static register() {
     if (process.platform !== "darwin" || this.registered) return;
@@ -98,44 +95,19 @@ export class MainNowPlayingNotification {
     this.retryTimer = null;
   }
 
-  private static loadCover(picUrl: Nullable<string>) {
-    if (!picUrl) return Promise.resolve(null);
-
-    const url = resolveCoverURL(picUrl);
-    if (this.cover?.url === url) return this.cover.image;
-
-    const image = this.fetchCover(url);
-    this.cover = { url, image };
-    return image;
-  }
-
-  private static async fetchCover(url: string): Promise<Nullable<NativeImage>> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), COVER_TIMEOUT_MS);
-
+  private static async loadCover(picUrl: Optional<string>): Promise<Nullable<NativeImage>> {
+    if (!picUrl) return null;
+    let timer: Undefinable<NodeJS.Timeout>;
     try {
-      const response = await fetch(url, { signal: controller.signal });
-      if (!response.ok) return null;
-
-      const image = nativeImage.createFromBuffer(Buffer.from(await response.arrayBuffer()));
-      return image.isEmpty() ? null : image;
-    } catch (err) {
-      Log.debug("notification", "cover unavailable", err);
-      return null;
+      // 通知最多等 600ms，超时不会取消 Dock 正在复用的取图请求。
+      return await Promise.race([
+        loadNowPlayingCover(picUrl),
+        new Promise<null>((resolve) => {
+          timer = setTimeout(resolve, COVER_TIMEOUT_MS, null);
+        })
+      ]);
     } finally {
       clearTimeout(timer);
     }
-  }
-}
-
-/** 统一取 256×256，去掉 NetEase 图片 URL 自带的裁剪参数 */
-function resolveCoverURL(picUrl: string) {
-  try {
-    const url = new URL(picUrl);
-    url.searchParams.delete("type");
-    url.searchParams.set("param", `${COVER_SIZE}y${COVER_SIZE}`);
-    return url.toString();
-  } catch {
-    return picUrl;
   }
 }

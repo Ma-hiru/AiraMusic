@@ -34,6 +34,8 @@ export class MainPathResolver {
 
   static staticAssetsDir = isDev ? this.appPathJoin("assets") : this.appResourcePathJoin("assets");
 
+  static macDockIconPath = join(this.staticAssetsDir, "logo-macos.png");
+
   static localhostCertPath = isDev
     ? this.appPathJoin("cert", "localhost-cert.pem")
     : this.appResourcePathJoin("cert", "localhost-cert.pem");

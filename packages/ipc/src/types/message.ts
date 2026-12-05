@@ -13,6 +13,7 @@ export type PlayerAction =
   | "update"
   | "previous"
   | "play-toggle"
+  | "open-now-playing"
   | "toggle-lyric-version-rm"
   | "toggle-lyric-version-tl";
 
@@ -68,12 +69,6 @@ type MessageBus = {
     senderId: string;
     sequence: number;
   };
-  bus_dispatch_player_action:
-    | PlayerAction
-    | "repeat-cycle"
-    | "shuffle-toggle"
-    | { type: "repeat"; mode: "all" | "off" | "one" }
-    | { type: "seek"; percent: number; trackID: number };
   bus_deliver_track_progress: {
     /** 实际已加载音频的歌曲，避免切歌时与先后到达的 meta 串用。 */
     volume: number;
@@ -153,12 +148,26 @@ type MessageBus = {
         id: Nullable<number | string>;
         source: Nullable<"like" | "normal">;
       };
+  bus_dispatch_player_action:
+    | PlayerAction
+    | "repeat-cycle"
+    | "shuffle-toggle"
+    | { type: "repeat"; mode: "all" | "off" | "one" }
+    | { type: "seek"; percent: number; trackID: number }
+    | {
+        trackID: number;
+        artistID?: number;
+        type: "island-track";
+        kind: "album" | "cover" | "heart" | "queue" | "artist" | "comments" | "request-chorus";
+      };
   bus_deliver_track_meta: {
+    liked?: boolean;
     quality?: string;
     shuffle: boolean;
     rmActive: boolean;
     tlActive: boolean;
     noteActive: boolean;
+    likeEnabled?: boolean;
     playlistMarkId: string;
     tlLanguages?: string[];
     repeat: "all" | "off" | "one";

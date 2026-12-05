@@ -18,7 +18,9 @@ const loadNativeAddon = (addonPath = defaultAddonPath): NativeAddon => {
 };
 
 export type {
+  IslandTrack,
   NativeAddon,
+  IslandAction,
   TaskbarAction,
   MenuLyricEvent,
   TaskbarLogLevel,
@@ -29,6 +31,7 @@ export type {
   MenuLyricEventKind,
   TaskbarButtonIcons,
   WindowsNativeAddon,
+  IslandActionHandler,
   TaskbarActionHandler,
   MenuLyricEventHandler
 } from "./api";

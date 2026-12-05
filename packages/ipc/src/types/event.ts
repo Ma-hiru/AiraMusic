@@ -8,6 +8,7 @@ export interface TrayCapsuleConfig {
 
 /** Normal 事件类型以及参数 */
 export type NormalEventMaps = {
+  event_dock_cover: boolean;
   event_app_restart: boolean;
   event_window_open: WindowType;
   event_radio_comment_panel: boolean;
@@ -27,8 +28,10 @@ export type NormalEventMaps = {
   event_window_external: { url: string; title: string };
   event_debug_fatal: { error?: string; message: string };
   event_window_title: { title: string; type: WindowType };
+  event_dynamic_island_chorus: { trackId: number; points: number[] };
   event_window_penetrate: { penetrate: boolean; type: Optional<WindowType> };
   event_debug_log: { message: string; level: "info" | "warn" | "debug" | "error" | "trace" };
+  event_dynamic_island: { enabled: boolean; preferBuiltIn: boolean; trackNotification: boolean };
   event_window_move: {
     x?: number;
     y?: number;

@@ -1,14 +1,19 @@
 import { shell, screen, BrowserWindow } from "electron";
 import { MainTray } from "@/lib/tray";
 import { MainHandle } from "@/lib/handle";
+import { MainDockCover } from "@/lib/dock-cover";
 import { Log, runWithLogContext } from "@/lib/log";
 import { MainWindowPreset } from "@/lib/window-preset";
 import { MainWindowConstants } from "@/constants/window";
+import { MainDynamicIsland } from "@/lib/dynamic-island";
 import { MainWindowCreator } from "@/lib/window-creator";
 import { MainWindowManager } from "@/lib/window-manager";
 import { MainScreenResolver } from "@/lib/screen-resolver";
 import { MainExitCodeConstants } from "@/constants/exit-code";
 import type { EventHandlers } from "@mahiru/ipc/types";
+
+// IPC 先限制输入规模，过滤后最多只将 64 个有效标记交给 AppKit
+const MAX_ISLAND_CHORUS_INPUT_POINTS = 256;
 
 export const eventHandlers: EventHandlers = {
   event_app_restart: (e, ok) => {
@@ -20,6 +25,36 @@ export const eventHandlers: EventHandlers = {
     const sender = BrowserWindow.fromWebContents(e.sender);
     if (!sender) return;
     MainTray.applyCapsuleConfig(config);
+  },
+  event_dock_cover: (e, enabled) => {
+    const sender = BrowserWindow.fromWebContents(e.sender);
+    if (!sender || MainWindowManager.getId(sender) !== "main" || typeof enabled !== "boolean")
+      return;
+    MainDockCover.setEnabled(enabled);
+  },
+  event_dynamic_island: (e, config) => {
+    const sender = BrowserWindow.fromWebContents(e.sender);
+    if (
+      sender &&
+      MainWindowManager.getId(sender) === "main" &&
+      typeof config?.enabled === "boolean" &&
+      typeof config.preferBuiltIn === "boolean" &&
+      typeof config.trackNotification === "boolean"
+    ) {
+      MainDynamicIsland.configure(config);
+    }
+  },
+  event_dynamic_island_chorus: (e, data) => {
+    const sender = BrowserWindow.fromWebContents(e.sender);
+    if (
+      sender &&
+      MainWindowManager.getId(sender) === "main" &&
+      Number.isSafeInteger(data?.trackId) &&
+      Array.isArray(data.points) &&
+      data.points.length <= MAX_ISLAND_CHORUS_INPUT_POINTS
+    ) {
+      MainDynamicIsland.setChorus(data.trackId, data.points);
+    }
   },
   event_window_open: (e, type) => {
     const sender = BrowserWindow.fromWebContents(e.sender);

@@ -8,6 +8,7 @@ import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useListenable } from "@/common/hooks/use-listenable";
 import { NeteaseServicesAuth } from "@/common/netease/services";
 import { sidebarAtom, playModalAtom } from "@/wins/main/atoms/layout";
+import { usePlayerFullscreen } from "@/wins/main/hooks/use-player-fullscreen";
 import Drag from "@/common/components/layout/drag/drag";
 import Divider from "@/common/components/layout/divider";
 
@@ -23,6 +24,7 @@ const Top: FC<{ className?: string }> = ({ className }) => {
   const sidebar = useAtomValue(sidebarAtom);
   const user = useUser();
   const isFullscreen = useListenable(RendererWindow.current).isFullscreen;
+  const { playerFullscreen } = usePlayerFullscreen();
 
   const onClick = useCallback(async () => {
     if (!NeteaseServicesAuth.isLoggedIn) {
@@ -53,8 +55,9 @@ const Top: FC<{ className?: string }> = ({ className }) => {
       </div>
       <div
         className={cx(
-          `flex-1 flex flex-row gap-4 items-center justify-end`,
-          isFullscreen && "hidden"
+          `flex-1 flex flex-row gap-4 items-center justify-end transition-opacity duration-200 ease-in-out`,
+          isFullscreen && "hidden",
+          playerFullscreen ? "opacity-0 pointer-events-none" : "opacity-100"
         )}>
         <TopSearch />
         <TopAvatar user={user} isDarwin={isDarwin} playModal={playModal} onClick={onClick} />

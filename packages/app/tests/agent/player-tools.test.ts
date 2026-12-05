@@ -1,3 +1,4 @@
+import { expectTypeOf } from "vitest";
 import { createAgentToolCatalog } from "@mahiru/app/inner/agent/tools";
 import {
   AgentToolPlayerMode,
@@ -9,6 +10,7 @@ import {
   AgentToolPlaylistModify,
   AgentToolPlayerQueueRemove
 } from "@mahiru/app/inner/agent/tools/renderer";
+import type { AgentToolRequest } from "@mahiru/ipc/types";
 
 vi.mock("@mahiru/app/lib/web-search", () => ({ WebBrowser: {} }));
 
@@ -42,12 +44,21 @@ describe("Agent 播放器工具", () => {
     expect(schema.safeParse({}).success).toBe(false);
   });
 
-  it("不再向 Agent 暴露关闭窗口和内部刷新动作", () => {
+  it("Agent 播放器动作的 IPC 类型与运行时校验一致", () => {
     const schema = AgentToolPlayerAction.inputSchema;
+    type Action = Extract<
+      AgentToolRequest,
+      { tool: "agent-tool-player-action" }
+    >["input"]["action"];
+    expectTypeOf<
+      Parameters<typeof AgentToolPlayerAction.execute>[0]["action"]
+    >().toEqualTypeOf<Action>();
 
     expect(schema.safeParse({ action: "play" }).success).toBe(true);
     expect(schema.safeParse({ action: "exit" }).success).toBe(false);
     expect(schema.safeParse({ action: "update" }).success).toBe(false);
+    expect(schema.safeParse({ action: "open-now-playing" }).success).toBe(false);
+    expect(schema.safeParse({ action: "play-toggle" }).success).toBe(false);
   });
 
   it("拒绝空控制、非法进度和无界批量请求", () => {

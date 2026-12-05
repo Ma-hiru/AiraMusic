@@ -46,6 +46,8 @@ windows = { version = "0.62.2", features = [
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+wave-progress = { path = "../wasm/crates/wave-progress" }
+block2 = "0.6"
 dispatch = "0.2"
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", features = [

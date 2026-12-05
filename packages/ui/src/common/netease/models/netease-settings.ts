@@ -35,6 +35,14 @@ export interface NeteaseSettingsModel {
     trayCapsuleEnabled: boolean;
     /** macOS 菜单栏胶囊：歌词视口宽度（pt） */
     trayCapsuleWidth: number;
+    /** macOS Dock 图标：播放时显示专辑封面 */
+    dockCoverEnabled: boolean;
+    /** macOS 灵动岛 */
+    dynamicIslandEnabled: boolean;
+    /** 多屏时优先使用有实体刘海的内置显示器。 */
+    dynamicIslandPreferBuiltIn: boolean;
+    /** 收起时切换歌曲，临时展开灵动岛。 */
+    dynamicIslandTrackNotification: boolean;
     /** 使用迷你播放器时，是否展示歌曲风格标签 */
     useMiniPlayerTrackStyleTag: boolean;
   };
@@ -65,6 +73,10 @@ export const defaultSettings: NeteaseSettingsModel = {
     useExtraTTML: false,
     trayCapsuleEnabled: true,
     trayCapsuleWidth: 150,
+    dockCoverEnabled: true,
+    dynamicIslandEnabled: true,
+    dynamicIslandPreferBuiltIn: true,
+    dynamicIslandTrackNotification: true,
     useMiniPlayerTrackStyleTag: true
   },
   shortcuts: RendererShortcutConstants.defaultBindings
