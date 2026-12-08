@@ -67,7 +67,16 @@ export class MainNowPlayingNotification {
 
     notification.on("click", () => MainWindowManager.checkAndShow("main"));
     notification.on("failed", (_event, error) => {
-      // 最常见的是系统通知权限未授予（UNErrorDomain 1）
+      if (error.match(/UNErrorDomain.*?\b1\b/)) {
+        // 最常见的是系统通知权限未授予（UNErrorDomain 1）
+        Log.debug(
+          "notification",
+          "failed to show now playing notification (开发模式下没有授予通知权限)",
+          error
+        );
+        return;
+      }
+
       Log.warn("notification", "failed to show now playing notification", error);
       this.scheduleRetry(track);
     });

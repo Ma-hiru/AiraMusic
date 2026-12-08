@@ -1,0 +1,119 @@
+.immersive-player {
+  --immersive-gutter: clamp(25px, 5.1vw, 106px);
+  --immersive-album-width: clamp(180px, min(25vw, 41vh), 335px);
+  position: absolute;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  padding: calc(var(--top-control-height, 40px) + clamp(12px, 3vh, 46px)) var(--immersive-gutter)
+    clamp(16px, 4vh, 49px);
+}
+
+.immersive-player__content {
+  width: min(100%, 1550px);
+  min-width: 0;
+  margin-inline: auto;
+}
+
+.immersive-player__content {
+  display: grid;
+  grid-template: "album lyrics" minmax(0, 1fr) / minmax(0, var(--immersive-album-width)) minmax(
+      0,
+      1fr
+    );
+  align-items: center;
+  gap: clamp(29px, 9.8vw, 154px);
+  min-height: 0;
+}
+
+.immersive-player[data-immersed="true"] .immersive-player__content {
+  grid-template: "lyrics" minmax(0, 1fr) / minmax(0, 1fr);
+  width: min(100%, 1120px);
+}
+
+.immersive-player__album {
+  grid-area: album;
+  width: 100%;
+  min-width: 0;
+}
+.immersive-player__cover {
+  width: 100%;
+  aspect-ratio: 1;
+}
+.immersive-player__info {
+  margin-block: 10px 13px;
+}
+.immersive-player__controls {
+  width: 100%;
+}
+.immersive-player__lyrics {
+  grid-area: lyrics;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+}
+.immersive-player__lyric-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 6px;
+}
+
+.immersive-player__lyric-change > div {
+  position: static;
+  flex-flow: row wrap;
+}
+
+@media (width > 640px) {
+  .immersive-player[data-reversed="true"][data-immersed="false"] .immersive-player__content {
+    grid-template: "lyrics album" minmax(0, 1fr) / minmax(0, 1fr) minmax(
+        0,
+        var(--immersive-album-width)
+      );
+  }
+}
+
+@media (max-height: 640px) and (width > 640px) {
+  .immersive-player {
+    --immersive-album-width: clamp(138px, 38vh, 235px);
+  }
+  .immersive-player__info {
+    margin-block: 4px 5px;
+  }
+}
+
+@media (max-width: 640px) {
+  .immersive-player {
+    --immersive-gutter: clamp(24px, 4vw, 26px);
+  }
+  .immersive-player__content {
+    grid-template: "lyrics" minmax(0, 1fr) "album" auto / minmax(0, 1fr);
+    gap: 10px;
+  }
+  .immersive-player__album {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    align-items: center;
+    gap: 0 10px;
+    padding-top: 8px;
+    border-top: 1px solid color-mix(in srgb, var(--m3-on-surface) 19%, transparent);
+  }
+  .immersive-player__info {
+    grid-column: 2;
+    grid-row: 1;
+    margin-block: 0;
+  }
+  .immersive-player__spectrum,
+  .immersive-player__controls {
+    grid-column: 1 / -1;
+  }
+  .immersive-player__spectrum canvas {
+    height: 1rem;
+  }
+}

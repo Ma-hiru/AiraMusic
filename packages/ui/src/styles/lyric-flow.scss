@@ -1,0 +1,456 @@
+.lyric-flow {
+  --flow-ink: var(--text-color, var(--m3-on-surface));
+  --flow-accent: var(--flow-ink);
+  --flow-muted: color-mix(in srgb, var(--flow-ink) 75%, transparent);
+  --flow-unsung: color-mix(in srgb, var(--flow-accent) 48%, transparent);
+  --flow-rule: color-mix(in srgb, var(--flow-ink) 25%, transparent);
+  --flow-main-size: clamp(32px, 8.4cqw, 88px);
+  --flow-rail-gap: 9px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  color: var(--flow-ink);
+  container-type: inline-size;
+
+  &[data-font="serif"] {
+    font-family: "Songti SC", "Noto Serif CJK SC", "Yu Mincho", SimSun, serif;
+  }
+
+  &[data-highlight="classic"] {
+    --flow-accent: rgb(255 255 255);
+    --flow-unsung: rgb(255 255 255 / 30%);
+  }
+
+  &[data-cross-align="right"] {
+    text-align: right;
+  }
+
+  &[data-cross-align="center"] {
+    text-align: center;
+  }
+}
+
+.lyric-flow__body {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  isolation: isolate;
+}
+
+.lyric-flow__decoration {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+}
+
+.lyric-flow__stage {
+  --flow-rail-space: 23px;
+  --flow-time-gap: 3px;
+  --flow-time-writing-mode: vertical-rl;
+  position: absolute;
+  inset-block: 0;
+  inset-inline: calc(0px - var(--flow-rail-space));
+  overflow: hidden auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}
+
+.lyric-flow__scene {
+  position: relative;
+  display: grid;
+  min-height: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(max-content, 0.85fr) repeat(var(--flow-row-count), max-content) minmax(
+      max-content,
+      1fr
+    );
+  gap: clamp(8px, 1.9vh, 18px);
+  padding: 4px var(--flow-rail-space);
+  --flow-voice-size: clamp(19px, 4.15cqw, 32px);
+
+  &[data-dense="true"] {
+    --flow-voice-size: clamp(17px, 3.65cqw, 27px);
+    gap: clamp(7px, 1.6vh, 13px);
+  }
+}
+
+.lyric-flow[data-main-align="top"] .lyric-flow__scene {
+  grid-template-rows: minmax(max-content, 0.45fr) repeat(var(--flow-row-count), max-content) minmax(
+      max-content,
+      1.35fr
+    );
+}
+
+.lyric-flow[data-main-align="bottom"] .lyric-flow__scene {
+  grid-template-rows: minmax(max-content, 1.35fr) repeat(var(--flow-row-count), max-content) minmax(
+      max-content,
+      0.45fr
+    );
+}
+
+.lyric-flow__slot {
+  grid-column: 1;
+  min-width: 0;
+  font-size: var(--flow-voice-size);
+
+  &[data-side="right"] {
+    text-align: right;
+  }
+
+  &[data-lead="true"] {
+    font-size: var(--flow-main-size);
+  }
+
+  &[data-role="previous"] {
+    align-self: center;
+    font-size: clamp(15px, 2.75cqw, 26px);
+
+    .lyric-flow__words[data-timed="true"] {
+      color: var(--flow-accent);
+    }
+  }
+
+  &[data-role="next"] {
+    align-self: center;
+    color: var(--flow-muted);
+    font-size: clamp(16px, 3cqw, 29px);
+  }
+
+  &[data-lead="false"]:is([data-role="current"], [data-role="response"]) .lyric-flow__reading {
+    font-size: clamp(11px, 0.46em, 15px);
+  }
+}
+
+.lyric-flow__scene[data-overlap="true"] .lyric-flow__slot[data-side="left"] {
+  text-align: left;
+}
+
+.lyric-flow[data-next-align="inset"] {
+  --flow-indent-step: clamp(7px, 3.5cqw, 39px);
+
+  .lyric-flow__slot {
+    --flow-indent: var(--flow-indent-step);
+
+    &[data-role="previous"] {
+      --flow-indent: 0px;
+    }
+
+    &[data-role="next"] {
+      --flow-indent: calc(2 * var(--flow-indent-step));
+    }
+
+    &[data-side="left"] {
+      margin-inline-start: var(--flow-indent);
+    }
+
+    &[data-side="right"] {
+      margin-inline-end: var(--flow-indent);
+    }
+  }
+
+  .lyric-flow__wait {
+    margin-inline-start: var(--flow-indent-step);
+  }
+}
+
+.lyric-flow__group {
+  position: relative;
+}
+
+.lyric-flow__fit {
+  transform-origin: top left;
+}
+
+.lyric-flow__slot[data-side="right"] .lyric-flow__fit {
+  transform-origin: top right;
+}
+
+.lyric-flow__stage,
+.lyric-flow__credit-panel,
+.lyric-flow__list {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.lyric-flow__line {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0.05em 0 0.08em;
+  text-align: inherit;
+  font: inherit;
+  color: inherit;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  transition: color 0.22s ease-out;
+
+  &:is(button, [role="button"]) {
+    cursor: pointer;
+  }
+
+  &:is(button, [role="button"]):hover {
+    color: var(--flow-accent);
+  }
+
+  &:is(button, [role="button"]):focus-visible {
+    outline: 1px solid var(--flow-rule);
+    outline-offset: -1px;
+  }
+}
+
+.lyric-flow__words {
+  display: block;
+  font-weight: 640;
+  line-height: 1.16;
+  letter-spacing: -0.04em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lyric-flow__words[data-active][data-timed="true"] :is(.lyric-flow__word, rt > span) {
+  display: inline-block;
+  max-width: 100%;
+  background-image: linear-gradient(
+    to right,
+    var(--flow-accent) var(--flow-word-progress, 0%),
+    var(--flow-unsung) var(--flow-word-progress, 0%)
+  );
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.lyric-flow__words[data-active],
+:is(.lyric-flow__word[data-singing], [data-singing] .lyric-flow__word) {
+  transform: translateY(var(--flow-word-rise, 0));
+}
+
+.lyric-flow__words[data-active][data-timed="false"] rt {
+  color: var(--flow-ink);
+}
+
+.lyric-flow__slot .lyric-flow__phrase {
+  display: block;
+}
+
+.lyric-flow__ruby {
+  vertical-align: baseline;
+  ruby-position: over;
+
+  rt {
+    position: relative;
+    inset-block-start: 10px;
+    color: var(--flow-muted);
+    font-size: clamp(9px, 0.3em, 20px);
+    line-height: 1.05;
+    font-weight: 540;
+    letter-spacing: 0.015em;
+  }
+}
+
+.lyric-flow__reading {
+  display: block;
+  margin-top: 3px;
+  color: var(--flow-muted);
+  font-size: clamp(11px, 0.38em, 22px);
+  font-weight: 460;
+  line-height: 1.36;
+  letter-spacing: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lyric-flow__range {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: calc(100% + var(--flow-rail-gap));
+  width: 1px;
+  background: var(--flow-rule);
+  font-size: 10px;
+  pointer-events: none;
+
+  &::after {
+    content: "";
+    display: block;
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 1px;
+    height: var(--flow-range-progress, 0%);
+    background: var(--flow-accent);
+  }
+
+  time {
+    position: absolute;
+    inset: 0 var(--flow-time-gap) auto auto;
+    color: var(--flow-muted);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    writing-mode: var(--flow-time-writing-mode);
+  }
+
+  &[data-waiting="true"] {
+    position: relative;
+    inset: auto;
+    width: min(73%, 320px);
+    height: 1px;
+    margin-block: 10px;
+
+    &::after {
+      width: var(--flow-range-progress, 0%);
+      height: 1px;
+    }
+  }
+}
+
+.lyric-flow__slot[data-side="right"] .lyric-flow__range {
+  inset-inline: calc(100% + var(--flow-rail-gap)) auto;
+
+  time {
+    inset: 0 auto auto var(--flow-time-gap);
+  }
+}
+
+.lyric-flow__wait {
+  grid-area: 2 / 1;
+  align-self: center;
+  color: var(--flow-muted);
+
+  p {
+    margin: 0;
+    font-size: clamp(15px, 3.1cqw, 34px);
+    font-weight: 530;
+    letter-spacing: 0.14em;
+  }
+}
+
+/* 制作信息在固定字号的裁切视窗中交接。退场卡片与新卡片共享同一高度，沿垂直方向衔接。 */
+.lyric-flow__credits {
+  position: absolute;
+  inset: 30% var(--flow-rail-space);
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: clip;
+  font-size: clamp(17px, 3.3cqw, 35px);
+  pointer-events: none;
+}
+
+.lyric-flow__credit-panel {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: safe center;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  pointer-events: auto;
+
+  &[inert] {
+    pointer-events: none;
+  }
+}
+
+.lyric-flow__list {
+  position: absolute;
+  inset: 0;
+  min-width: 0;
+  overflow: auto;
+  overflow-anchor: none;
+  user-select: text;
+  padding-inline: 6px;
+
+  &::before,
+  &::after {
+    content: "";
+    display: block;
+    height: 42%;
+  }
+}
+
+.lyric-flow__list-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 5ch minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 11px;
+  padding: 0.55rem 0.4rem;
+  border-radius: 5px;
+  color: var(--flow-muted);
+  font-size: clamp(14px, 3.4cqw, 24px);
+  transition:
+    color 0.22s ease-out,
+    background-color 0.22s ease-out;
+
+  &[aria-current="true"] {
+    color: var(--flow-ink);
+
+    time {
+      color: var(--flow-accent);
+    }
+  }
+
+  &:hover {
+    background-color: color-mix(in srgb, var(--flow-ink) 12%, transparent);
+  }
+
+  time {
+    color: var(--flow-muted);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.lyric-flow__footer {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding-top: 5px;
+  color: var(--flow-muted);
+  font-size: 12px;
+}
+
+.lyric-flow__source {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.lyric-flow[data-cross-align="center"] .lyric-flow__footer {
+  justify-content: center;
+}
+
+.lyric-flow[data-cross-align="right"] .lyric-flow__footer {
+  justify-content: flex-end;
+}
+
+// 横排时预留竖线、间距和五位时间戳的宽度，并确保外侧有同等空间。
+@media (width > 930px) {
+  @container (width > 480px) {
+    .lyric-flow__stage {
+      --flow-rail-space: 48px;
+      --flow-time-gap: 5px;
+      --flow-time-writing-mode: horizontal-tb;
+    }
+  }
+}
+
+.lyric-flow[data-motion="reduced"]
+  :is(.lyric-flow__word, .lyric-flow__line, .lyric-flow__list-row) {
+  transform: none !important;
+  transition: none !important;
+}
+
+@media (forced-colors: active) {
+  .lyric-flow__words[data-active][data-timed="true"] :is(.lyric-flow__word, rt > span) {
+    background: none;
+    -webkit-text-fill-color: CanvasText;
+  }
+  .lyric-flow [data-singing] {
+    text-decoration: underline;
+  }
+}

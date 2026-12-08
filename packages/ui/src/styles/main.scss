@@ -1,3 +1,7 @@
+@use "./lyric-flow";
+@use "./lyric-trace";
+@use "./immersive-player";
+
 $z-index-toast: 40;
 $z-index-context-menu: 40;
 $z-index-modal: 35;

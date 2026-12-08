@@ -51,7 +51,7 @@ export function useMarquee(containerRef: RefObject<Nullable<HTMLElement>>, opts:
       animationRef.current?.cancel();
       animationRef.current = null;
       const distance = inner.scrollWidth - container.clientWidth;
-      if (distance <= 0) return;
+      if (distance <= 2) return; // 极小的距离不启动
 
       const travel = (distance / speed) * 1000;
       const total = pingPong ? (travel + gapDuration) * 2 : travel + gapDuration;

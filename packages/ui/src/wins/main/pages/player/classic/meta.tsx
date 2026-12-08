@@ -1,5 +1,5 @@
-import { cx } from "@emotion/css";
-import { Heart, MessageSquare } from "lucide-react";
+import { cx, css } from "@emotion/css";
+import { Info, Heart, MessageSquare } from "lucide-react";
 import { memo, type FC, useState, useEffect, useCallback } from "react";
 import { useHeart } from "@/common/hooks/use-heart";
 import { RendererFormat } from "@/common/lib/format";
@@ -10,12 +10,14 @@ import { NeteaseAPITrack, NeteaseAPIComment } from "@/common/netease/api";
 import { useUserTrackManager } from "@/common/hooks/use-user-track-manager";
 import Tag from "@/common/components/display/tag";
 import RendererPlayerHandle from "@/wins/main/lib/handle";
+import AppModal, { createTrackInfoModal } from "@/common/components/display/modal";
 
 interface ArtistProps {
+  serif?: boolean;
   className?: string;
 }
 
-const Meta: FC<ArtistProps> = ({ className }) => {
+const Meta: FC<ArtistProps> = ({ className, serif }) => {
   const player = RendererPlayerHandle.usePlayer();
   const quality = player.current.audio?.quality;
   const track = player.current.track?.detail;
@@ -37,6 +39,12 @@ const Meta: FC<ArtistProps> = ({ className }) => {
       type: "track"
     });
   }, [track]);
+
+  const openTrackInfo = useCallback(() => {
+    const track = RendererPlayerHandle.player.current.track;
+    if (!track) return;
+    return AppModal._create(createTrackInfoModal, { track });
+  }, []);
 
   useEffect(() => {
     const id = track?.id;
@@ -81,13 +89,24 @@ const Meta: FC<ArtistProps> = ({ className }) => {
     <section
       className={cx(
         "relative flex flex-row justify-between gap-1 items-center flex-nowrap contain-layout",
-        className
+        className,
+        serif &&
+          css`
+            font-family: "Songti SC", "Noto Serif CJK SC", "Yu Mincho", SimSun, serif;
+          `
       )}>
-      <div className="flex-1 flex justify-start gap-1">
+      <div className="flex-1 flex justify-start gap-1.5">
         {quality && (
           <Tag
-            className="w-fit! text-normal-text! bg-(--text-color)/30! text-[70%]"
-            text={quality}
+            className="w-fit! text-normal-text! bg-ink/30! text-[70%] hover:opacity-50 duration-300 ease-in-out transition-opacity cursor-pointer focus-visible:outline-1"
+            label={`查看歌曲详情（${quality}）`}
+            onClick={openTrackInfo}
+            text={
+              <span className="flex items-center gap-0.5">
+                <Info className="size-2.75" aria-hidden="true" />
+                {quality}
+              </span>
+            }
           />
         )}
       </div>

@@ -1,7 +1,24 @@
-import { TrackQuality } from "@/common/enum";
+import { LyricMode, TrackQuality } from "@/common/enum";
 import { type ShortcutBindingMap, RendererShortcutConstants } from "@/common/constants/shortcut";
 
+export interface LyricAppearanceSettings {
+  showTrace: boolean;
+  showSource: boolean;
+  reverseLayout: boolean;
+  font: "serif" | "system";
+  nextAlign: "inset" | "voice";
+  highlight: "text" | "classic";
+  titleFont: "serif" | "system";
+}
+
+interface LyricSettings {
+  mode: LyricMode;
+  [LyricMode.Flow]: LyricAppearanceSettings;
+  [LyricMode.Classic]: Record<string, never>;
+}
+
 export interface NeteaseSettingsModel {
+  lyric: LyricSettings;
   shortcuts: ShortcutBindingMap;
   trackQuality: {
     uid: number;
@@ -48,7 +65,22 @@ export interface NeteaseSettingsModel {
   };
 }
 
+const defaultLyricAppearance: LyricAppearanceSettings = {
+  showSource: true,
+  showTrace: false,
+  reverseLayout: false,
+  font: "system",
+  titleFont: "system",
+  nextAlign: "voice",
+  highlight: "text"
+};
+
 export const defaultSettings: NeteaseSettingsModel = {
+  lyric: {
+    mode: LyricMode.Classic,
+    [LyricMode.Classic]: {},
+    [LyricMode.Flow]: { ...defaultLyricAppearance }
+  },
   trackQuality: {
     uid: 0,
     quality: TrackQuality.h
@@ -87,13 +119,20 @@ export class NeteaseSettings implements NeteaseSettingsModel {
   performance;
   preference;
   shortcuts;
+  lyric: LyricSettings;
 
   constructor(props: NeteaseSettingsModel) {
     this.trackQuality = props.trackQuality;
     // 兼容旧版本持久化数据：缺失的性能项回填默认值
     this.performance = { ...defaultSettings.performance, ...props.performance };
-    // 兼容旧版本持久化数据：缺失的偏好回填默认值
     this.preference = { ...defaultSettings.preference, ...props.preference };
+    const defaults = defaultSettings.lyric;
+    const mode = props.lyric?.mode;
+    this.lyric = {
+      ...defaults,
+      mode: mode === LyricMode.Flow ? mode : defaults.mode,
+      [LyricMode.Flow]: { ...defaults[LyricMode.Flow], ...props.lyric?.[LyricMode.Flow] }
+    };
     // 兼容旧版本持久化数据：缺失的动作回填默认快捷键
     this.shortcuts = { ...RendererShortcutConstants.defaultBindings, ...props.shortcuts };
   }

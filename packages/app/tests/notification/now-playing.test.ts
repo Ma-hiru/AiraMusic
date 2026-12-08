@@ -177,7 +177,28 @@ it("does not let a slow cover overwrite a newer track", async () => {
   expect(mocks.notifications[0]!.options["title"]).toBe("Song 2");
 });
 
-it("retries once when the system rejects the notification", async () => {
+it("retries a temporary notification failure once", async () => {
+  vi.useFakeTimers();
+  try {
+    deliver(meta(1));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.notifications).toHaveLength(1);
+
+    const error = "Temporary notification delivery failure";
+    mocks.notifications[0]!.handlers.get("failed")!({}, error);
+    mocks.focus = {};
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(mocks.notifications).toHaveLength(2);
+
+    mocks.notifications[1]!.handlers.get("failed")!({}, error);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(mocks.notifications).toHaveLength(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("does not retry when macOS denies notification permission", async () => {
   vi.useFakeTimers();
   try {
     deliver(meta(1));
@@ -185,14 +206,8 @@ it("retries once when the system rejects the notification", async () => {
     expect(mocks.notifications).toHaveLength(1);
 
     mocks.notifications[0]!.handlers.get("failed")!({}, "UNErrorDomain 1");
-    mocks.focus = {};
-    await vi.advanceTimersByTimeAsync(3000);
-    expect(mocks.notifications).toHaveLength(2);
-
-    // 只重试一次，避免权限被拒时无限重试
-    mocks.notifications[1]!.handlers.get("failed")!({}, "UNErrorDomain 1");
-    await vi.advanceTimersByTimeAsync(3000);
-    expect(mocks.notifications).toHaveLength(2);
+    await vi.runAllTimersAsync();
+    expect(mocks.notifications).toHaveLength(1);
   } finally {
     vi.useRealTimers();
   }

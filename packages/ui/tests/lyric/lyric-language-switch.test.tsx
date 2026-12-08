@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { NeteaseLyric } from "@mahiru/ui/common/netease/models/netease-lyric";
 import RendererPlayer from "@mahiru/ui/common/player/core";
-import LyricChange from "@mahiru/ui/wins/main/pages/player/lyric-change";
+import LyricChange from "@mahiru/ui/wins/main/pages/player/classic/lyric-change";
 
 const state = vi.hoisted(() => ({ player: null as null | RendererPlayer }));
 vi.mock("@/wins/main/lib/handle", () => ({ default: { usePlayer: () => state.player } }));

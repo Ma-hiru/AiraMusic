@@ -11,6 +11,7 @@ import { rm, mkdir, readdir, copyFile, readFile, writeFile } from "node:fs/promi
 // 校验架构
 const { arch, platform } = process;
 const expectedArch = process.argv[2] ?? process.env["AIRA_RELEASE_ARCH"] ?? arch;
+const debug = process.env["AIRA_RELEASE_DEBUG"] === "1";
 const isGithubCI = process.env["GITHUB_ACTIONS"] === "true";
 if (arch !== expectedArch || (arch !== "x64" && arch !== "arm64")) {
   throw new Error(`Expected x64 or arm64 build architecture ${expectedArch}, got ${arch}`);
@@ -47,6 +48,12 @@ async function pack(props: {
 }) {
   const { target, channel, expectedManifest, expectedExtensions } = props;
   const output = join("dist", "release", target);
+
+  console.log(`=== PACKING TARGET: ${target} ===`);
+  console.log(`=== CHANNEL: ${channel} ===`);
+  console.log(`=== EXPECTED MANIFEST: ${expectedManifest} ===`);
+  console.log(`=== EXPECTED EXTENSIONS: ${expectedExtensions.join(", ")} ===`);
+
   await rm(output, { recursive: true, force: true });
   await build({
     targets: Platform.current().createTarget(target),
@@ -82,9 +89,14 @@ async function pack(props: {
       await copyFile(join(output, file), join(assetsDir, file), constants.COPYFILE_EXCL);
     }
   }
+
+  console.log(`=== PACKING FOR ${target} DONE ===`);
 }
 
 async function main() {
+  const now = performance.now();
+  console.log(`=== PACKING FOR ${platform} ===`);
+
   switch (platform) {
     case "win32": {
       const nsisChannel = `latest-win-${arch}`;
@@ -94,6 +106,7 @@ async function main() {
         expectedExtensions: [".exe", ".exe.blockmap"],
         expectedManifest: `${nsisChannel}.yml`
       });
+      if (debug) break;
       const msiChannel = `latest-win-msi-${arch}`;
       await pack({
         target: "msi",
@@ -106,16 +119,17 @@ async function main() {
     case "linux": {
       const archSuffix = arch === "x64" ? "" : `-${arch}`;
       await pack({
-        target: "AppImage",
-        channel: "latest",
-        expectedExtensions: [".AppImage"],
-        expectedManifest: `latest-linux${archSuffix}.yml`
-      });
-      await pack({
         target: "deb",
         channel: "latest-deb",
         expectedExtensions: [".deb"],
         expectedManifest: `latest-deb-linux${archSuffix}.yml`
+      });
+      if (debug) break;
+      await pack({
+        target: "AppImage",
+        channel: "latest",
+        expectedExtensions: [".AppImage"],
+        expectedManifest: `latest-linux${archSuffix}.yml`
       });
       await pack({
         target: "rpm",
@@ -139,6 +153,7 @@ async function main() {
         expectedExtensions: [".dmg", ".dmg.blockmap"],
         expectedManifest: `${dmgChannel}-mac.yml`
       });
+      if (debug) break;
       const zipChannel = `latest-zip-${arch}`;
       await pack({
         target: "zip",
@@ -151,6 +166,11 @@ async function main() {
     default:
       throw new Error(`Unsupported release platform ${platform}`);
   }
+
+  const total_seconds = Math.round(performance.now() - now);
+  const minutes = Math.floor(total_seconds / 60);
+  const seconds = total_seconds % 60;
+  console.log(`=== PACKING FOR ${platform} DONE in ${minutes}m ${seconds}s ===`);
 }
 
 await main();

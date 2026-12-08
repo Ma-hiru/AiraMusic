@@ -1,11 +1,13 @@
 import { Provider, createStore } from "jotai";
 import { act, cleanup, renderHook } from "@testing-library/react";
-import { playModalAtom } from "@mahiru/ui/wins/main/atoms/layout";
+import { LyricMode } from "@mahiru/ui/common/enum";
 import { useSpectrumActive } from "@mahiru/ui/wins/main/hooks/use-spectrum-active";
+import { playModalAtom, playerLyricImmersiveAtom } from "@mahiru/ui/wins/main/atoms/layout";
 import type { PropsWithChildren } from "react";
 
 const state = vi.hoisted(() => ({
   window: { isShow: true, isMin: false, addListener: () => () => {} },
+  lyric: { mode: "classic" as LyricMode },
   performance: { playerSpectrum: true, barSpectrum: true }
 }));
 vi.mock("@/common/hooks/use-window-visible", () => ({
@@ -24,6 +26,7 @@ it("shares visibility, playback, page and setting gates between analysis and bot
   store.set(playModalAtom, false);
   state.window.isShow = true;
   state.window.isMin = false;
+  state.lyric.mode = LyricMode.Classic;
   state.performance.playerSpectrum = true;
   state.performance.barSpectrum = true;
   let visible = true;
@@ -70,6 +73,13 @@ it("shares visibility, playback, page and setting gates between analysis and bot
   rerender({ playing: true });
   expect(result.current).toEqual(stopped);
   act(() => store.set(playModalAtom, true));
+  expect(result.current).toEqual({ analysis: true, player: true, bar: false });
+  state.lyric.mode = LyricMode.Flow;
+  rerender({ playing: true });
+  expect(result.current).toEqual({ analysis: true, player: true, bar: false });
+  act(() => store.set(playerLyricImmersiveAtom, true));
+  expect(result.current).toEqual(stopped);
+  act(() => store.set(playerLyricImmersiveAtom, false));
   expect(result.current).toEqual({ analysis: true, player: true, bar: false });
   state.performance.playerSpectrum = false;
   rerender({ playing: true });

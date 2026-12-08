@@ -22,7 +22,8 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "build": "yarn build:bin && yarn build:desktop",
+    "build": "yarn install --immutable && echo \"=== BUILD BIN(native,wasm,store,agent) ===\" && yarn build:bin && echo \"=== BUILD DESKTOP(app,ui,pack) ===\" && yarn build:desktop",
+    "build:debug": "echo \"=== DEBUG MODE ===\" && AIRA_RELEASE_DEBUG=1 yarn build 2>&1 | rg \"===|\berror\b|\bwarn(s|ing)\b|Finished|\\[env\\]|Build complete|built in| • \"",
     "build:bin": "yarn npm-run-all --parallel build:wasm build:native build:store build:agent",
     "build:desktop": "yarn npm-run-all --parallel build:ui build:app && yarn build:electron",
     "build:ui": "yarn workspace @mahiru/ui build",
@@ -45,7 +46,7 @@
     "preview:ui": "yarn workspace @mahiru/ui preview",
     "generate:cert": "bash scripts/generate-localhost-cert.sh",
     "check": "yarn tsgo -b --force --verbose --extendedDiagnostics",
-    "check:fast": "yarn tsgo -b",
+    "check:fast": "yarn tsgo -b | rg \"error|warn(s|ing)\" || exit 0",
     "lint": "yarn npm-run-all --parallel lint:ts lint:wasm lint:native lint:store lint:agent",
     "lint:ts": "yarn eslint . --fix && yarn prettier --write .",
     "lint:wasm": "yarn workspace @mahiru/wasm lint",

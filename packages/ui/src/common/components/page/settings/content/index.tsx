@@ -7,6 +7,7 @@ import type { InvokeEventPayload } from "@mahiru/ipc/types";
 
 import Cache from "./cache";
 import Device from "./device";
+import Player from "./player";
 import Capsule from "./capsule";
 import Quality from "./quality";
 import Shortcut from "./shortcut";
@@ -66,7 +67,8 @@ const SettingsContent: FC<SettingsContentProps> = ({
         trackQuality: patch.trackQuality ?? { ...settings.trackQuality },
         performance: patch.performance ?? { ...settings.performance },
         preference: patch.preference ?? { ...settings.preference },
-        shortcuts: patch.shortcuts ?? { ...settings.shortcuts }
+        shortcuts: patch.shortcuts ?? { ...settings.shortcuts },
+        lyric: patch.lyric ?? { ...settings.lyric }
       });
     },
     [settings, updateSettings]
@@ -132,6 +134,7 @@ const SettingsContent: FC<SettingsContentProps> = ({
           />
           <Device output={output} updateOutput={updateOutput} />
           <Capsule data={settings.preference} patchSettings={patchSettings} />
+          <Player data={settings.lyric} patchSettings={patchSettings} />
           <Performance data={settings.performance} patchSettings={patchSettings} />
           <Preference data={settings.preference} patchSettings={patchSettings} />
           <Shortcut data={settings.shortcuts} patchSettings={patchSettings} />

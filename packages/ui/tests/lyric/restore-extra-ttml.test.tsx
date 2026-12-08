@@ -1,5 +1,5 @@
 import { act, render, cleanup, fireEvent } from "@testing-library/react";
-import Lyric from "@mahiru/ui/wins/main/pages/player/lyric";
+import Lyric from "@mahiru/ui/wins/main/pages/player/classic/lyric";
 
 const mocks = vi.hoisted(() => ({
   excludeExtraTTML: vi.fn(),

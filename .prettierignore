@@ -12,3 +12,5 @@
 **/*.schema.json
 yarn.lock
 packages/agent/generated/**/*.ts
+.cache
+temp
