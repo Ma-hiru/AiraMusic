@@ -73,19 +73,32 @@ export class NeteaseURL {
     return { type: BannerType.unknown, id: 0 };
   }
 
+  static parseLyricEmbedArtist(reference?: string): Undefinable<number> {
+    if (!reference) return;
+    try {
+      const url = new URL(reference);
+      if (url.protocol !== "orpheus:" || url.hostname !== "nm" || url.pathname !== "/artist/home")
+        return;
+      const id = Number(url.searchParams.get("id"));
+      return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+    } catch {
+      return;
+    }
+  }
+
   /** 设置图片的size，如果url为假值或者为本地路径，原地返回 */
-  static setImageSize<T extends Optional<string>>(
+  static setImageSize<const T extends Optional<string>>(
     url: T,
     size: number | NeteaseImageSize
-  ): T extends Falsy ? undefined : string {
+  ): Check<T, Falsy, undefined, string> {
     // 绕过 NeteaseNetworkImage 直接用裸 url 的调用点（radio/mini/mediaSession 等）
     // 也走同一套协议升级
     const source = NeteaseURL.toSecure(url ?? "");
     if (!source || !source.startsWith("http")) {
-      return <T extends Falsy ? undefined : string>(source || undefined);
+      return <Check<T, Falsy, undefined, string>>(source || undefined);
     }
     if (!Number.isFinite(size) || (size < 0 && size !== NeteaseImageSize.raw)) {
-      return <T extends Falsy ? undefined : string>(source || undefined);
+      return <Check<T, Falsy, undefined, string>>(source || undefined);
     }
 
     const u = new URL(source);
@@ -101,17 +114,17 @@ export class NeteaseURL {
       u.searchParams.delete("type");
     }
 
-    return <T extends Falsy ? undefined : string>u.toString();
+    return <Check<T, Falsy, undefined, string>>u.toString();
   }
 
-  static parseImageSize(url: string) {
+  static parseImageSize(url: string): Undefinable<Readonly<[number, number]>> {
     if (!url || !url.startsWith("http")) return;
     try {
       const res = new URL(url).searchParams.get("param")?.match(/^([0-9]+)y([0-9]+)$/);
       const x = Number(res?.[1]);
       const y = Number(res?.[2]);
       if (res == null || !Number.isFinite(x) || !Number.isFinite(y)) return;
-      return [x, y] as const;
+      return [x, y];
     } catch (err) {
       Log.error(err);
     }

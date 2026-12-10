@@ -98,7 +98,7 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.46.3",
     "unrun": "^0.3.1",
-    "vite": "8.3.5",
+    "vite": "8.3.7",
     "vitest": "^5.0.5",
     "wait-on": "^9.0.4"
   },
