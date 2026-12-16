@@ -16,6 +16,7 @@ import {
 } from "react";
 import { useLatestRef } from "@/common/hooks/use-latest-ref";
 import { useWindowVisible } from "@/common/hooks/use-window-visible";
+import type { SceneIndex } from "@/common/lib/lyric-playback";
 import type ClassicLyric from "@/common/components/display/lyric";
 import type { LyricRef } from "@/common/components/display/lyric";
 import type { LyricAppearanceSettings } from "@/common/netease/models";
@@ -46,10 +47,10 @@ export type LyricFlowProps = Omit<ComponentProps<typeof ClassicLyric>, "ref"> &
 
 type Timeline = ReturnType<typeof createFlowTimeline>;
 type Frame = {
-  edge: number;
   animate: boolean;
   scene: FlowScene;
   timeline: Timeline;
+  edge: number | SceneIndex;
   scrollAnchor?: FlowScrollAnchor;
 };
 const fadeTransition = { duration: 0.22, ease: "easeOut" as const };
@@ -90,6 +91,8 @@ const LyricFlow: FC<LyricFlowProps> = ({
     [data, embeds, duration]
   );
   const clock = timeline.timeManager;
+  const { playback } = timeline;
+  useLayoutEffect(() => playback.connect(), [playback]);
   const [frame, setFrame] = useState<Frame>();
   const frameRef = useRef<Frame | undefined>(undefined);
   const lastTime = useRef(0);
@@ -114,14 +117,15 @@ const LyricFlow: FC<LyricFlowProps> = ({
       const step = time - lastTime.current;
       if (!snap && step === 0 && previous?.timeline === timeline) return;
       lastTime.current = time;
-      const edge = timeline.edgeAt();
+      const state = playback.tick(time, snap);
+      const edge = state ?? timeline.edgeAt();
       const changedTimeline = previous?.timeline !== timeline;
       const animate =
         !snap && !changedTimeline && step >= 0 && step <= 250 && canAnimateRef.current;
       if (snap || changedTimeline || previous?.edge !== edge) {
-        // TimeManager 仍负责定位唱词和空拍。新版不消费逐词事件，因此仅跨行或跳转时重算索引。
-        clock.update(0);
-        const scene = timeline.readScene();
+        // WASM 已经定位所有声部和上下句，经典计时器只在独立的 JS 路径更新索引。
+        if (!state) clock.update(0);
+        const scene = timeline.readScene(state);
         // 只有跳转、换轴和显式补位才更新锚点。连续播放跨行时保留手动滚动位置。
         const scrollAnchor =
           revealCurrent || changedTimeline
@@ -133,7 +137,7 @@ const LyricFlow: FC<LyricFlowProps> = ({
       }
       for (const paint of subscribers.current) paint(time);
     },
-    [clock, timeline, canAnimateRef]
+    [clock, timeline, canAnimateRef, playback]
   );
 
   const calcLayout = useCallback((revealCurrent = true) => sync(true, revealCurrent), [sync]);
@@ -154,7 +158,7 @@ const LyricFlow: FC<LyricFlowProps> = ({
     calcLayout();
   }, [calcLayout, showList]);
 
-  const scene = frame?.timeline === timeline ? frame.scene : timeline.readScene();
+  const scene: FlowScene = frame?.timeline === timeline ? frame.scene : { active: [] };
   const animate = canAnimate && frame?.timeline === timeline && frame.animate;
   const options = useMemo<FlowLineOptions>(
     () => ({
@@ -167,7 +171,8 @@ const LyricFlow: FC<LyricFlowProps> = ({
       tlLanguages,
       onArtistClick,
       onWordClick,
-      watchTime
+      watchTime,
+      watchWords: playback.watchWords
     }),
     [
       lyric?.rmExisted,
@@ -179,7 +184,8 @@ const LyricFlow: FC<LyricFlowProps> = ({
       tlLanguages,
       onArtistClick,
       onWordClick,
-      watchTime
+      watchTime,
+      playback
     ]
   );
   const colors = {

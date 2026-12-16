@@ -1,0 +1,146 @@
+.lyric-view {
+  --ink: var(--text-color, var(--m3-on-surface));
+  --accent: var(--ink);
+  --response: color-mix(in srgb, var(--ink) 56%, var(--m3-primary, #ffc8a8));
+  --muted: color-mix(in srgb, var(--ink) 76%, transparent);
+  --fade: linear-gradient(90deg, transparent, black 10%, black 90%, transparent);
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  isolation: isolate;
+  container-type: size;
+  user-select: none;
+  color: var(--ink);
+  &[data-font="serif"] {
+    font-family: "Songti SC", "Noto Serif CJK SC", "Yu Mincho", SimSun, serif;
+  }
+  &[data-highlight="classic"] {
+    --accent: white;
+    --response: white;
+  }
+  [data-voice="duet"],
+  [data-voice="backing"] {
+    --accent: var(--response);
+  }
+}
+.lyric-words {
+  display: block;
+  font: inherit;
+  font-weight: 680;
+  letter-spacing: 0.022em;
+  text-align: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--accent);
+  cursor: pointer;
+  &:focus-visible {
+    outline: 1px solid var(--muted);
+    outline-offset: 2px;
+  }
+}
+.lyric-token {
+  display: inline-block;
+  max-inline-size: 100%;
+  vertical-align: baseline;
+  rt {
+    font-size: clamp(10px, 0.26em, 24px);
+    line-height: 1.15;
+    letter-spacing: 0.015em;
+    font-weight: 550;
+  }
+}
+.lyric-words[data-timed="true"] .lyric-token {
+  :is(span, rt > span) {
+    display: inline-block;
+  }
+  &[data-fill="pending"] {
+    color: color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  &[data-fill="moving"] :is(span, rt > span) {
+    background-image: linear-gradient(
+      var(--direction, to right),
+      var(--accent) calc(var(--sung, 0%) - 4%),
+      color-mix(in srgb, var(--accent) 45%, transparent) calc(var(--sung, 0%) + 4%)
+    );
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}
+:is(.lyric-ribbon, .lyric-scroll-list) .lyric-token:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.11em;
+  text-decoration-thickness: 0.025em;
+}
+// 三点分别占用三段时码。等宽的点框既是逐词涂色区域，也是横卷的定位标尺。
+[data-kind="wait"] .lyric-words {
+  font-family: system-ui, sans-serif;
+  font-size: 0.46em;
+  letter-spacing: 0;
+  .lyric-token {
+    inline-size: 1.45em;
+    text-align: center;
+    text-orientation: upright;
+  }
+}
+.lyric-credit {
+  color: var(--ink);
+  font-size: 0.58em;
+  font-weight: 550;
+  line-height: 1.5;
+  letter-spacing: 0.045em;
+  [data-lyric-embed] {
+    gap: 1em;
+  }
+}
+.lyric-reading {
+  display: block;
+  // 译文、音译和列表共用当前版式的歌词字体，字号由各自的阅读区域决定。
+  font-family: inherit;
+  font-weight: 460;
+  line-height: 1.4;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.lyric-scroll-list {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overflow-anchor: none;
+  user-select: text;
+  scrollbar-width: none;
+  mask-image: linear-gradient(transparent, black 9%, black 91%, transparent);
+  &::before,
+  &::after {
+    content: "";
+    display: block;
+    height: 42%;
+  }
+  > div {
+    display: grid;
+    grid-template-columns: 5ch minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: 1em;
+    font-size: clamp(17px, 2.5cqw, 26px);
+    padding: 0.45em 2%;
+    opacity: 0.55;
+    transition: opacity 0.2s;
+    &[aria-current],
+    &:hover {
+      opacity: 1;
+    }
+    time {
+      font: 500 0.68em system-ui;
+      font-variant-numeric: tabular-nums;
+    }
+    .lyric-reading {
+      font-size: 0.7em;
+      text-wrap: wrap;
+    }
+    .lyric-words {
+      font-size: 1em;
+      user-select: text;
+    }
+  }
+}

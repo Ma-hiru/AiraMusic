@@ -12,11 +12,12 @@ import Title from "../classic/title";
 import Control from "../classic/control";
 import Progress from "../classic/progress";
 import Spectrum from "../classic/spectrum";
+import LayoutSwitch from "../layout-switch";
 import Background from "../classic/background";
 import LyricChange from "../classic/lyric-change";
 
 const actionClass =
-  "surface-1 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm transition-colors hover:bg-ink/10 focus-visible:outline-1 active:scale-98";
+  "surface-border flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm transition-colors hover:bg-ink/10 focus-visible:outline-1 active:scale-98";
 
 interface PlayerImmersiveProps {
   appearance: LyricAppearanceSettings;
@@ -81,6 +82,7 @@ const PlayerImmersive: FC<PlayerImmersiveProps> = ({ appearance }) => {
                 onClick={() => setShowList((current) => !current)}>
                 <ListMusic className="size-3.5" aria-hidden />
               </button>
+              <LayoutSwitch />
               <button
                 className={cx(actionClass, immersed && "bg-ink text-inverse-ink")}
                 type="button"

@@ -84,6 +84,13 @@ export default class RendererPlayerAudio {
     }
   }
 
+  /** 逐词回听和横卷拖动需要保留小数秒。fastSeek 允许落在相邻的解码位置，不能用它定位词首。 */
+  seekExact(seconds: number) {
+    if (!Number.isFinite(seconds)) return;
+    const duration = this.audio.duration;
+    this.audio.currentTime = clamp(seconds, 0, duration > 0 ? duration : Infinity);
+  }
+
   get paused(): boolean {
     return this.audio.paused;
   }

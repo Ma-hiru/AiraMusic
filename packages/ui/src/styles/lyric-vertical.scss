@@ -1,0 +1,177 @@
+.lyric-vertical {
+  --direction: to bottom;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3cqh;
+  padding: clamp(18px, 3.6cqh, 40px) 0 1cqh;
+  text-align: center;
+}
+.lyric-vertical__view {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  mask-image: var(--fade);
+  cursor: ew-resize;
+  touch-action: none;
+  // 允许程序滚动到指定列，禁止浏览器自己跟随鼠标、键盘焦点改变滚动位置。
+  overflow: hidden;
+}
+.lyric-vertical__track {
+  display: flex;
+  flex-direction: row-reverse;
+  width: max-content;
+  min-width: 100%;
+  height: 100%;
+  padding-inline: 45cqw;
+  font-size: clamp(19px, min(8.1cqw, 8.6cqh), 63px);
+  > [data-column] {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    position: relative;
+    min-width: 2.85em;
+    height: 100%;
+    padding: 0.5em 0.35em 0;
+    transition: opacity 0.22s;
+    &[data-kind="vocal"]::before {
+      content: "";
+      position: absolute;
+      top: 0.12em;
+      width: 0.135em;
+      height: 0.135em;
+      border-radius: 50%;
+      background: var(--accent);
+      opacity: 0;
+      transition: opacity 0.18s;
+    }
+    &[data-focus="true"]::before,
+    &[data-active="true"]::before {
+      opacity: 1;
+    }
+    &:hover {
+      opacity: 1 !important;
+    }
+  }
+  .lyric-words {
+    width: max-content;
+    max-height: 100%;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    letter-spacing: 0.08em;
+    line-height: 1.6;
+    text-align: start;
+  }
+  .lyric-token {
+    rt[data-latin="true"] > span {
+      writing-mode: horizontal-tb;
+    }
+    > span {
+      max-height: 100%;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+// 每个开启的语种或音译为对唱双方各留一行。按实际行高预留，不依赖当前句有几行
+// 翻译，避免对唱进出时正文换列。超长译文和更多声部仍可在区域内独立滚动。
+.lyric-vertical__readings {
+  --voice-gap: 4px;
+  flex: 0 0 min(33cqh, calc(2lh * var(--reading-count) + var(--voice-gap)));
+  display: flex;
+  flex-direction: column;
+  gap: var(--voice-gap);
+  font-size: clamp(12px, min(2cqw, 4.4cqh), 27px);
+  line-height: 1.4;
+  overflow: auto;
+  padding-inline: 4%;
+  scrollbar-width: none;
+  &[data-multiple="true"] {
+    font-size: clamp(12px, min(1.75cqw, 3.5cqh), 22px);
+  }
+  > div:empty {
+    display: none;
+  }
+  // 三、四个声部并唱时从右往左补列，不改变正文高度。忽略没有译文的空声部。
+  &:has(> div:nth-child(3 of :not(:empty))) {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, max-content);
+    align-content: start;
+    column-gap: 1em;
+    direction: rtl;
+    > div {
+      direction: ltr;
+    }
+  }
+}
+.lyric-vertical__return {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font:
+    500 13px/1.45 system-ui,
+    sans-serif;
+  color: var(--muted);
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  cursor: pointer;
+  &:hover {
+    color: var(--accent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lyric-vertical__track > [data-column],
+  .lyric-vertical__track > [data-column]::before {
+    transition: none;
+  }
+}
+
+// 每个词在字框左边画自己的片段。竖排自然折列时，线条随字框换列；逐字
+// 进度只修改已有的 --sung，播放中不需要遍历或读取每个字的屏幕坐标。
+.lyric-vertical[data-progress-line="true"] .lyric-vertical__track [data-kind="vocal"] {
+  .lyric-token {
+    position: relative;
+  }
+  &[data-active="true"] .lyric-token,
+  .lyric-words:is(:hover, :focus-visible) .lyric-token {
+    &::after {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      background: var(--accent);
+      width: max(1.5px, 0.05em);
+      left: 0.04em;
+      top: 0;
+      bottom: -0.5px;
+      transform-origin: top;
+      transform: scaleY(var(--sung, 0%));
+    }
+  }
+  .lyric-words:is(:hover, :focus-visible) .lyric-token::after {
+    transform: scaleY(1);
+  }
+}
+
+.lyric-vertical__track .lyric-credit {
+  writing-mode: vertical-rl;
+  max-height: 100%;
+  [data-lyric-embed] {
+    height: 100%;
+    width: max-content;
+    > div {
+      max-height: 100%;
+      > :is(span, button) {
+        display: inline;
+        overflow-wrap: anywhere;
+      }
+    }
+  }
+}

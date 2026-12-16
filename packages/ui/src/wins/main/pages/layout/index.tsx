@@ -28,6 +28,7 @@ import UpdateNotice from "./update-notice";
 const Layout: FC<object> = () => {
   const { stage } = useStage();
   const playerOpened = useAtomValue(playModalAtom);
+  const covered = stage >= Stage.Finally && playerOpened;
   const [loaded, setLoaded] = useState(false);
   const [wait, setWait] = useState(true);
 
@@ -51,10 +52,21 @@ const Layout: FC<object> = () => {
       <AppMask className="z-40 bg-inverse-surface text-inverse-ink" show={!loaded || wait} />
       <TopBar className="h-(--top-control-height) z-30 contain-strict" />
       <TopBack />
-      <NavSide />
-      <Content />
+      {/* 播放器完全盖住主界面后，停止合成底下的磨砂层。保留布局与滚动位置，
+          收起时立即恢复可见，供返回焦点和滑出动画使用。 */}
+      <div
+        className={cx(
+          "flex min-w-0 flex-1",
+          covered && "opacity-0 transition-opacity delay-400 duration-0"
+        )}
+        inert={covered}>
+        <NavSide />
+        <Content />
+        {stage >= Stage.Finally && (
+          <PlayerBar className="h-(--playbar-height) z-10 contain-layout" />
+        )}
+      </div>
       {loaded && !wait && <UpdateNotice />}
-      {stage >= Stage.Finally && <PlayerBar className="h-(--playbar-height) z-10 contain-layout" />}
       {stage >= Stage.Finally && <PlayerModal className="contain-strict z-20" />}
       <AppErrorBoundary name="Widget" showError={false} autoReset panicAfterReset>
         {stage >= Stage.Immediately && (

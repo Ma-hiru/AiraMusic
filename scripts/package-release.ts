@@ -167,7 +167,7 @@ async function main() {
       throw new Error(`Unsupported release platform ${platform}`);
   }
 
-  const total_seconds = Math.round(performance.now() - now);
+  const total_seconds = Math.round((performance.now() - now) / 1000);
   const minutes = Math.floor(total_seconds / 60);
   const seconds = total_seconds % 60;
   console.log(`=== PACKING FOR ${platform} DONE in ${minutes}m ${seconds}s ===`);

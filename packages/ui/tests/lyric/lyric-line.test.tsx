@@ -58,7 +58,18 @@ describe("LyricLine", () => {
       const line = {
         ...lyric,
         embeds: [
-          { t: 0, position: 0, c: [{ tx: "歌手", or: "orpheus://nm/artist/home?id=17301" }] }
+          {
+            t: 0,
+            position: 0,
+            // 这个用例只验证跳转超时。提供头像，避免补查歌手的请求在假时钟内产生额外警告。
+            c: [
+              {
+                tx: "歌手",
+                li: "https://example.com/avatar.jpg",
+                or: "orpheus://nm/artist/home?id=17301"
+              }
+            ]
+          }
         ],
         wait: false as const
       };

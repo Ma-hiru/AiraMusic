@@ -216,6 +216,25 @@
 .lyric-flow__words[data-active][data-timed="true"] :is(.lyric-flow__word, rt > span) {
   display: inline-block;
   max-width: 100%;
+  color: var(--flow-unsung);
+}
+
+// 保留相同的字框和注音尺寸，只有正在穿过字形的分界需要绘制渐变。
+.lyric-flow__words[data-active][data-timed="true"]
+  :is(
+    .lyric-flow__word[data-fill="done"],
+    [data-fill="done"] .lyric-flow__word,
+    [data-fill="done"] rt > span
+  ) {
+  color: var(--flow-accent);
+}
+
+.lyric-flow__words[data-active][data-timed="true"]
+  :is(
+    .lyric-flow__word[data-fill="moving"],
+    [data-fill="moving"] .lyric-flow__word,
+    [data-fill="moving"] rt > span
+  ) {
   background-image: linear-gradient(
     to right,
     var(--flow-accent) var(--flow-word-progress, 0%),
@@ -243,8 +262,6 @@
   ruby-position: over;
 
   rt {
-    position: relative;
-    inset-block-start: 10px;
     color: var(--flow-muted);
     font-size: clamp(9px, 0.3em, 20px);
     line-height: 1.05;
@@ -280,7 +297,9 @@
     position: absolute;
     inset: 0 auto auto 0;
     width: 1px;
-    height: var(--flow-range-progress, 0%);
+    height: 100%;
+    transform-origin: top left;
+    transform: scaleY(var(--flow-range-progress, 0%));
     background: var(--flow-accent);
   }
 
@@ -302,7 +321,8 @@
     margin-block: 10px;
 
     &::after {
-      width: var(--flow-range-progress, 0%);
+      width: 100%;
+      transform: scaleX(var(--flow-range-progress, 0%));
       height: 1px;
     }
   }
@@ -447,8 +467,8 @@
 
 @media (forced-colors: active) {
   .lyric-flow__words[data-active][data-timed="true"] :is(.lyric-flow__word, rt > span) {
-    background: none;
-    -webkit-text-fill-color: CanvasText;
+    background: none !important;
+    -webkit-text-fill-color: CanvasText !important;
   }
   .lyric-flow [data-singing] {
     text-decoration: underline;

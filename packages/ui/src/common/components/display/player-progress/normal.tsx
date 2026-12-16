@@ -51,21 +51,21 @@ const NormalPlayerProgress: FC<NormalPlayerProgressProps> = ({
         ref={percentScope}
         className={cx(
           `
-          absolute left-0 top-0 block h-full
+          absolute left-0 top-0 block size-full pointer-events-none
           bg-ink/50 backdrop-blur-lg rounded-full`,
           percentClassName
         )}
-        initial={{ width: 0 }}
+        initial={{ transform: "translateX(-100%)" }}
       />
       {/*缓冲区*/}
       <motion.span
         ref={bufferScope}
         className={cx(
           `
-          block h-full bg-ink/30 backdrop-blur-lg rounded-full`,
+          block size-full pointer-events-none bg-ink/30 backdrop-blur-lg rounded-full`,
           bufferClassName
         )}
-        initial={{ width: 0 }}
+        initial={{ transform: "translateX(-100%)" }}
       />
       {chorus?.map((percent, index) => {
         return (

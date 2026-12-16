@@ -9,15 +9,18 @@ import PlayerPage from "../player";
 const Modal: FC<{ className?: string }> = ({ className }) => {
   const playModal = useAtomValue(playModalAtom);
   const panel = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
-    if (!playModal) return;
-    const opener = document.activeElement;
+    if (!playModal) {
+      // 等主界面移除 inert 之后再恢复焦点。
+      if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
+      opener.current = null;
+      return;
+    }
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== panel.current) opener.current = active;
     panel.current?.focus({ preventScroll: true });
-    return () => {
-      if (opener instanceof HTMLElement && opener.isConnected)
-        opener.focus({ preventScroll: true });
-    };
   }, [playModal]);
 
   return (

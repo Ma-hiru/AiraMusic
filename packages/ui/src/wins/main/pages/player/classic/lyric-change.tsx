@@ -61,7 +61,7 @@ const LyricChange: FC<object> = () => {
               flex size-5 items-center justify-center overflow-hidden rounded-sm
               text-[12px] font-semibold outline-none
               transition-all duration-300 ease-in-out
-              active:scale-98 surface-1 cursor-pointer
+              active:scale-98 surface-border cursor-pointer
             `,
             active && existed && "bg-ink text-inverse-ink",
             !existed && "cursor-not-allowed! opacity-60"

@@ -8,10 +8,11 @@ import {
   useLayoutEffect,
   type KeyboardEvent
 } from "react";
-import { lyricLanguageCode, preferredLyricLanguage } from "@/common/lib/lyric-language";
+import { displayWords, lineTranslations } from "@/common/lib/lyric-text";
 import LyricEmbedContent, {
   type LyricArtistClick
 } from "@/common/components/display/lyric/lyric-embed";
+import type { WatchWords } from "@/common/lib/lyric-playback";
 import type { LyricLineExtended } from "@/common/components/display/lyric/utils";
 
 type Paint = (time: number) => void;
@@ -23,6 +24,7 @@ export interface FlowLineOptions {
   rmActive?: boolean;
   tlActive?: boolean;
   noteActive?: boolean;
+  watchWords: WatchWords;
   watchTime: WatchLyricTime;
   tlLanguages?: readonly string[];
   crossAlign?: "left" | "right" | "center";
@@ -38,28 +40,20 @@ interface FlowLineProps extends FlowLineOptions {
   line: LyricLineExtended;
 }
 
-function displayWords(words: LyricWord[], noteActive: boolean) {
-  const result: { note: string; word: LyricWord }[] = [];
-  for (const word of words) {
-    if (!word.inlineNote) result.push({ word, note: "" });
-    else if (noteActive && result.length) result.at(-1)!.note += word.word;
-  }
-  if (noteActive) {
-    for (const item of result) {
-      const note = item.note
-        .trim()
-        .replace(/^(?:\((.*)\)|（(.*)）)$/u, "$1$2")
-        .trim();
-      item.note = note || item.word.romanWord?.trim() || "";
-    }
-  }
-  return result;
-}
-
+const splitPhrases = new WeakMap<
+  ReturnType<typeof displayWords>,
+  ReturnType<typeof displayWords>[]
+>();
 function phraseGroups(words: ReturnType<typeof displayWords>, segment: boolean) {
   if (!segment || words.length < 2) return [words];
+  const cached = splitPhrases.get(words);
+  if (cached) return cached;
   const total = words.reduce((sum, { word }) => sum + word.word.trim().length, 0);
-  if (total < 10) return [words];
+  if (total < 10) {
+    const single = [words];
+    splitPhrases.set(words, single);
+    return single;
+  }
   let offset = 0;
   let split = 0;
   let best = 0;
@@ -83,7 +77,9 @@ function phraseGroups(words: ReturnType<typeof displayWords>, segment: boolean) 
       split = index;
     }
   }
-  return split ? [words.slice(0, split), words.slice(split)] : [words];
+  const result = split ? [words.slice(0, split), words.slice(split)] : [words];
+  splitPhrases.set(words, result);
+  return result;
 }
 
 const FlowLyricLine: FC<FlowLineProps> = ({
@@ -94,9 +90,9 @@ const FlowLyricLine: FC<FlowLineProps> = ({
   hasTl,
   rmActive,
   tlActive,
-  watchTime,
   crossAlign,
   noteActive,
+  watchWords,
   tlLanguages,
   active = false,
   details = true,
@@ -105,64 +101,32 @@ const FlowLyricLine: FC<FlowLineProps> = ({
 }) => {
   const content = useRef<HTMLSpanElement>(null);
   const words = useMemo(
-    () => displayWords(line.words, details && !!noteActive),
+    () => displayWords(line.words, details && !!noteActive, false),
     [line.words, details, noteActive]
   );
   const phrases = useMemo(() => phraseGroups(words, segment), [words, segment]);
-  const translations = useMemo(() => {
-    if (!details || !hasTl || !tlActive) return [];
-    if (!line.translations?.length) {
-      return line.translatedLyric ? [{ text: line.translatedLyric, language: undefined }] : [];
-    }
-    const languages = tlLanguages ?? [
-      preferredLyricLanguage(line.translations.map(lyricLanguageCode))
-    ];
-    return line.translations.filter(
-      (translation) => translation.text.trim() && languages.includes(lyricLanguageCode(translation))
-    );
-  }, [details, hasTl, tlActive, tlLanguages, line.translations, line.translatedLyric]);
+  const translations = details && hasTl && tlActive ? lineTranslations(line, tlLanguages) : [];
 
   useLayoutEffect(() => {
     const root = content.current;
-    if (!root || !active || words.length === 0) return;
-    const spans = Array.from(root.querySelectorAll<HTMLElement>("[data-flow-word]"));
-    const ink = new Array<number>(spans.length).fill(-1);
-    const singing = new Array<boolean | undefined>(spans.length);
-    let firstPending = 0;
-    let lastTime = Number.POSITIVE_INFINITY;
-    // 逐词更新只写已经上屏的行。位置、注音和翻译由 React 维护，帧循环不触发重新排版。
-    return watchTime((time) => {
-      // 初次播放或回跳需要补齐、清除旧进度。向前播放时跳过已唱部分，在第一个未唱词处停止。
-      const repaint = time < lastTime;
-      if (repaint) firstPending = 0;
-      lastTime = time;
-      for (let index = firstPending; index < spans.length; index++) {
-        const span = spans[index]!;
-        const { word } = words[index]!;
-        if (!repaint && time < word.startTime) break;
-        const duration = word.endTime - word.startTime;
-        const amount =
-          words.length === 1 || duration <= 0
-            ? Number(time >= word.startTime)
-            : Math.min(1, Math.max(0, (time - word.startTime) / duration));
-        const fill = Math.round(amount * 1000);
-        const isSinging = words.length > 1 && time >= word.startTime && time < word.endTime;
-        const changed = fill !== ink[index];
-        if (changed) {
-          ink[index] = fill;
-          span.style.setProperty("--flow-word-progress", `${fill / 10}%`);
-        }
-        if (singing[index] !== isSinging) {
-          singing[index] = isSinging;
-          span.toggleAttribute("data-singing", isSinging);
-        }
-        if (changed && isSinging && duration >= 800) {
-          span.style.setProperty("--flow-word-rise", `${Math.sin(Math.PI * amount) * -0.045}em`);
-        }
-        if (index === firstPending && fill === 1000 && !isSinging) firstPending++;
-      }
+    if (!root || !active || words.length < 2) return;
+    const spans = root.querySelectorAll<HTMLElement>("[data-flow-word]");
+    const ink = new Int16Array(spans.length).fill(-1);
+    return watchWords(line, (index, fill, singing, rise) => {
+      const span = spans[index]!;
+      // 千分进度可能先于真实结束时刻舍入到 100%，演唱状态要独立结算。
+      if (span.hasAttribute("data-singing") !== singing)
+        span.toggleAttribute("data-singing", singing);
+      if (ink[index] === fill) return;
+      ink[index] = fill;
+      const phase = fill === 0 ? "pending" : fill === 1000 ? "done" : "moving";
+      if (span.dataset["fill"] !== phase) span.dataset["fill"] = phase;
+      span.style.setProperty("--flow-word-progress", fill / 10 + "%");
+      if (rise) span.style.setProperty("--flow-word-rise", rise + "em");
+      else if (span.style.getPropertyValue("--flow-word-rise"))
+        span.style.removeProperty("--flow-word-rise");
     });
-  }, [active, phrases, watchTime, words]);
+  }, [active, phrases, watchWords, words, line]);
 
   const seek = useCallback(
     (event: MouseEvent<HTMLElement>) => {

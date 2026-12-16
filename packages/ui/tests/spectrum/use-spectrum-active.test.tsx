@@ -81,6 +81,12 @@ it("shares visibility, playback, page and setting gates between analysis and bot
   expect(result.current).toEqual(stopped);
   act(() => store.set(playerLyricImmersiveAtom, false));
   expect(result.current).toEqual({ analysis: true, player: true, bar: false });
+  for (const mode of [LyricMode.Ribbon, LyricMode.Vertical]) {
+    state.lyric.mode = mode;
+    rerender({ playing: true });
+    expect(result.current).toEqual(stopped);
+  }
+  state.lyric.mode = LyricMode.Flow;
   state.performance.playerSpectrum = false;
   rerender({ playing: true });
   expect(result.current).toEqual(stopped);

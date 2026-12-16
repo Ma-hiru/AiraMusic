@@ -1,6 +1,6 @@
 import { useAtomValue } from "jotai";
-import { LyricMode } from "@/common/enum";
 import { useSettings } from "@/common/store/settings";
+import { LyricMode, isTypographicMode } from "@/common/enum";
 import { playModalAtom, playerLyricImmersiveAtom } from "@/wins/main/atoms/layout";
 
 import { usePlayerViewVisible } from "./use-player-view-visible";
@@ -12,7 +12,8 @@ export function useSpectrumActive(isPlaying: boolean, view?: "bar" | "player") {
   const { lyric, performance } = useSettings();
   const visible = usePlayerViewVisible(view);
   // 沉浸时停掉播放器画布及共用的频谱采集与分析，关闭播放页后底栏仍按原设置运行。
-  const lyricsOnly = lyric.mode !== LyricMode.Classic && immersed;
+  const lyricsOnly =
+    isTypographicMode(lyric.mode) || (lyric.mode !== LyricMode.Classic && immersed);
   const enabled = playModal ? performance.playerSpectrum && !lyricsOnly : performance.barSpectrum;
   return isPlaying && visible && enabled;
 }

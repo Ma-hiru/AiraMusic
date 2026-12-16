@@ -1,6 +1,6 @@
 import { cx, css } from "@emotion/css";
-import { Info, Heart, MessageSquare } from "lucide-react";
-import { memo, type FC, useState, useEffect, useCallback } from "react";
+import { Info, Heart, MessageSquare, type LucideIcon } from "lucide-react";
+import { memo, type FC, useState, useEffect, useCallback, type ReactNode } from "react";
 import { useHeart } from "@/common/hooks/use-heart";
 import { RendererFormat } from "@/common/lib/format";
 import { RendererWindow } from "@/common/lib/window";
@@ -8,7 +8,6 @@ import { CommentSort, CommentType } from "@/common/enum";
 import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { NeteaseAPITrack, NeteaseAPIComment } from "@/common/netease/api";
 import { useUserTrackManager } from "@/common/hooks/use-user-track-manager";
-import Tag from "@/common/components/display/tag";
 import RendererPlayerHandle from "@/wins/main/lib/handle";
 import AppModal, { createTrackInfoModal } from "@/common/components/display/modal";
 
@@ -96,54 +95,73 @@ const Meta: FC<ArtistProps> = ({ className, serif }) => {
           `
       )}>
       <div className="flex-1 flex justify-start gap-1.5">
-        {quality && (
-          <Tag
-            className="w-fit! text-normal-text! bg-ink/30! text-[70%] hover:opacity-50 duration-300 ease-in-out transition-opacity cursor-pointer focus-visible:outline-1"
-            label={`查看歌曲详情（${quality}）`}
-            onClick={openTrackInfo}
-            text={
-              <span className="flex items-center gap-0.5">
-                <Info className="size-2.75" aria-hidden="true" />
-                {quality}
-              </span>
-            }
-          />
-        )}
+        <MetaTag
+          label={quality}
+          onClick={openTrackInfo}
+          children={
+            <Info className="block size-3 shrink-0 xl:size-4 -top-px" color="currentColor" />
+          }
+        />
       </div>
       <div className={cx("shrink-0 flex justify-center items-center gap-1")}>
-        <section
-          className={cx(
-            "flex justify-center items-center gap-1 bg-ink/30 rounded-full px-1.5 py-px hover:opacity-50 active:scale-98 cursor-pointer ease-in-out duration-300 transition-all",
-            redCount === null && "bg-transparent!"
-          )}
-          onClick={starTrack}>
-          {redCount !== null && (
-            <span className="text-[70%] leading-normal">{RendererFormat.count(redCount)}</span>
-          )}
-          <Heart
-            className="size-3.5 xl:size-4"
-            color={checkLiked(track) ? "currentColor" : undefined}
-            fill={checkLiked(track) ? "currentColor" : "transparent"}
-          />
-        </section>
-        <section
-          className={cx(
-            "flex justify-center items-center gap-1 bg-ink/30 rounded-full px-1.5 py-px hover:opacity-50 active:scale-98 cursor-pointer ease-in-out duration-300 transition-all",
-            commentCount === null && "bg-transparent!"
-          )}
-          onClick={openComment}>
-          {commentCount !== null && (
-            <span className="text-[70%] leading-normal">{RendererFormat.count(commentCount)}</span>
-          )}
-          <MessageSquare
-            className="size-3.5 scale-90 xl:size-4"
-            fill="currentColor"
-            color="currentColor"
-          />
-        </section>
+        <MetaTag
+          className={cx(redCount === null && "bg-transparent!")}
+          icon={Heart}
+          color={checkLiked(track) ? "currentColor" : undefined}
+          fill={checkLiked(track) ? "currentColor" : "transparent"}
+          label={redCount !== null ? RendererFormat.count(redCount) : undefined}
+          onClick={starTrack}
+        />
+        <MetaTag
+          className={cx(commentCount === null && "bg-transparent!")}
+          icon={MessageSquare}
+          label={RendererFormat.count(commentCount)}
+          onClick={openComment}
+        />
       </div>
     </section>
   );
 };
 
 export default memo(Meta);
+
+const MetaTag = ({
+  className,
+  onClick,
+  fill,
+  color,
+  label,
+  noFill,
+  children,
+  icon: Icon
+}: {
+  fill?: string;
+  color?: string;
+  noFill?: boolean;
+  icon?: LucideIcon;
+  className?: string;
+  children?: ReactNode;
+  onClick?: NormalFunc;
+  label?: number | string;
+}) => {
+  return (
+    <section
+      className={cx(
+        "inline-flex items-center gap-1 bg-ink/30 rounded-sm px-1.25 py-px",
+        "leading-none hover:opacity-50 active:scale-98 cursor-pointer",
+        "ease-in-out duration-300 transition-all",
+        className
+      )}
+      onClick={onClick}>
+      {Icon && (
+        <Icon
+          className="block size-3 shrink-0 xl:size-3.5 relative -top-px"
+          fill={noFill ? undefined : (fill ?? "currentColor")}
+          color={noFill ? undefined : (color ?? "currentColor")}
+        />
+      )}
+      {children}
+      {label !== undefined && <span className="text-[75%] leading-tight">{label}</span>}
+    </section>
+  );
+};

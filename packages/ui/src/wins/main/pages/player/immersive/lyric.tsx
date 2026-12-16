@@ -1,5 +1,5 @@
 import { useSetAtom } from "jotai";
-import { memo, useRef, type FC, useState, useEffect, useCallback, useLayoutEffect } from "react";
+import { memo, useRef, type FC, useState, useCallback } from "react";
 import { Log } from "@/common/lib/log";
 import { useSettings } from "@/common/store/settings";
 import { playModalAtom } from "@/wins/main/atoms/layout";
@@ -14,6 +14,8 @@ import LyricFlow, {
   type LyricFlowProps
 } from "@/common/components/display/lyric-flow";
 import type { LyricAppearanceSettings } from "@/common/netease/models";
+
+import { useLyricFrames } from "../shared/use-lyric-frames";
 
 type LyricProps = Pick<LyricFlowProps, "showList" | "showSource"> & {
   showRestore: boolean;
@@ -44,56 +46,11 @@ const Lyric: FC<LyricProps> = ({ showList, appearance, showSource, showRestore }
     [audio]
   );
 
-  useLayoutEffect(() => {
-    if (visible) sync(true, true);
-  }, [lyric, trackId, sync, visible]);
-
-  useEffect(() => {
-    if (!visible) return;
-    let frame: number | undefined;
-    const stop = () => {
-      if (frame !== undefined) cancelAnimationFrame(frame);
-      frame = undefined;
-    };
-    const update = () => {
-      frame = undefined;
-      if (audio.paused || audio.instance.seeking) return;
-      sync();
-      frame = requestAnimationFrame(update);
-    };
-    const start = () => {
-      if (frame === undefined && !audio.paused) frame = requestAnimationFrame(update);
-    };
-    const snap = () => {
-      stop();
-      sync(true);
-    };
-    const seeked = () => {
-      stop();
-      sync(true, true);
-      start();
-    };
-    const clockEvents = [
-      ["pause", snap],
-      ["seeking", snap],
-      ["seeked", seeked],
-      ["loadstart", snap],
-      ["loadedmetadata", snap],
-      ["ended", snap],
-      ["waiting", snap],
-      ["playing", start]
-    ] as const;
-    for (const [event, listener] of clockEvents) audio.addEventListener(event, listener);
-    start();
-    return () => {
-      stop();
-      for (const [event, listener] of clockEvents) audio.removeEventListener(event, listener);
-    };
-  }, [audio, sync, visible]);
+  useLyricFrames(audio, visible, lyric, trackId, sync);
 
   const seek = useCallback(
     (time: number) => {
-      audio.currentTime = time / 1000;
+      audio.seekExact(time / 1000);
       sync(true, true);
       if (audio.paused) audio.play();
     },

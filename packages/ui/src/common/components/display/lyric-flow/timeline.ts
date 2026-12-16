@@ -1,5 +1,6 @@
 import { BinarySearch } from "@/common/utils/binary-search";
 import { TimeManager } from "@/common/components/display/lyric/time-manager";
+import { type SceneIndex, createLyricPlayback } from "@/common/lib/lyric-playback";
 import { extendLyric, type LyricLineExtended } from "@/common/components/display/lyric/utils";
 
 export interface FlowLine {
@@ -69,38 +70,81 @@ export function createFlowTimeline(
     index,
     side: isSupportingLine(line) ? "right" : "left"
   }));
-  const vocals = rows.filter(isVocal);
-  const byEnding = vocals.toSorted((a, b) => a.line.endTime - b.line.endTime || a.index - b.index);
-  const groups = buildOverlaps(vocals);
-  const credits = rows.filter(({ line }) => line.embeds);
-  const edges = [
-    ...new Set(lines.flatMap((line) => [line.startTime, line.endTime + Number(!!line.embeds)]))
-  ].sort((a, b) => a - b);
 
+  const playback = createLyricPlayback(
+    "flow",
+    rows.map((row) => {
+      const { line } = row;
+      return {
+        line,
+        kind: isVocal(row) ? "vocal" : line.embeds ? "credit" : line.wait ? "wait" : "blank",
+        voice: line.isBG ? "backing" : isSupportingLine(line) ? "duet" : "main"
+      };
+    })
+  );
+  if (playback.layout)
+    for (const row of rows) row.side = playback.layout[2 * row.index] ? "right" : "left";
+
+  // 组件单独运行、未装载 WASM 时继续支持原时间轴 API。正式播放无需重复构建两套索引。
+  function buildIndex() {
+    const vocals = rows.filter(isVocal);
+    const byEnding = vocals.toSorted(
+      (a, b) => a.line.endTime - b.line.endTime || a.index - b.index
+    );
+    const groups = buildOverlaps(vocals);
+    const credits = rows.filter(({ line }) => line.embeds);
+    const edges = [
+      ...new Set(lines.flatMap((line) => [line.startTime, line.endTime + Number(!!line.embeds)]))
+    ].sort((a, b) => a - b);
+    return { vocals, byEnding, groups, credits, edges };
+  }
+  let index: undefined | ReturnType<typeof buildIndex>;
   const edgeAt = () => {
     const time = timeManager.getCurrentTime();
-    return BinarySearch.findLastByMonotonicPredicate(edges, (edge) => edge <= time);
+    index ??= buildIndex();
+    return BinarySearch.findLastByMonotonicPredicate(index.edges, (edge) => edge <= time);
   };
-
-  const readScene = (): FlowScene => {
+  const readScene = (scene?: SceneIndex): FlowScene => {
     const time = timeManager.getCurrentTime();
-    const groupIndex = BinarySearch.findLastByMonotonicPredicate(
-      groups,
-      (group) => group.startTime <= time
-    );
-    const group = groups[groupIndex];
-    const active =
-      group && time < group.endTime ? group.lines.filter((row) => isActiveAt(row, time)) : [];
-    const endedIndex = BinarySearch.findLastByMonotonicPredicate(
-      byEnding,
-      (row) => row.line.endTime <= time
-    );
-    const lastEnded = byEnding[endedIndex];
-    const nextIndex = BinarySearch.findFirstByMonotonicPredicate(
-      vocals,
-      (row) => row.line.startTime > time
-    );
-    const next = vocals[nextIndex];
+    let active: FlowLine[];
+    let lastEnded: FlowLine | undefined,
+      prior: FlowLine | undefined,
+      next: FlowLine | undefined,
+      credit: FlowLine | undefined,
+      wait: FlowLine | undefined;
+    if (scene) {
+      active = scene.active.map((id) => rows[id]!);
+      lastEnded = rows[scene.previous];
+      prior = rows[scene.prior];
+      next = rows[scene.next];
+      credit = rows[scene.credit];
+      wait = rows[scene.wait];
+    } else {
+      index ??= buildIndex();
+      const { groups, vocals, credits, byEnding } = index;
+      const group =
+        groups[BinarySearch.findLastByMonotonicPredicate(groups, (g) => g.startTime <= time)];
+      active =
+        group && time < group.endTime ? group.lines.filter((row) => isActiveAt(row, time)) : [];
+      const ended = BinarySearch.findLastByMonotonicPredicate(
+        byEnding,
+        (row) => row.line.endTime <= time
+      );
+      lastEnded = byEnding[ended];
+      prior = byEnding[ended - 1];
+      next =
+        vocals[
+          BinarySearch.findFirstByMonotonicPredicate(vocals, (row) => row.line.startTime > time)
+        ];
+      credit =
+        credits[
+          BinarySearch.findLastByMonotonicPredicate(credits, (row) => row.line.startTime <= time)
+        ];
+      wait = timeManager
+        .getCurrentLineIndex()
+        .map((id) => rows[id])
+        .find((row) => row?.line.wait && row.line.endTime + 1 > time);
+    }
 
     if (active.length) {
       // 上下顺序只取决于起唱时间，大字号与进度轨频谱始终归当前主唱。
@@ -108,19 +152,11 @@ export function createFlowTimeline(
       return { active, lead, next, current: active[0], previous: lastEnded };
     }
 
-    const credit =
-      credits[
-        BinarySearch.findLastByMonotonicPredicate(credits, (row) => row.line.startTime <= time)
-      ];
     // 制作信息的结束字段是包含端点的毫秒值。相邻两张之间即使读到小数毫秒，也要接续显示。
     if (credit && time < credit.line.endTime + 1) {
       return { active, credit, next, previous: lastEnded };
     }
 
-    const wait = timeManager
-      .getCurrentLineIndex()
-      .flatMap((index) => rows[index] ?? [])
-      .find((row) => row.line.wait && row.line.endTime + 1 > time);
     if (wait) {
       const { endTime, startTime } = wait.line;
       return {
@@ -145,8 +181,8 @@ export function createFlowTimeline(
     }
 
     // 短空拍停在刚唱完的句子，不重复生成一份历史行。
-    return { active, current: lastEnded, previous: byEnding[endedIndex - 1], next };
+    return { active, current: lastEnded, previous: prior, next };
   };
 
-  return { lines, rows, timeManager, edgeAt, readScene };
+  return { lines, rows, playback, timeManager, edgeAt, readScene };
 }

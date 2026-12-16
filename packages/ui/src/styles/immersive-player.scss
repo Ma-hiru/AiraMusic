@@ -1,5 +1,5 @@
 .immersive-player {
-  --immersive-gutter: clamp(25px, 5.1vw, 106px);
+  --immersive-gutter: clamp(25px, 5.8vw, 118px);
   --immersive-album-width: clamp(180px, min(25vw, 41vh), 335px);
   position: absolute;
   z-index: 10;
@@ -11,9 +11,10 @@
 }
 
 .immersive-player__content {
-  width: min(100%, 1550px);
+  width: min(100%, 1160px);
   min-width: 0;
   margin-inline: auto;
+  /* 双栏版心收紧后，歌词量宽约 760px、字号稳定在 64px 左右，中缝不再随窗口变宽而张开。 */
 }
 
 .immersive-player__content {
@@ -23,7 +24,7 @@
       1fr
     );
   align-items: center;
-  gap: clamp(29px, 9.8vw, 154px);
+  gap: clamp(24px, 4.6vw, 72px);
   min-height: 0;
 }
 

@@ -6,11 +6,12 @@ import {
   Waves,
   Captions,
   AlignLeft,
+  PanelLeft,
   AudioLines,
   Highlighter,
   ArrowLeftRight
 } from "lucide-react";
-import { LyricMode } from "@/common/enum";
+import { LyricMode, lyricModeOptions } from "@/common/enum";
 import Card from "@/common/components/layout/card";
 import type { NeteaseSettingsModel, LyricAppearanceSettings } from "@/common/netease/models";
 
@@ -21,11 +22,6 @@ interface PlayerSettingsProps {
   data: NeteaseSettingsModel["lyric"];
   patchSettings: NormalFunc<[patch: Partial<NeteaseSettingsModel>]>;
 }
-
-const modeOptions = [
-  [LyricMode.Classic, "经典"],
-  [LyricMode.Flow, "接唱"]
-] as const;
 
 const fontOptions = [
   ["system", "默认字体"],
@@ -42,11 +38,17 @@ const highlightOptions = [
   ["classic", "经典白"]
 ] as const;
 
+const modeHints: Partial<Record<LyricMode, string>> = {
+  [LyricMode.Ribbon]: "左右拖动歌词，松手后从中央读点定位到对应时间。",
+  [LyricMode.Vertical]: "从右向左读词。滚轮或拖动可浏览前后句，点字跳转播放。"
+};
+
 const PlayerSettings: FC<PlayerSettingsProps> = ({ data, patchSettings }) => {
   const { mode } = data;
-  const appearance = data[LyricMode.Flow];
+  const appearance = mode === LyricMode.Classic ? undefined : data[mode];
   const update = (patch: Partial<LyricAppearanceSettings>) => {
-    patchSettings({ lyric: { ...data, [LyricMode.Flow]: { ...appearance, ...patch } } });
+    if (!appearance) return;
+    patchSettings({ lyric: { ...data, [mode]: { ...appearance, ...patch } } });
   };
 
   return (
@@ -57,12 +59,15 @@ const PlayerSettings: FC<PlayerSettingsProps> = ({ data, patchSettings }) => {
           <Options
             label="全屏播放页"
             selected={data.mode}
-            options={modeOptions}
+            options={lyricModeOptions}
             onChange={(mode) => patchSettings({ lyric: { ...data, mode } })}
           />
         </div>
+        {modeHints[mode] && (
+          <p className="mt-1 text-xs leading-relaxed text-ink/60">{modeHints[mode]}</p>
+        )}
       </BaseItem>
-      {mode === LyricMode.Flow && (
+      {appearance && (
         <>
           <BaseItem icon={Type}>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -77,26 +82,30 @@ const PlayerSettings: FC<PlayerSettingsProps> = ({ data, patchSettings }) => {
           </BaseItem>
           <BaseItem>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold">左侧标题字体</h3>
+              <h3 className="text-sm font-semibold">
+                {mode === LyricMode.Flow ? "左侧标题字体" : "歌曲标题字体"}
+              </h3>
               <Options
-                label="左侧标题字体"
                 options={fontOptions}
                 selected={appearance.titleFont}
+                label={mode === LyricMode.Flow ? "左侧标题字体" : "歌曲标题字体"}
                 onChange={(titleFont) => update({ titleFont })}
               />
             </div>
           </BaseItem>
-          <BaseItem icon={AlignLeft}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold">歌词对齐</h3>
-              <Options
-                label="歌词对齐"
-                options={alignmentOptions}
-                selected={appearance.nextAlign}
-                onChange={(nextAlign) => update({ nextAlign })}
-              />
-            </div>
-          </BaseItem>
+          {mode === LyricMode.Flow && (
+            <BaseItem icon={AlignLeft}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold">歌词对齐</h3>
+                <Options
+                  label="歌词对齐"
+                  options={alignmentOptions}
+                  selected={appearance.nextAlign}
+                  onChange={(nextAlign) => update({ nextAlign })}
+                />
+              </div>
+            </BaseItem>
+          )}
           <BaseItem icon={Highlighter}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">歌词激活颜色</h3>
@@ -108,13 +117,34 @@ const PlayerSettings: FC<PlayerSettingsProps> = ({ data, patchSettings }) => {
               />
             </div>
           </BaseItem>
-          <ToggleRow
-            icon={Waves}
-            title="声迹波浪"
-            description="在歌词后方显示随播放推进的波浪"
-            checked={appearance.showTrace}
-            onClick={() => update({ showTrace: !appearance.showTrace })}
-          />
+          {mode === LyricMode.Vertical && (
+            <ToggleRow
+              title="歌词左侧进度线"
+              icon={PanelLeft}
+              description="沿竖排歌词左侧逐字划线，悬停时显示整句进度线"
+              checked={data.vertical.showProgressLine}
+              onClick={() =>
+                patchSettings({
+                  lyric: {
+                    ...data,
+                    vertical: {
+                      ...data.vertical,
+                      showProgressLine: !data.vertical.showProgressLine
+                    }
+                  }
+                })
+              }
+            />
+          )}
+          {mode === LyricMode.Flow && (
+            <ToggleRow
+              icon={Waves}
+              title="声迹波浪"
+              description="在歌词后方显示随播放推进的波浪"
+              checked={appearance.showTrace}
+              onClick={() => update({ showTrace: !appearance.showTrace })}
+            />
+          )}
           <ToggleRow
             icon={Info}
             title="显示歌词来源"
@@ -122,13 +152,15 @@ const PlayerSettings: FC<PlayerSettingsProps> = ({ data, patchSettings }) => {
             checked={appearance.showSource}
             onClick={() => update({ showSource: !appearance.showSource })}
           />
-          <ToggleRow
-            title="交换封面与歌词位置"
-            icon={ArrowLeftRight}
-            description="将封面和播放控制放到歌词右侧"
-            checked={appearance.reverseLayout}
-            onClick={() => update({ reverseLayout: !appearance.reverseLayout })}
-          />
+          {mode === LyricMode.Flow && (
+            <ToggleRow
+              title="交换封面与歌词位置"
+              icon={ArrowLeftRight}
+              description="将封面和播放控制放到歌词右侧"
+              checked={appearance.reverseLayout}
+              onClick={() => update({ reverseLayout: !appearance.reverseLayout })}
+            />
+          )}
         </>
       )}
     </Card>

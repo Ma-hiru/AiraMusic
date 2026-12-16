@@ -42,7 +42,20 @@ export default function FlowText({ fit, children, scaleDuration }: FlowTextProps
       return low;
     };
 
-    const size = resize();
+    // ResizeObserver 首次通知及二分调整字号引起的自身尺寸变化，不再触发第二轮试排。
+    let width = 0,
+      height = 0,
+      stageWidth = 0,
+      stageHeight = 0;
+    const fitOnce = () => {
+      const size = resize();
+      width = text.offsetWidth;
+      height = text.offsetHeight;
+      stageWidth = stageView.clientWidth;
+      stageHeight = stageView.clientHeight;
+      return size;
+    };
+    const size = fitOnce();
     const oldSize = previousSize.current;
     previousSize.current = size;
     if (scaleDuration && oldSize && size && text.animate) {
@@ -60,10 +73,17 @@ export default function FlowText({ fit, children, scaleDuration }: FlowTextProps
     const observer =
       typeof ResizeObserver !== "undefined"
         ? new ResizeObserver(() => {
-            if (frame !== undefined) return;
+            if (
+              frame !== undefined ||
+              (width === text.offsetWidth &&
+                height === text.offsetHeight &&
+                stageWidth === stageView.clientWidth &&
+                stageHeight === stageView.clientHeight)
+            )
+              return;
             frame = requestAnimationFrame(() => {
               frame = undefined;
-              previousSize.current = resize();
+              previousSize.current = fitOnce();
             });
           })
         : undefined;

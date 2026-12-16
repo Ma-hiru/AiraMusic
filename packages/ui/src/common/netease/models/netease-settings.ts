@@ -11,11 +11,13 @@ export interface LyricAppearanceSettings {
   titleFont: "serif" | "system";
 }
 
-interface LyricSettings {
+type LyricSettings = {
   mode: LyricMode;
   [LyricMode.Flow]: LyricAppearanceSettings;
   [LyricMode.Classic]: Record<string, never>;
-}
+  [LyricMode.Ribbon]: LyricAppearanceSettings;
+  [LyricMode.Vertical]: LyricAppearanceSettings & { showProgressLine: boolean };
+};
 
 export interface NeteaseSettingsModel {
   lyric: LyricSettings;
@@ -79,7 +81,9 @@ export const defaultSettings: NeteaseSettingsModel = {
   lyric: {
     mode: LyricMode.Classic,
     [LyricMode.Classic]: {},
-    [LyricMode.Flow]: { ...defaultLyricAppearance }
+    [LyricMode.Flow]: { ...defaultLyricAppearance },
+    [LyricMode.Ribbon]: { ...defaultLyricAppearance },
+    [LyricMode.Vertical]: { ...defaultLyricAppearance, font: "serif", showProgressLine: false }
   },
   trackQuality: {
     uid: 0,
@@ -128,10 +132,17 @@ export class NeteaseSettings implements NeteaseSettingsModel {
     this.preference = { ...defaultSettings.preference, ...props.preference };
     const defaults = defaultSettings.lyric;
     const mode = props.lyric?.mode;
+    // 各版式独立持久化。旧配置只有接唱，不能把它的字体等偏好覆盖到其他版式。
+    const appearance = <K extends Exclude<LyricMode, LyricMode.Classic>>(key: K) => ({
+      ...defaults[key],
+      ...props.lyric?.[key]
+    });
     this.lyric = {
       ...defaults,
-      mode: mode === LyricMode.Flow ? mode : defaults.mode,
-      [LyricMode.Flow]: { ...defaults[LyricMode.Flow], ...props.lyric?.[LyricMode.Flow] }
+      mode: Object.values(LyricMode).includes(mode) ? mode : defaults.mode,
+      [LyricMode.Flow]: appearance(LyricMode.Flow),
+      [LyricMode.Ribbon]: appearance(LyricMode.Ribbon),
+      [LyricMode.Vertical]: appearance(LyricMode.Vertical)
     };
     // 兼容旧版本持久化数据：缺失的动作回填默认快捷键
     this.shortcuts = { ...RendererShortcutConstants.defaultBindings, ...props.shortcuts };
