@@ -91,4 +91,24 @@ export default class _NeteaseArtistSource {
 
     return artist;
   }
+
+  static async avatar(id: number, signal?: AbortSignal) {
+    const cache = await _NeteaseArtistSource.getCache(id);
+    if (signal?.aborted) return null;
+    if (cache) return cache.detail.artist.avatar;
+
+    const cacheKey = `${this.cacheKey}_avatar_${id}`;
+    const avatar = await RendererCache.local.getOne<string>(cacheKey);
+    if (signal?.aborted) return null;
+    if (avatar) return avatar;
+
+    return NeteaseAPIArtist.detail(id)
+      .then((detail) => detail.data.artist.avatar)
+      .then((avatar) => {
+        if (signal?.aborted) return null;
+        RendererCache.local.setOne<string>(cacheKey, avatar);
+        return avatar;
+      })
+      .catch(() => null);
+  }
 }

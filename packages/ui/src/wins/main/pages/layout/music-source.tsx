@@ -1,10 +1,10 @@
-import { useSetAtom, useAtomValue } from "jotai";
 import { memo, type FC, useMemo, useEffect } from "react";
+import { useStore, useSetAtom, useAtomValue } from "jotai";
 import { useSettings } from "@/common/store/settings";
-import { typingAtom } from "@/wins/main/atoms/layout";
 import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useRoamMode } from "@/wins/main/hooks/use-roam-mode";
 import { useWindowTitle } from "@/common/hooks/use-window-title";
+import { typingAtom, playModalAtom } from "@/wins/main/atoms/layout";
 import { useMediaSession } from "@/wins/main/hooks/use-media-session";
 import { RendererShortcutConstants } from "@/common/constants/shortcut";
 import { useSpectrumActive } from "@/wins/main/hooks/use-spectrum-active";
@@ -21,6 +21,7 @@ import RendererPlayerHandle from "@/wins/main/lib/handle";
 
 const MusicSource: FC<object> = () => {
   const player = RendererPlayerHandle.usePlayer();
+  const store = useStore();
 
   // 处理漫游模式
   useRoamMode();
@@ -47,12 +48,14 @@ const MusicSource: FC<object> = () => {
     () => RendererIPCMessageBus.listenShortcut((action) => shortcutActions[action]?.()),
     [shortcutActions]
   );
-  // 禁 Tab 键
+  // 全屏播放页里的歌曲详情和歌词控件需要原生 Tab 导航。
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => e.key === "Tab" && e.preventDefault();
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === "Tab" && !store.get(playModalAtom)) event.preventDefault();
+    };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, []);
+  }, [store]);
   // 注册 Media Session API
   useMediaSession({
     play: () => player.audio.play(),

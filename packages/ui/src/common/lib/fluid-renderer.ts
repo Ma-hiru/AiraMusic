@@ -1,5 +1,7 @@
 import { FluidRenderer as WasmFluidRenderer } from "@mahiru/wasm";
 
+import { watchPlayerFrames } from "./player-frames";
+
 export interface FluidRendererOptions {
   /** 封面预滤波参数；场景合成后的模糊由低分辨率 GPU 管线处理 */
   blur: number;
@@ -20,7 +22,7 @@ export interface FluidRendererOptions {
 /** Rust/WASM 负责烘焙、WebGL 与动画状态，这里只适配浏览器生命周期。 */
 export class FluidRenderer {
   private renderer: WasmFluidRenderer;
-  private raf = 0;
+  private unsubscribe?: () => void;
   private disposed = false;
   private lastSizeCheck = -Infinity;
   private width = 1;
@@ -83,7 +85,8 @@ export class FluidRenderer {
   destroy() {
     if (this.disposed) return;
     this.disposed = true;
-    cancelAnimationFrame(this.raf);
+    this.unsubscribe?.();
+    this.unsubscribe = undefined;
     this.canvas.removeEventListener("webglcontextlost", this.handleContextLost);
     window.removeEventListener("resize", this.handleResize);
     this.resizeObserver?.disconnect();
@@ -103,7 +106,7 @@ export class FluidRenderer {
   };
 
   private requestFrame() {
-    if (!this.disposed && !this.raf) this.raf = requestAnimationFrame(this.tick);
+    if (!this.disposed) this.unsubscribe ??= watchPlayerFrames(this.tick);
   }
 
   private handleResize = () => {
@@ -113,18 +116,23 @@ export class FluidRenderer {
   };
 
   private tick = (now: number) => {
-    this.raf = 0;
     if (this.disposed) return;
     try {
       // 限制布局读取频率；缩放只更新画布尺寸，不重新烘焙封面。
-      if (now - this.lastSizeCheck >= 150) {
+      if (
+        this.lastSizeCheck === -Infinity ||
+        (!this.resizeObserver && now - this.lastSizeCheck >= 150)
+      ) {
         this.lastSizeCheck = now;
         const ratio = Math.min(window.devicePixelRatio || 1, this.options.maxPixelRatio ?? 1.25);
         this.width = Math.max(1, Math.round(this.canvas.clientWidth * ratio));
         this.height = Math.max(1, Math.round(this.canvas.clientHeight * ratio));
       }
       // 静止后连 rAF 空轮询也停止；换图、缩放或恢复动画再唤醒。
-      if (this.renderer.render(now, this.width, this.height)) this.requestFrame();
+      if (!this.renderer.render(now, this.width, this.height)) {
+        this.unsubscribe?.();
+        this.unsubscribe = undefined;
+      }
     } catch {
       this.fail();
     }

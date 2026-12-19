@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Do } from "@/common/utils/do";
 import { NeteaseAPISearch } from "@/common/netease/api";
 
 export function useSearchRecommend() {
@@ -6,24 +7,19 @@ export function useSearchRecommend() {
     useState<Nullable<NeteaseAPI.NeteaseSearchDefaultKeywords>>(null);
 
   useEffect(() => {
-    let cancel = false;
-    NeteaseAPISearch.defaultKeywords().then((response) => {
-      if (cancel) return;
-      setDefaultKeywords(response.data);
-    });
-    return () => {
-      cancel = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      NeteaseAPISearch.defaultKeywords().then((response) => {
+    const controller = new AbortController();
+    Do.interval(
+      "search-recommend",
+      async () => {
+        const response = await NeteaseAPISearch.defaultKeywords();
+        if (controller.signal.aborted) return;
         setDefaultKeywords(response.data);
-      });
-    }, 60000);
+      },
+      { gap_ms: 60_000, exponential_backoff: true, exponential_backoff_max_times: 6 }
+    );
     return () => {
-      clearInterval(timer);
+      controller.abort();
+      Do.clear_interval("search-recommend");
     };
   }, []);
 

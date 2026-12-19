@@ -84,3 +84,11 @@ export function* zip<A, B>(
     yield [a_next.value, b_next.value];
   }
 }
+
+export function* enumerate<T>(iter: Iterable<T>): Generator<[number, T]> {
+  let index = 0;
+  for (const item of iter) {
+    yield [index, item];
+    index++;
+  }
+}

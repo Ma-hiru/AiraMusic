@@ -69,3 +69,5 @@ type Jsonify<T> =
               never;
 
 type AnyClass = abstract new (...args: any[]) => any;
+
+type Check<T, IF, TURE, FALSE> = T extends IF ? TURE : FALSE;

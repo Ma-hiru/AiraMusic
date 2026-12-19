@@ -42,6 +42,8 @@ export const enum RendererPlayerStatus {
   error
 }
 
+const TRACK_SUBMIT_TIMEOUT = 10_000;
+
 export default class RendererPlayer extends Listenable<
   "sessionChange" | "playlistChange" | "onCurrentTrackChange"
 > {
@@ -203,19 +205,23 @@ export default class RendererPlayer extends Listenable<
       )
         return replay();
     };
-    const submit = throttle((id?: number) => {
-      if (!id) return;
-      RendererIdle.normal(() => {
-        if (id !== this.session.trackId) return;
-        NeteaseAPITrack.stateSubmit({
-          id,
-          progress: Math.floor(this.audio.currentTime),
-          sessionId: this.session.sessionId
-        })
-          .then(() => Log.debug("submit", id, this.audio.currentTime))
-          .catch((err) => Log.error("submit", err));
-      });
-    }, 5_000);
+    const submit = throttle(
+      (id?: number) => {
+        if (!id) return;
+        RendererIdle.normal(() => {
+          if (id !== this.session.trackId) return;
+          NeteaseAPITrack.stateSubmit({
+            id,
+            progress: Math.floor(this.audio.currentTime),
+            sessionId: this.session.sessionId
+          })
+            .then(() => Log.debug("submit", id, this.audio.currentTime))
+            .catch((err) => Log.error("submit", err));
+        });
+      },
+      TRACK_SUBMIT_TIMEOUT,
+      { leading: true, trailing: true }
+    );
     const onTimeupdate = () => {
       const now = performance.now();
       if (now > last && last !== 0) {

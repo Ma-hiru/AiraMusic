@@ -84,7 +84,9 @@ export default defineConfig([
     "**/pkg/**",
     "**/target/**",
     "packages/agent/generated/**",
-    "./types/env.d.ts"
+    "./types/env.d.ts",
+    "**/.cache/**",
+    "**/temp/**"
   ]),
   {
     files: ["**/*.{ts,tsx}"],

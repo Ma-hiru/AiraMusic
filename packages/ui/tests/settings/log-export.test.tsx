@@ -2,16 +2,12 @@ import { Route, Routes, MemoryRouter } from "react-router-dom";
 import { act, render, cleanup, fireEvent } from "@testing-library/react";
 import Version from "@mahiru/ui/common/components/page/settings/aside/version";
 
-const { send, showToast, createMenu } = vi.hoisted(() => ({
+const { send, showToast } = vi.hoisted(() => ({
   send: vi.fn(),
-  showToast: vi.fn(),
-  createMenu: vi.fn()
+  showToast: vi.fn()
 }));
 vi.mock("@mahiru/ipc/renderer", () => ({ RendererIPC: { NormalChannel: { send } } }));
 vi.mock("@/common/components/display/toast", () => ({ default: { show: showToast } }));
-vi.mock("@/common/components/display/menu", () => ({
-  default: { useMenu: () => ({ create: createMenu }) }
-}));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -37,12 +33,9 @@ function openMenu() {
   const view = render(<Version showExportLogs />);
   const button = view.getByRole("button", { name: "导出日志" });
   fireEvent.click(button);
-  const menu = createMenu.mock.calls[0]![0]();
-  expect(menu.items.map((item: { label: string }) => item.label)).toEqual([
-    "最近 10 份日志",
-    "全部日志"
-  ]);
-  return { button, menu };
+  const items = view.getAllByRole("menuitem");
+  expect(items.map((item) => item.textContent)).toEqual(["最近 10 份日志", "全部日志"]);
+  return { button, items, view };
 }
 
 it.each([
@@ -53,12 +46,15 @@ it.each([
   async (index, scope) => {
     let finish!: (result: { ok: boolean }) => void;
     send.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
-    const { menu, button } = openMenu();
-
+    const { view, items, button } = openMenu();
+    const item = items[index as number]!;
     act(() => {
-      menu.items[index as number].onClick();
-      menu.items[index as number].onClick();
+      fireEvent.click(item);
+      fireEvent.click(item);
     });
+    expect(view.queryByRole("menu")).not.toBeInTheDocument();
+    fireEvent.click(button);
+    expect(view.queryByRole("menu")).not.toBeInTheDocument();
     expect(send).toHaveBeenCalledExactlyOnceWith("invoke_log_export", scope);
     expect(button).toBeDisabled();
     expect(button).toHaveTextContent("导出中");
@@ -71,8 +67,10 @@ it.each([
 
 it("silently restores the button after canceling the save dialog", async () => {
   send.mockResolvedValue({ ok: false, canceled: true });
-  const { menu, button } = openMenu();
-  await act(async () => menu.items[0].onClick());
+  const { items, button } = openMenu();
+  await act(async () => {
+    fireEvent.click(items[0]!);
+  });
 
   expect(button).toBeEnabled();
   expect(showToast).not.toHaveBeenCalled();
@@ -80,8 +78,10 @@ it("silently restores the button after canceling the save dialog", async () => {
 
 it("shows the main-process error and restores the button", async () => {
   send.mockResolvedValue({ ok: false, error: "暂无日志可导出" });
-  const { menu, button } = openMenu();
-  await act(async () => menu.items[0].onClick());
+  const { items, button } = openMenu();
+  await act(async () => {
+    fireEvent.click(items[0]!);
+  });
 
   expect(button).toBeEnabled();
   expect(showToast).toHaveBeenCalledWith({ type: "error", text: "暂无日志可导出" });

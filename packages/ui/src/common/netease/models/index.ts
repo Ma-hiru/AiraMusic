@@ -9,11 +9,15 @@ export { NeteaseHistoryRecord } from "./netease-history-record";
 export { NeteaseLyric, NeteaseLyricSchema } from "./netease-lyric";
 export { NeteasePlaylistSummary } from "./netease-playlist-summary";
 export { NeteaseUser, type NeteaseUserModel } from "./netease-user";
-export { NeteaseSettings, type NeteaseSettingsModel } from "./netease-settings";
 export { NeteaseStarAlbum, NeteaseStarArtist, type NeteaseStarPage } from "./netease-star";
 export { NeteaseLocalAudio, NeteaseCommonAudio, NeteaseNetworkAudio } from "./netease-audio";
 export { NeteaseLocalImage, NeteaseCommonImage, NeteaseNetworkImage } from "./netease-image";
 export { NeteasePlaylist, type NullablePrivilegesPlaylistDetailResponse } from "./netease-playlist";
+export {
+  NeteaseSettings,
+  type NeteaseSettingsModel,
+  type LyricAppearanceSettings
+} from "./netease-settings";
 export {
   NeteaseTrackWiki,
   type NeteaseTrackWikiModel,

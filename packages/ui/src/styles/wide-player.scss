@@ -1,0 +1,83 @@
+.wide-player {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--top-control-height, 40px) + clamp(12px, 3vh, 46px)) clamp(20px, 4.4vw, 92px)
+    clamp(16px, 3.4vh, 48px);
+  gap: clamp(6px, 1.2vh, 16px);
+}
+.wide-player__source {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--text-color, var(--m3-on-surface)) 75%, transparent);
+  p {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  button {
+    flex: none;
+  }
+}
+.wide-player__footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(220px, 24vw, 360px) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.wide-player__record {
+  display: grid;
+  grid-template-columns: clamp(48px, 5vw, 64px) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.wide-player__cover {
+  width: 90%;
+  aspect-ratio: 1;
+}
+// 这里的歌曲信息是一组紧挨的操作，取消原专辑栏将音质与计数推到两端的伸展。
+.wide-player__meta {
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  > div:first-child {
+    flex: none;
+  }
+  > div:empty {
+    display: none;
+  }
+}
+.wide-player__actions {
+  display: flex;
+  grid-column: 3;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+  > div {
+    position: static;
+    flex-flow: row wrap;
+  }
+}
+@media (max-width: 850px) {
+  .wide-player__footer {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .wide-player__actions {
+    grid-column: 2;
+    max-width: 42vw;
+    gap: 6px;
+  }
+  .wide-player__transport {
+    grid-column: 1/-1;
+    grid-row: 2;
+    width: min(100%, 325px);
+    justify-self: center;
+  }
+}

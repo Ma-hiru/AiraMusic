@@ -1,4 +1,5 @@
 import { useSetAtom } from "jotai";
+import { cx, css } from "@emotion/css";
 import { memo, type FC, Fragment, useCallback } from "react";
 import { RendererFormat } from "@/common/lib/format";
 import { useSettings } from "@/common/store/settings";
@@ -13,7 +14,7 @@ import RendererPlayerHandle from "@/wins/main/lib/handle";
 import WavePlayerProgress from "@/common/components/display/player-progress/wave";
 import NormalPlayerProgress from "@/common/components/display/player-progress/normal";
 
-const Progress: FC<object> = () => {
+const Progress: FC<{ serif?: boolean }> = ({ serif }) => {
   const { progress } = useProgress("player");
   const { textColor } = useThemeColor();
   const settings = useSettings();
@@ -36,7 +37,14 @@ const Progress: FC<object> = () => {
   );
 
   return (
-    <div className="w-full contain-layout">
+    <div
+      className={cx(
+        "w-full contain-layout",
+        serif &&
+          css`
+            font-family: "Songti SC", "Noto Serif CJK SC", "Yu Mincho", SimSun, serif;
+          `
+      )}>
       <div className="h-3 flex flex-col justify-center">
         {waveProgress ? (
           <WavePlayerProgress

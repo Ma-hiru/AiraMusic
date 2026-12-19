@@ -35,10 +35,16 @@ import Progress from "./progress";
 interface ControlProps {
   className?: string;
   itemClassName?: string;
+  showProgress?: boolean;
   containerClassName?: string;
 }
 
-const Control: FC<ControlProps> = ({ className, itemClassName, containerClassName }) => {
+const Control: FC<ControlProps> = ({
+  className,
+  itemClassName,
+  containerClassName,
+  showProgress = true
+}) => {
   const { create } = AppDrawer.useDrawer();
   const player = RendererPlayerHandle.usePlayer();
   const repeatControl = repeatModeControls[player.playlist.repeat];
@@ -115,7 +121,7 @@ const Control: FC<ControlProps> = ({ className, itemClassName, containerClassNam
 
   return (
     <section className={cx("contain-layout", containerClassName)}>
-      <Progress />
+      {showProgress && <Progress />}
       <div className={cx("flex justify-between items-center font-bold mt-2", className)}>
         <ControlBtn
           icon={SkipBack}

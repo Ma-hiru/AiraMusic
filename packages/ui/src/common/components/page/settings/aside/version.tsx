@@ -1,13 +1,13 @@
 import { Link } from "react-router-dom";
 import { siGithub } from "simple-icons";
 import { memo, useRef, type FC, useState } from "react";
-import { Info, Download, ExternalLink } from "lucide-react";
+import { Info, Files, History, Download, ChevronDown, ExternalLink } from "lucide-react";
 import { RoutePathDisplay } from "@/common/routes";
 import { RendererIPC } from "@mahiru/ipc/renderer";
 import { RendererVersion } from "@/common/lib/version";
 import Card from "@/common/components/layout/card";
 import AppToast from "@/common/components/display/toast";
-import AppContextMenu from "@/common/components/display/menu";
+import Popover from "@/common/components/display/popover";
 import SimpleIcon from "@/common/components/display/simple-icon";
 
 interface VersionProps {
@@ -18,7 +18,6 @@ interface VersionProps {
 const Version: FC<VersionProps> = ({ showExportLogs = false, showVersionPage = false }) => {
   const [exporting, setExporting] = useState(false);
   const exportingRef = useRef(false);
-  const { create } = AppContextMenu.useMenu();
 
   const exportLogs = async (scope: "all" | "recent") => {
     if (exportingRef.current) return;
@@ -77,34 +76,31 @@ const Version: FC<VersionProps> = ({ showExportLogs = false, showVersionPage = f
         <ExternalLink className="size-3.5 opacity-60" />
       </button>
       {showExportLogs && (
-        <button
-          className={`
-          mt-2 flex h-9 w-full items-center justify-center gap-2 rounded-md
-          border border-ink/30 text-[12px] font-bold
-          transition-all duration-300 enabled:hover:border-primary/40
-          enabled:hover:bg-primary enabled:hover:text-primary-text
-          enabled:active:scale-[0.98] cursor-pointer
-          disabled:cursor-wait disabled:opacity-50
-        `}
-          type="button"
+        <Popover
+          className="
+            group/export mt-2 flex h-9 w-full items-center justify-center gap-2 rounded-md
+            border border-ink/30 text-[12px] font-bold
+            transition-all duration-300 enabled:hover:border-primary/40
+            enabled:hover:bg-primary enabled:hover:text-primary-text aria-expanded:bg-primary-soft
+            enabled:active:scale-[0.98] cursor-pointer
+            disabled:cursor-wait disabled:opacity-50
+          "
           disabled={exporting}
           title="导出最近 10 份或全部日志"
-          onClick={(event) => {
-            event.stopPropagation();
-            const bounds = event.currentTarget.getBoundingClientRect();
-            create(() => ({
-              clientX: bounds.left,
-              clientY: bounds.bottom + 4,
-              items: [
-                { label: "最近 10 份日志", onClick: () => void exportLogs("recent") },
-                { label: "全部日志", onClick: () => void exportLogs("all") }
-              ]
-            }));
-          }}>
-          <Download className="size-3.5" />
+          panelClassName="min-w-40"
+          label={exporting ? "导出中…" : "导出日志"}
+          items={[
+            { label: "最近 10 份日志", icon: History, onSelect: () => void exportLogs("recent") },
+            { label: "全部日志", icon: Files, onSelect: () => void exportLogs("all") }
+          ]}
+          matchWidth>
+          <Download className="size-3.5" aria-hidden />
           <span>{exporting ? "导出中…" : "导出日志"}</span>
-          <ExternalLink className="size-3.5 opacity-60" />
-        </button>
+          <ChevronDown
+            className="size-3.5 opacity-60 motion-safe:transition-transform group-aria-expanded/export:rotate-180"
+            aria-hidden
+          />
+        </Popover>
       )}
       {showVersionPage && (
         <Link

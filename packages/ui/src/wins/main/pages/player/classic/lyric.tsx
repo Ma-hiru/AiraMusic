@@ -32,7 +32,7 @@ const Lyric: FC<object> = () => {
 
   const handleWordClick = useCallback(
     (timeMS: number) => {
-      player.audio.currentTime = timeMS / 1000;
+      player.audio.seekExact(timeMS / 1000);
       player.paused && player.audio.play();
     },
     [player]
@@ -60,8 +60,14 @@ const Lyric: FC<object> = () => {
 
   useEffect(() => {
     if (!visible) return;
-    lyricRef.current?.setCurrentTime(player.audio.instance.currentTime * 1000);
-    lyricRef.current?.update(0);
+    const sync = () => {
+      lyricRef.current?.setCurrentTime(player.audio.instance.currentTime * 1000);
+      lyricRef.current?.update(0);
+    };
+    sync();
+    // 暂停期间没有播放帧，拖动进度条后也要提交新位置。
+    player.audio.addEventListener("seeked", sync);
+    return () => player.audio.removeEventListener("seeked", sync);
   }, [lyric, player, visible]);
 
   useEffect(() => {

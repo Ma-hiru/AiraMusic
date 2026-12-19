@@ -115,6 +115,7 @@ export class MainEntry {
         Log.error("unhandledRejection", error);
       });
     } else {
+      Log.error("multi-instance", "another instance is running");
       // 多实例，正常退出
       app.exit(MainExitCodeConstants.MULTI_INSTANCE);
     }

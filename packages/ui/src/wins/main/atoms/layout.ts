@@ -7,6 +7,7 @@ export const typingAtom = atom(false);
 export const sidebarAtom = atomWithStorage("layout.sidebar", false);
 
 export const playModalAtom = atom(false);
+export const playerLyricImmersiveAtom = atom(false);
 
 export const scrollActionsAtom = atom<ScrollActions>({
   scrollTop: null,
