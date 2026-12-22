@@ -47,6 +47,7 @@ const mocks = vi.hoisted(() => {
         mark_id: "empty-queue",
         list: () => [],
         pos: () => -1,
+        peek: () => null,
         addListener: noop
       },
       current: {},
@@ -114,6 +115,10 @@ vi.mock("@/wins/main/hooks/use-agent-tool-handle", () => ({ useAgentToolHandle: 
 vi.mock("@/wins/main/hooks/use-island-player-action", () => ({
   useIslandPlayerAction: () => vi.fn()
 }));
+vi.mock("@/wins/main/hooks/use-native-availability", () => ({
+  useNativeAvailability: () => vi.fn()
+}));
+vi.mock("@/wins/main/hooks/use-native-bridge", () => ({ useNativeBridge: vi.fn() }));
 vi.mock("@/wins/main/hooks/use-macos-preferences-bridge", () => ({
   useMacOSPreferencesBridge: vi.fn()
 }));

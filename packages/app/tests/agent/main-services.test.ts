@@ -13,7 +13,7 @@ vi.mock("../../src/lib/log", () => ({
 class Services extends MainServicesBase {
   protected creators: Record<MainServicesName, MainServicesCreator>;
   protected async resolvePort() {
-    return { ncm: 1, proxy: 2, store: 3, agent: 0 };
+    return { ncm: 1, proxy: 2, store: 3, agent: 0, "ui-native": 0 };
   }
   constructor(creators: Record<MainServicesName, MainServicesCreator>, onError = vi.fn()) {
     super({ services: ["store"], onPanic: onError });
@@ -39,6 +39,7 @@ function setup(agent: MainServicesInstance, store = service("store")) {
   const creators = {
     store: vi.fn(() => store),
     agent: vi.fn(() => agent),
+    "ui-native": vi.fn(),
     ncm: vi.fn(),
     proxy: vi.fn()
   };
@@ -67,7 +68,8 @@ describe("MainServices 可选服务生命周期", () => {
       ncm: 1,
       proxy: 2,
       store: 3,
-      agent: 0
+      agent: 0,
+      "ui-native": 0
     });
   });
 
@@ -113,7 +115,7 @@ describe("MainServices 可选服务生命周期", () => {
     await vi.waitFor(() => expect(resolvePort).toHaveBeenCalledOnce());
     await manager.stopAll();
     await cancelled;
-    ports.resolve({ ncm: 1, proxy: 2, store: 3, agent: 0 });
+    ports.resolve({ ncm: 1, proxy: 2, store: 3, agent: 0, "ui-native": 0 });
     await Promise.resolve();
     expect(creators.agent).not.toHaveBeenCalled();
   });

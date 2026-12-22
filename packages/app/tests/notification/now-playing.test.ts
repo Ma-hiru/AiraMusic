@@ -18,6 +18,7 @@ vi.mock("electron", () => {
     options: Record<string, unknown>;
     handlers = new Map<string, (...args: unknown[]) => void>();
     show = vi.fn();
+    close = vi.fn();
 
     constructor(options: Record<string, unknown>) {
       this.options = options;
@@ -219,4 +220,16 @@ it("opens the main window when the notification is clicked", async () => {
 
   mocks.notifications[0]!.handlers.get("click")!();
   expect(mocks.checkAndShow).toHaveBeenCalledWith("main");
+});
+
+it("GPUI 接管时取消正在等待封面的通知，关闭后恢复系统切歌通知", async () => {
+  deliver(meta(1));
+  Notifier.setNativeActive(true);
+  deliver(meta(2));
+  await Promise.resolve();
+  expect(mocks.notifications).toHaveLength(0);
+  Notifier.setNativeActive(false);
+  deliver(meta(3));
+  await vi.waitFor(() => expect(mocks.notifications).toHaveLength(1));
+  expect(mocks.notifications[0]?.options["title"]).toBe("Song 3");
 });

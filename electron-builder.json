@@ -69,8 +69,12 @@
         "to": "native/index.node"
       },
       {
-        "from": "packages/agent/agent",
-        "to": "bin/agent"
+        "from": "packages/agent/aira-music-agent",
+        "to": "bin/aira-music-agent"
+      },
+      {
+        "from": "packages/ui-native/dist/aira-music-ui-native",
+        "to": "bin/aira-music-ui-native"
       }
     ]
   },
@@ -96,8 +100,12 @@
         "to": "native/index.node"
       },
       {
-        "from": "packages/agent/agent",
-        "to": "bin/agent"
+        "from": "packages/agent/aira-music-agent",
+        "to": "bin/aira-music-agent"
+      },
+      {
+        "from": "packages/ui-native/dist/aira-music-ui-native",
+        "to": "bin/aira-music-ui-native"
       }
     ]
   },
@@ -122,8 +130,12 @@
         "to": "native/index.node"
       },
       {
-        "from": "packages/agent/agent.exe",
-        "to": "bin/agent.exe"
+        "from": "packages/agent/aira-music-agent.exe",
+        "to": "bin/aira-music-agent.exe"
+      },
+      {
+        "from": "packages/ui-native/dist/aira-music-ui-native.exe",
+        "to": "bin/aira-music-ui-native.exe"
       }
     ]
   },
@@ -144,11 +156,13 @@
     "runAfterFinish": false
   },
   "deb": {
+    "fpm": ["-d", "libxkbcommon-x11-0", "-d", "libvulkan1"],
     "packageCategory": "sound",
     "priority": "optional",
     "compression": "xz"
   },
   "rpm": {
+    "fpm": ["-d", "libxkbcommon-x11", "-d", "vulkan-loader"],
     "packageCategory": "Applications/Multimedia",
     "compression": "xz"
   },

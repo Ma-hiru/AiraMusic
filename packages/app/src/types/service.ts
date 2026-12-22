@@ -1,4 +1,4 @@
-export type MainServicesName = "ncm" | "agent" | "proxy" | "store";
+export type MainServicesName = "ncm" | "agent" | "proxy" | "store" | "ui-native";
 
 export abstract class MainServicesInstance {
   readonly name: MainServicesName;

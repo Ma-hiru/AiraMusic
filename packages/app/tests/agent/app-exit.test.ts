@@ -12,6 +12,10 @@ vi.mock("../../src/lib/tray", () => ({ MainTray: {} }));
 vi.mock("../../src/lib/dock-cover", () => ({ MainDockCover: { dispose: vi.fn() } }));
 vi.mock("../../src/lib/dynamic-island", () => ({ MainDynamicIsland: { dispose: vi.fn() } }));
 vi.mock("../../src/lib/updater", () => ({ MainUpdater: class {} }));
+vi.mock("../../src/inner/ui-native", () => ({
+  registerUINativeIPCSync: vi.fn(),
+  handleUINativeNotify: vi.fn()
+}));
 vi.mock("../../src/inner/agent", () => ({ MainAgent: {} }));
 vi.mock("../../src/services", () => ({ MainServices: {} }));
 vi.mock("@mahiru/ipc/main", () => ({ MainIPC: {} }));

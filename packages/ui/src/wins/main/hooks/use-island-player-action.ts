@@ -3,6 +3,7 @@ import { NeteaseImageSize } from "@/common/enum";
 import { RendererIPC } from "@mahiru/ipc/renderer";
 import { useHeart } from "@/common/hooks/use-heart";
 import { RendererWindow } from "@/common/lib/window";
+import { useSettings } from "@/common/store/settings";
 import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { NeteaseNetworkImage } from "@/common/netease/models";
 import { loadTrackChorusPositions } from "@/common/lib/track-chorus";
@@ -17,6 +18,7 @@ type IslandTrackAction = Extract<
 
 /** 使用与迷你播放器相同的用户状态和辅助窗口。Native 仅发出操作意图。 */
 export function useIslandPlayerAction() {
+  const { nativeSpotlight } = useSettings().preference;
   const { heartManager } = useUserTrackManager();
   const { likedChange } = useHeart(heartManager);
 
@@ -27,7 +29,8 @@ export function useIslandPlayerAction() {
           likedChange(track);
           return;
         case "queue":
-          await openPlayListDisplay();
+          if (nativeSpotlight === false) return openPlayListDisplay();
+          RendererIPC.NormalChannel.send("event_open_spotlight", undefined);
           return;
         case "comments":
           await RendererWindow.comment.reactReadyAwait();
@@ -62,6 +65,6 @@ export function useIslandPlayerAction() {
         }
       }
     },
-    [likedChange]
+    [likedChange, nativeSpotlight]
   );
 }

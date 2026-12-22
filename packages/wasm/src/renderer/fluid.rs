@@ -16,6 +16,7 @@ pub struct FluidOptions {
     pub brightness: f32,
     pub speed: f64,
     pub opacity: f32,
+    /// Zero means the caller already schedules frames at the desired cadence.
     pub fps: f64,
     pub fade_duration: f64,
     pub texture_size: u32,
@@ -98,8 +99,14 @@ impl Animation {
     }
 
     fn frame(&mut self, now: f64, options: &FluidOptions) -> Option<f32> {
-        let interval = 1000.0 / options.fps.clamp(1.0, 60.0);
-        let delta = self.last_draw.map_or(interval, |last| now - last);
+        let interval = if options.fps == 0.0 {
+            0.0
+        } else {
+            1000.0 / options.fps.clamp(1.0, 60.0)
+        };
+        let delta = self
+            .last_draw
+            .map_or(interval.max(1000.0 / 60.0), |last| now - last);
         if !self.dirty && delta < interval - 0.5 {
             return None;
         }
@@ -134,6 +141,7 @@ impl Animation {
 #[wasm_bindgen]
 pub struct FluidRenderer {
     canvas: HtmlCanvasElement,
+    output_size: (u32, u32),
     resources: Option<Resources>,
     uniforms: Uniforms,
     options: FluidOptions,
@@ -236,6 +244,7 @@ impl FluidRenderer {
         gl.disable(GL::DEPTH_TEST);
         Ok(Self {
             canvas,
+            output_size: (0, 0),
             resources: Some(resources),
             uniforms,
             options,
@@ -302,9 +311,14 @@ impl FluidRenderer {
             return Ok(false);
         };
         let (width, height) = (width.max(1), height.max(1));
-        if self.canvas.width() != width || self.canvas.height() != height {
-            self.canvas.set_width(width);
-            self.canvas.set_height(height);
+        if self.output_size != (width, height) {
+            if self.output_size.0 != width {
+                self.canvas.set_width(width);
+            }
+            if self.output_size.1 != height {
+                self.canvas.set_height(height);
+            }
+            self.output_size = (width, height);
             self.animation.dirty = true;
         }
         let Some(mix) = self.animation.frame(now, &self.options) else {
@@ -357,8 +371,8 @@ impl FluidRenderer {
         );
         gl.uniform2f(
             self.uniforms.downsample_step.as_ref(),
-            1.0 / scene.width as f32,
-            1.0 / scene.height as f32,
+            (scene.width % 2) as f32 * 0.5 / scene.width as f32,
+            (scene.height % 2) as f32 * 0.5 / scene.height as f32,
         );
         gl.draw_arrays(GL::TRIANGLES, 0, 3);
         bind_pass(

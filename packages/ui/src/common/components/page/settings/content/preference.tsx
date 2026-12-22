@@ -1,6 +1,7 @@
 import { memo, type FC } from "react";
 import {
   Album,
+  Search,
   Monitor,
   Palette,
   BellRing,
@@ -108,6 +109,26 @@ const Preference: FC<PreferenceSettings> = ({ data, patchSettings }) => {
               useMiniPlayerTrackStyleTag: !data.useMiniPlayerTrackStyleTag
             }
           })
+        }
+      />
+      <ToggleRow
+        icon={Search}
+        title="Aira Spotlight"
+        checked={data.nativeSpotlight !== false}
+        description="用全局快捷键快速搜索播放队列。关闭后，迷你播放器和灵动岛改用原播放列表"
+        onClick={() =>
+          patchSettings({
+            preference: { ...data, nativeSpotlight: data.nativeSpotlight === false }
+          })
+        }
+      />
+      <ToggleRow
+        title="切歌通知"
+        icon={BellRing}
+        checked={data.nativeNotifications}
+        description={isDarwin ? "关闭后使用 macOS 系统切歌通知" : "关闭后不再显示切歌通知"}
+        onClick={() =>
+          patchSettings({ preference: { ...data, nativeNotifications: !data.nativeNotifications } })
         }
       />
       {isDarwin && (

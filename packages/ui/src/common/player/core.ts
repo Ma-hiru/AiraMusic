@@ -7,6 +7,7 @@ import { Listenable } from "@/common/utils/listenable";
 import { Status } from "@/common/netease/services/auth";
 import { userStoreSnapshot } from "@/common/store/user";
 import { settingsStoreSnapshot } from "@/common/store/settings";
+import { RendererLyricConstants } from "@/common/constants/lyric";
 import { preferredLyricLanguage } from "@/common/lib/lyric-language";
 import {
   NeteaseServicesAuth,
@@ -492,12 +493,19 @@ export default class RendererPlayer extends Listenable<
       );
     }
 
+    const savedLyric = NeteaseLyric.fromObject(save.current.lyric);
+    if (savedLyric && RendererLyricConstants.isPlaceholder(savedLyric)) {
+      RendererIdle.normal(() => {
+        if (controller.signal.aborted) return;
+        void instance.reloadLyric().catch((err) => Log.error(err));
+      });
+    }
     const current = {
       ...save.current,
       audio,
       cover,
       track: NeteaseTrackRecord.fromRecordObject(save.current.track),
-      lyric: NeteaseLyric.fromObject(save.current.lyric)
+      lyric: savedLyric
     };
     const instance = new RendererPlayer({
       playlist: RendererPlayerPlaylist.fromSave(save.playlist),

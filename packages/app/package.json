@@ -38,6 +38,7 @@
     "@mahiru/log": "workspace:*",
     "@mahiru/native": "workspace:*",
     "@mahiru/store": "workspace:*",
+    "@mahiru/ui-native": "workspace:*",
     "@modelcontextprotocol/client": "2.4.0",
     "@types/express": "^5.0.0",
     "@types/express-http-proxy": "^1.6.7",

@@ -55,12 +55,6 @@ const Background: FC<{ className?: string; onLoaded?: NormalFunc }> = ({ classNa
     });
   }, [player, setBackground]);
 
-  const paused = useMemo(() => {
-    if (playModal) return true;
-    if (settings.performance.homeFluidWithPlaying) return !player.playing;
-    return false;
-  }, [playModal, player.playing, settings.performance.homeFluidWithPlaying]);
-
   useEffect(() => {
     // 10s 超时
     const timer = window.setTimeout(() => onLoaded?.(), 10000);
@@ -80,11 +74,12 @@ const Background: FC<{ className?: string; onLoaded?: NormalFunc }> = ({ classNa
         saturate={3}
         opacity={0.6}
         brightness={0.3}
-        fluidPaused={paused}
+        suspended={playModal}
         themeColors={colors?.coverColors}
         fluid={settings.performance.useHomeFluid}
         src={resolvedBackgroundCover ?? undefined}
         fluidMode={settings.performance.forceCssFluid ? "css" : "shader"}
+        fluidPaused={settings.performance.homeFluidWithPlaying && !player.playing}
         fluidSpeed={NeteaseSettings.fluidSpeedMultiplier(settings.performance.homeFluidSpeed)}
         onLoaded={onLoaded}
       />

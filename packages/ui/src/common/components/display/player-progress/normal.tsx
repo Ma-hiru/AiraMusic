@@ -35,7 +35,7 @@ const NormalPlayerProgress: FC<NormalPlayerProgressProps> = ({
       ref={barRef}
       className={cx(
         `
-        relative h-2 overflow-hidden cursor-pointer
+        relative h-2 overflow-hidden cursor-pointer outline-none
         ease-in-out transition-all duration-300
         rounded-full bg-ink/10 backdrop-blur-lg hover:h-3`,
         containerClassName

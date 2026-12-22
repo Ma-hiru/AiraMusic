@@ -1,0 +1,14 @@
+{
+  "name": "@mahiru/ui-native",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "index.ts",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "cargo build --release --locked && cargo test --release --locked --bin ui-native export_bindings && yarn run -T tsgo -b && yarn run -T tsx scripts/copy.ts",
+    "clean:dist": "yarn run -T rimraf dist",
+    "clean:cargo": "cargo clean",
+    "test": "cargo test --release --locked"
+  }
+}

@@ -58,7 +58,7 @@ const MiniPlayerPage: FC = () => {
   const { heartManager } = useUserTrackManager();
   const { checkLiked, likedChange } = useHeart(heartManager);
 
-  const useStyleTag = useSettings().preference.useMiniPlayerTrackStyleTag;
+  const { nativeSpotlight, useMiniPlayerTrackStyleTag: useStyleTag } = useSettings().preference;
   const track = meta?.track?.detail;
   const album = track?.al;
   const isPlaying = meta?.status === "playing";
@@ -120,9 +120,13 @@ const MiniPlayerPage: FC = () => {
   }, [track?.id]);
 
   const openList = useCallback(async () => {
-    await RendererWindow.display.reactReadyAwait();
-    RendererIPCMessageBus.display.deliver({ type: "play-list" });
-  }, []);
+    if (nativeSpotlight === false) {
+      await RendererWindow.display.reactReadyAwait();
+      RendererIPCMessageBus.display.deliver({ type: "play-list" });
+      return;
+    }
+    RendererIPC.NormalChannel.send("event_open_spotlight", undefined);
+  }, [nativeSpotlight]);
 
   useEffect(() => {
     if (!visible) return;
@@ -301,13 +305,7 @@ const MiniPlayerPage: FC = () => {
               disabled={!track || !heartManager.TrackLikedSource}
               onClick={() => likedChange(track)}
             />
-            <ControlButton
-              icon={ListMusic}
-              filled={RendererWindow.display.opened}
-              pressed={RendererWindow.display.opened}
-              label={RendererWindow.display.opened ? "关闭列表" : "打开列表"}
-              onClick={openList}
-            />
+            <ControlButton label="打开播放列表" icon={ListMusic} onClick={openList} />
             <ControlButton
               icon={MessageSquare}
               filled={RendererWindow.comment.opened}

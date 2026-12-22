@@ -130,16 +130,51 @@ jobs:
       - name: Install wasm-pack
         run: cargo install wasm-pack --version 0.15.0 --locked
 
-      - name: Install Linux packaging dependencies
-        if: runner.os == 'Linux'
+      - name: Check Metal toolchain for GPUI
+        if: runner.os == 'macOS'
         run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y rpm libopenjp2-tools
+          xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+          xcrun -sdk macosx metal --version
+          xcrun -sdk macosx --find metallib
+
+      - name: Locate Windows SDK shader compiler for GPUI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # GPUI 0.3 在构建机上运行 fxc，将编译好的 D3D11 着色器嵌入应用。
+          # 部分 ARM64 SDK 只附带可由 Windows 11 模拟运行的 x64 编译器。
+          $kits = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots').KitsRoot10
+          $arches = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64', 'x64' } else { 'x64' }
+          foreach ($arch in $arches) {
+            $fxc = Get-ChildItem -Path "$kits\bin\10.*\$arch\fxc.exe" -File -ErrorAction SilentlyContinue |
+              Sort-Object { [version]$_.Directory.Parent.Name } -Descending |
+              Select-Object -First 1
+            if ($fxc) { break }
+          }
+          if (!$fxc) { throw 'GPUI requires fxc.exe from the Windows SDK' }
+          "GPUI_FXC_PATH=$($fxc.FullName)" >> $env:GITHUB_ENV
+
+      - name: Install Linux build and packaging dependencies
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo -n apt-get update
+          sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
+            rpm libopenjp2-tools build-essential pkg-config libfontconfig-dev \
+            cmake libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libvulkan1
 
       - name: Build
         env:
           AIRA_RELEASE_ARCH: ${{ matrix.arch }}
         run: yarn build
+
+      - name: Verify GPUI helper before upload
+        shell: bash
+        run: |
+          helper=packages/ui-native/dist/aira-music-ui-native
+          if [[ "$RUNNER_OS" == Windows ]]; then helper="$helper.exe"; fi
+          test -s "$helper"
+          yarn test:ui-native
 
       - name: Upload release assets
         shell: bash

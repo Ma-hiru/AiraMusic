@@ -1,4 +1,5 @@
 import { useRef, useCallback } from "react";
+import { RendererIPC } from "@mahiru/ipc/renderer";
 import { NeteaseAPITrack } from "@/common/netease/api";
 import type { NeteaseTrackRecord } from "@/common/netease/models";
 
@@ -46,9 +47,21 @@ export function useHeart(manager: Optional<HeartManager>) {
       NeteaseAPITrack.star({
         id: track.id,
         like: !isLiked
-      }).finally(() => {
-        manager.onLikedSynced();
-      });
+      })
+        .then((result) => {
+          // 红心 UI 是乐观更新；系统反馈必须等待服务端确认，失败仍沿用原有资料重同步。
+          if (result.code !== 200) throw new Error("收藏失败");
+          RendererIPC.NormalChannel.send("event_native_osd", {
+            icon: isLiked ? "Unheart" : "Heart",
+            text: isLiked ? "已取消喜欢" : "已添加到我喜欢"
+          });
+        })
+        .catch(() =>
+          RendererIPC.NormalChannel.send("event_native_osd", { text: "喜欢状态更新失败" })
+        )
+        .finally(() => {
+          manager.onLikedSynced();
+        });
 
       return isLiked;
     },

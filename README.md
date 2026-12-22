@@ -1,9 +1,13 @@
 # <img src="packages/app/assets/logo.svg" width="28" alt="AiraMusic Logo" /> AiraMusic
 
-一个面向桌面端的第三方网易云音乐播放器，也是一个探索音乐 Agent 的工程化项目。AiraMusic 以 Electron 与
-React 构建多窗口播放体验，并使用 Rust Agent、Rust WASM 和 Go 本地服务承载模型循环、计算密集任务与缓存能力。
+[下载](https://github.com/Ma-hiru/AiraMusic/releases) · [功能概览](#功能概览) · [Aira Spotlight](#aira-spotlight) · [界面预览](#界面预览) · [架构设计](#架构设计) · [本地开发](#本地开发)
 
-[下载](https://github.com/Ma-hiru/AiraMusic/releases) · [功能概览](#功能概览) · [完整截图](#界面预览) · [音乐 Agent](#音乐-agent) · [架构设计](#架构设计) · [本地开发](#本地开发)
+AiraMusic 是一款第三方网易云音乐桌面客户端。评论、图片、歌单、专辑和设置都可以在独立窗口中打开。
+支持封面动态取色、逐字歌词(多行歌词、多歌词源)、音乐频谱、桌面歌词和托盘控制、Spotlight，也提供音乐 Agent
+和外部 MCP 接入。
+
+> [!IMPORTANT]
+> AiraMusic 不提供任何音乐下载功能，也不存在任何 “解锁” 行为，同时会加密中间缓存。推荐开通网易云黑胶会员使用。
 
 <p align="center"><img src="docs/images/all_windows.png" alt="AiraMusic 多窗口" width="1600" /></p>
 
@@ -13,40 +17,45 @@ React 构建多窗口播放体验，并使用 Rust Agent、Rust WASM 和 Go 本�
 
 <p align="center"><img src="docs/images/player2.png" alt="AiraMusic 播放页 2" width="800" /></p>
 
-<p align="center"><img src="docs/images/list.png" alt="AiraMusic 播放页 3" width="800" /></p>
-
 <p align="center"><img src="docs/images/artist.png" alt="AiraMusic 歌手" width="800" /></p>
+
+<p align="center"><img src="docs/images/spotlight.png" alt="AiraMusic 播放页 3" width="800" /></p>
+
+<p align="center"><img src="docs/images/notify.png" alt="AiraMusic 迷你播放器" width="500" /></p>
 
 <p align="center"><img src="docs/images/mini.png" alt="AiraMusic 迷你播放器" width="372" /></p>
 
 > [!IMPORTANT]
-> AiraMusic 是非官方第三方客户端，不直接或间接提供任何音乐下载功能，推荐开通网易云黑胶会员使用。
 > 音乐 Agent 需要用户自行配置模型服务；本地 Ollama 的 API Key 可留空。AiraMusic 不附带模型额度。
 
 ## 功能概览
 
-### 播放、发现与桌面体验
+- **听歌与发现**　从首页推荐、私人 FM（漫游）或心动模式发现新歌，也可以搜索歌曲、歌手、专辑和歌单，在听歌足迹里找回听过的歌，查看统计。
+- **独立多窗口**　边听歌边看评论、翻专辑封面或整理播放列表。开启「设置 → 偏好 →
+  默认使用展示窗」后，歌单、歌手和专辑详情也会在独立窗口打开。
+- **播放页与歌词**　播放页跟随封面变换主题色，搭配流体背景和实时音乐频谱。歌词支持逐字高亮、对唱和注音，也可以单独放在桌面上。
+- **桌面控制**　用迷你播放器或托盘菜单切歌。macOS 支持灵动岛歌词和 Dock 右键菜单，Windows 支持任务栏封面缩略图。
+- **[Aira Spotlight](#aira-spotlight)**　不用切回主窗口，按全局快捷键就能搜索当前播放列表、安排下一首或展开歌词。
+- **切歌通知**　通知可以拖到喜欢的位置，鼠标悬停时可查看进度、切歌或点喜欢，点击展开按钮还能看到最近播放的歌曲和下一首。
+- **操作提示**　调节音量、标记喜欢或切换播放模式时，屏幕顶部会短暂显示操作结果。
+- **音乐 Agent**　接入 OpenAI 兼容服务或本地 Ollama 后，可以直接问「这首歌收录在哪张专辑？」或让它「找几首风格相似的歌加入播放列表」。
+- **外部 MCP 接入**　在设置中选择允许本机其他 MCP 客户端使用的功能，例如查询正在播放的歌曲、搜索音乐或控制播放。
 
-- **音乐浏览与播放**：覆盖首页推荐、搜索、歌单、专辑、艺人、评论、播放历史、队列管理和多种播放模式。
-- **多种播放模式**：支持网易云私人 FM（漫游）、心动模式。
-- **多窗口桌面体验**：使用多个 Vite 入口承载主界面、登录、迷你播放器、歌词、托盘、图片、评论、展示窗、Radio、
-  Agent 和关于；设置、播放列表与听歌足迹在展示窗中打开，开启“默认使用展示窗”后歌单、歌手、专辑等页面也会分离到
-  独立窗口。多窗口之间随意拉起、关闭和同步。支持托盘控制与 Windows 任务栏封面缩略图，适配 mac
-  的顶栏胶囊（托盘图标与逐字歌词合一）、Dock 右键菜单、切歌通知和红绿灯。
-- **沉浸式视觉**：提供播放页、桌面歌词、实时音乐频谱、简单流体背景，以及基于封面 MMCQ 取色生成的动态主题。
-- **计算任务异步化**：Rust/WASM 负责歌词解析与修复、FFT 频谱、主题色提取、搜索辅助和 WebGL
-  renderer，频谱链路结合 Web Worker 避免阻塞 React 渲染。
+### Aira Spotlight
 
-### Agent 与开放能力
+在任意应用中按 **Ctrl + Shift + J**，输入歌名、歌手或专辑名，就能在当前播放列表里找歌。
+也可以点击迷你播放器或 macOS 灵动岛上的播放列表按钮打开 Spotlight。
 
-- **本地音乐 Agent**：理解当前播放内容和页面语境，调用播放器、网易云数据及网页检索能力完成多步任务，而不只是生成文本。
-- **50+ 音乐工具**：覆盖资源检索、歌曲/专辑/艺人/歌单详情、歌词与评论、推荐、播放控制、队列、收藏、歌单管理、设置和网页资料核验。
-- **AG-UI 流式工作区**：增量展示正文、思考、工具参数、工具结果、错误与 token usage，支持多会话并行、取消、恢复和权威快照。
-- **内置 MCP 服务**：Rust Agent 通过内部凭证使用完整工具目录；外部 MCP 客户端只能访问用户在设置中显式开放的工具，高风险能力默认关闭。
+| 按键          | 操作       |
+|---------------|------------|
+| ↑ / ↓         | 选择歌曲   |
+| Enter         | 立即播放   |
+| Shift + Enter | 设为下一首 |
+| Esc           | 关闭窗口   |
+
+在「设置 → 快捷键」中可以修改全局快捷键。Spotlight 和切歌通知默认开启，可在「设置 → 偏好」中分别关闭。
 
 ## 界面预览
-
-![AiraMusic 多窗口](docs/images/all_windows.png)
 
 ### 主界面
 
@@ -94,6 +103,13 @@ React 构建多窗口播放体验，并使用 Rust Agent、Rust WASM 和 Go 本�
 |------------------------------------------------|------------------------------------------------|
 | ![AiraMusic 歌手介绍](docs/images/artist3.png) | ![AiraMusic 相似歌手](docs/images/artist4.png) |
 
+### 辅助窗口
+
+| 迷你播放器                                                                    | 托盘菜单&胶囊歌词(mac)                                                    |
+|-------------------------------------------------------------------------------|---------------------------------------------------------------------------|
+| <img src="docs/images/spotlight.png" width="372" alt="AiraMusic Spotlight" /> | <img src="docs/images/notify.png" width="188" alt="AiraMusic 切歌通知" /> |
+| <img src="docs/images/mini.png" width="372" alt="AiraMusic 迷你播放器" />     | <img src="docs/images/tray.png" width="188" alt="AiraMusic 托盘菜单" />   |
+
 ### 收藏
 
 | 喜欢的音乐 · 按歌手筛选                         | 收藏 · 歌单                                 | 收藏 · 专辑                                  |
@@ -112,44 +128,9 @@ React 构建多窗口播放体验，并使用 Rust Agent、Rust WASM 和 Go 本�
 |---------------------------------------------|--------------------------------------------------|
 | ![AiraMusic 设置](docs/images/settings.png) | ![AiraMusic 缓存设置](docs/images/settings2.png) |
 
-### Agent
-
 | Agent 工作区                              | 设置 · 外部 MCP 接入                             |
 |-------------------------------------------|--------------------------------------------------|
 | ![AiraMusic Agent](docs/images/agent.png) | ![AiraMusic MCP 设置](docs/images/settings3.png) |
-
-### 其他
-
-| 迷你播放器                                                                | 托盘菜单&胶囊歌词(mac)                                                  |
-|---------------------------------------------------------------------------|-------------------------------------------------------------------------|
-| <img src="docs/images/mini.png" width="372" alt="AiraMusic 迷你播放器" /> | <img src="docs/images/tray.png" width="188" alt="AiraMusic 托盘菜单" /> |
-
-## 音乐 Agent
-
-AiraMusic 的 Agent 工作区把模型循环、应用上下文、音乐工具和可恢复会话组合成一个本地服务。
-模型读取当前播放状态，围绕用户目标连续检索和调用工具，最终以 Markdown、应用内链接和资源卡片返回结果。
-目前前端界面还在优化中。
-
-- **理解应用上下文**：感知当前播放歌曲及搜索、专辑、艺人、歌单、播放历史等页面，理解“这首歌”“这个专辑”等指代。
-- **调用音乐能力**：支持资源检索、详情查询、歌词与评论读取、相似音乐与个性化推荐、播放控制、进度、音量、播放模式、队列管理和页面跳转。
-- **基于证据回答**：歌曲背景与剧情分析会搜索网页并打开正文核验，站内评论只作为听众观点。
-- **应用内富内容**：回复可以生成歌曲、专辑、歌单和艺人的应用内链接或资源卡片，支持查看、播放与加入队列。
-- **完整运行过程**：界面按 AG-UI 增量展示正文、思考过程、工具参数、工具结果和 token usage；同一调用的增量参数与结果会按
-  `toolCallId` 合并展示。
-- **多会话与恢复**：Rust 维护 thread/run 状态，renderer 持久化选择与恢复标记；窗口重开或事件流重连后，通过活跃
-  run 和 thread snapshot 恢复最终状态。
-
-当前内置 **OpenAI Chat Completions 兼容 Provider** 和 **Ollama Provider**，可配置模型、上下文窗口、
-思考模式和自定义兼容 Endpoint。OpenAI 兼容 Provider 需要 API Key；Ollama 默认连接
-`http://localhost:11434/v1`，API Key 可留空，连接需要认证的服务时再填写。
-
-填写的 API Key 由 Rust Agent 加密持久化，所需主密钥由 Electron `safeStorage` 保护，配置接口只返回掩码。
-流式输出、思考内容、工具调用和用量统计的支持程度取决于模型服务。
-
-> [!NOTE]
-> 收藏、评论、歌单修改和设置变更等写操作受登录状态与权限开关约束，高风险工具默认关闭。网页检索只访问公开
-> HTTP(S) 地址，使用独立的临时浏览器会话，并限制提取和输出大小。遇到登录墙或反爬时可能无法取得正文。
-> 自定义 JavaScript 属于独立写工具，默认不对外部 MCP 客户端开放。
 
 ## 下载与平台
 
@@ -166,51 +147,17 @@ AiraMusic 的 Agent 工作区把模型循环、应用上下文、音乐工具和
 
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/Ma-hiru/AiraMusic)
 
-AiraMusic 是一个 Yarn Workspaces monorepo，但工作区拆分不只用于组织源码。项目把
-UI、桌面宿主、Agent、缓存和计算模块放在不同运行边界中：React renderer 保持无特权，Electron 主进程负责能力编排，Rust
-Agent 独立执行模型循环，Go 与 Rust/WASM 分别承载本地存储服务和高频计算。
-
-```mermaid
-flowchart LR
-  subgraph Renderer["React renderer windows"]
-    UI["Player / Radio / Agent UI"]
-  end
-
-  subgraph Main["Electron main process"]
-    IPC["Typed IPC"]
-    Supervisor["MainAgent / process supervisor"]
-    MCP["Application MCP server"]
-    Tools["Player / Netease / Web tools"]
-  end
-
-  subgraph Rust["Rust Agent process"]
-    HTTP["Axum control API"]
-    Runtime["AgentRuntimeService"]
-    Ctx["Ctx + Plugin services"]
-    Loop["Session / LLM / Loop / Persistence"]
-    Events["AG-UI emitter"]
-    McpClient["MCP client"]
-  end
-
-  UI -->|Connection / settings IPC| IPC --> Supervisor
-  Supervisor -.->|Process lifecycle| Runtime
-  UI -->|Bearer HTTP| HTTP --> Runtime --> Ctx --> Loop
-  Loop --> Events -->|SSE| UI
-  Loop --> McpClient -->|Bearer MCP| MCP --> Tools
-```
-
-### 工作区概览
-
-| Package           | 职责                                                                                                                                | 核心技术                                         |
-|-------------------|-------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------|
-| `packages/ui`     | 多窗口渲染层，11 个 Vite 入口：`index`、`login`、`mini`、`lyric`、`tray`、`image`、`comments`、`display`、`radio`、`agent`、`about` | React 19、Vite 8、Tailwind CSS 4、Zustand、Jotai |
-| `packages/app`    | Electron 主进程、窗口与托盘、IPC、自定义协议、子服务生命周期及打包入口                                                              | Electron 45、tsdown、Express、`http-proxy-3`     |
-| `packages/agent`  | Agent HTTP/SSE 服务、模型与工具循环、MCP 客户端、会话持久化、进程封装和生成的 DTO                                                   | Rust、Axum、Tokio、rmcp、AG-UI                   |
-| `packages/ipc`    | Electron 主进程与各渲染窗口之间的类型化 invoke/message 契约                                                                         | TypeScript                                       |
-| `packages/store`  | 供渲染层通过 `/cache` 使用的本地缓存服务，以及 Electron 侧进程启动器                                                                | Go、Gin                                          |
-| `packages/wasm`   | 歌词解析、主题与图片颜色、频谱、搜索辅助和 WebGL renderer                                                                           | Rust、wasm-bindgen、wasm-pack                    |
-| `packages/native` | Windows 任务栏自定义封面缩略图；macOS 顶栏胶囊（托盘图标 + 逐字歌词）；其他平台保留对应接口                                         | Rust、napi-rs、windows-sys                       |
-| `packages/log`    | 主进程和渲染层共用的日志基础能力                                                                                                    | TypeScript                                       |
+| 子包                            | 主要用途                                                                  |
+|---------------------------------|---------------------------------------------------------------------------|
+| [ui](packages/ui)               | TS: 用 React 构建的主界面、播放页、迷你播放器、桌面歌词等窗口的界面与交互 |
+| [ui-native](packages/ui-native) | Rust: 用 GPUI 绘制 Spotlight、切歌通知和屏幕顶部的操作提示                |
+| [app](packages/app)             | TS: Electron 主进程，管理窗口、托盘、全局快捷键和后台服务                 |
+| [native](packages/native)       | Rust: macOS 灵动岛、Windows 任务栏封面缩略图等系统功能                    |
+| [agent](packages/agent)         | Rust: 连接模型服务，处理音乐助手的对话和工具调用                          |
+| [store](packages/store)         | Go: 本地缓存服务，管理封面等资源的缓存与读取                              |
+| [wasm](packages/wasm)           | Rust: 歌词解析、封面取色、频谱计算和流体背景渲染                          |
+| [ipc](packages/ipc)             | TS: 定义 Electron 主进程与各窗口之间的消息和接口                          |
+| [log](packages/log)             | TS: 主进程和各窗口共用的日志工具                                          |
 
 ## 本地开发
 
@@ -222,7 +169,18 @@ flowchart LR
 - `wasm-pack` `0.15.0`
 - Go `1.27.3`，版本以 `packages/store/go.mod` 为准
 
-Rust 编译还需要当前平台的链接工具链，例如 macOS Command Line Tools 或 Windows MSVC。
+原生窗口使用 GPUI 0.3，构建前请准备对应平台的工具链。
+
+- macOS（Apple Silicon 和 Intel）需要完整 Xcode，确保 `xcrun -sdk macosx metal --version` 能运行。若
+  Xcode 缺少 Metal 工具链，可执行 `xcodebuild -downloadComponent MetalToolchain`。
+- Windows 需要 MSVC、CMake 和 Windows SDK 中的 `fxc.exe`。如果没有自动找到，可通过 `GPUI_FXC_PATH`
+  指定编译器完整路径。
+- Ubuntu 需要
+  `build-essential cmake pkg-config libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libvulkan1`。
+  deb 和 rpm 会声明 XKB 与 Vulkan 运行库依赖。AppImage 和 tar.gz 用户需自行确认系统具备这些库和可用的图形驱动。
+  Wayland 下，窗口定位和置顶能力取决于合成器。
+
+修改原生窗口后执行 `yarn build:ui-native`，重新启动应用以加载新进程。`yarn test:ui-native` 运行原生测试。
 
 安装 Rust 目标、检查工具和 `wasm-pack`：
 
@@ -238,7 +196,7 @@ cargo install wasm-pack --version 0.15.0 --locked
 corepack enable
 yarn install --immutable
 
-# 首次运行，或修改 Agent、WASM、native、store 工作区后构建原生产物
+# 首次运行，或修改 Agent、WASM、native、ui-native、store 工作区后构建原生产物
 yarn build:bin
 yarn dev
 ```
@@ -265,7 +223,8 @@ yarn build:electron
 ```
 
 安装包和适用的更新清单按目标输出到 `dist/release/<target>/`，例如 `dist/release/nsis/`。
-Release 工作流在 Windows、Linux 和 macOS 的 x64 和 arm64 上运行 `yarn build`，再从 `dist/release-assets/` 上传附件。
+Release 工作流在 Windows、Linux 和 macOS 的 x64 和 arm64 上运行 `yarn build`，再从
+`dist/release-assets/` 上传附件。
 
 ### 质量检查
 

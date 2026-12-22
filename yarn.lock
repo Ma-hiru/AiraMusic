@@ -1975,6 +1975,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@mahiru/ui-native@workspace:*, @mahiru/ui-native@workspace:packages/ui-native":
+  version: 0.0.0-use.local
+  resolution: "@mahiru/ui-native@workspace:packages/ui-native"
+  languageName: unknown
+  linkType: soft
+
 "@mahiru/ui@workspace:packages/ui":
   version: 0.0.0-use.local
   resolution: "@mahiru/ui@workspace:packages/ui"
@@ -4761,6 +4767,7 @@ __metadata:
     "@mahiru/log": "workspace:*"
     "@mahiru/native": "workspace:*"
     "@mahiru/store": "workspace:*"
+    "@mahiru/ui-native": "workspace:*"
     "@modelcontextprotocol/client": "npm:2.4.0"
     "@modelcontextprotocol/express": "npm:2.0.2"
     "@modelcontextprotocol/node": "npm:2.1.2"

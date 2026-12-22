@@ -1,6 +1,16 @@
 import { cx, css, keyframes } from "@emotion/css";
-import { memo, useRef, type FC, useMemo, useState, useEffect } from "react";
+import {
+  memo,
+  useRef,
+  type FC,
+  useMemo,
+  useState,
+  useEffect,
+  type RefObject,
+  useLayoutEffect
+} from "react";
 import { useLatestRef } from "@/common/hooks/use-latest-ref";
+import { fluidMotionFps } from "@/common/lib/fluid-renderer";
 import { useListenResize } from "@/common/hooks/use-listen-resize";
 import { useWindowVisible } from "@/common/hooks/use-window-visible";
 import Color from "color";
@@ -35,6 +45,8 @@ interface AcrylicBackgroundProps {
   fluidSpeed?: number;
   /** 暂停漂移动画，保留当前相位；换图淡入不受暂停影响 */
   fluidPaused?: boolean;
+  /** 被其他页面遮挡时保留画面，推迟换图与尺寸更新。 */
+  suspended?: boolean;
   /** 自适应蒙版所需要的颜色集合：封面越亮，蒙版越浓，保证白字在亮封面下的可读性*/
   themeColors?: readonly string[];
   /**
@@ -76,7 +88,6 @@ const fluidLayerCls = css`
   aspect-ratio: 1 / 1;
   pointer-events: none;
   mix-blend-mode: screen;
-  animation-timing-function: linear;
   animation-iteration-count: infinite;
   @media (prefers-reduced-motion: reduce) {
     animation: none !important;
@@ -134,6 +145,63 @@ interface BackgroundCover {
   image: HTMLImageElement;
 }
 
+// 三层动画共用同一组时间点，防止高刷屏每次合成都重混大面积色斑。
+// 每个周期有两段关键帧，周期和负延迟都对齐到完整的步长。
+function driftTiming(blob: FluidBlob, speed: number) {
+  const fps = fluidMotionFps(speed);
+  const steps = Math.max(1, Math.round((blob.cycle * fps) / (2 * speed)));
+  return {
+    animationTimingFunction: `steps(${steps})`,
+    animationDuration: `${(2 * steps) / fps}s`,
+    animationDelay: `${Math.round((blob.delay * fps) / speed) / fps}s`
+  };
+}
+
+const decoding = new Map<string, Promise<BackgroundCover>>();
+
+function decodeCover(src: string) {
+  const pending = decoding.get(src);
+  if (pending) return pending;
+  const image = new Image();
+  image.decoding = "async";
+  image.src = src;
+  const task = image
+    .decode()
+    .then(() => ({ src, image }))
+    .finally(() => decoding.delete(src));
+  decoding.set(src, task);
+  return task;
+}
+
+// 只有 CSS 纹理需要重新烘焙。拖动窗口时暂时拉伸已有纹理，停下后补齐最终尺寸。
+function useTextureSize(container: RefObject<null | HTMLDivElement>, enabled: boolean) {
+  const inactive = useRef(null);
+  const revision = useListenResize(enabled ? container : inactive);
+  const lastResize = useRef(-Infinity);
+  const [size, setSize] = useState({ width: window.innerWidth, height: window.innerHeight });
+
+  useLayoutEffect(() => {
+    const element = container.current;
+    if (!enabled || !element) return;
+    const width = element.clientWidth || window.innerWidth;
+    const height = element.clientHeight || window.innerHeight;
+    if (width === size.width && height === size.height) return;
+
+    const commit = () => {
+      if (revision) lastResize.current = performance.now();
+      setSize({ width, height });
+    };
+    if (performance.now() - lastResize.current >= 120) {
+      commit();
+      return;
+    }
+    const timer = setTimeout(commit, 120);
+    return () => clearTimeout(timer);
+  }, [container, enabled, revision, size]);
+
+  return size;
+}
+
 const AcrylicBackground: FC<AcrylicBackgroundProps> = ({
   className,
   onLoaded,
@@ -149,56 +217,45 @@ const AcrylicBackground: FC<AcrylicBackgroundProps> = ({
   brightness = 0.5,
   scrim_max = 0.28,
   fluidMode = "css",
+  suspended = false,
   scrim_factor = 0.3,
   gradient_alpha = 0.5,
   fluidPaused: _fluidPaused = false
 }) => {
   const visible = useWindowVisible();
-  const fluidPaused = !visible || _fluidPaused;
-
+  const inactive = suspended || !visible;
+  const fluidPaused = inactive || _fluidPaused;
   const containerRef = useRef<HTMLDivElement>(null);
-  const sizeListener = useListenResize(containerRef);
-  const size = useMemo(() => {
-    void sizeListener;
-    return {
-      width: containerRef.current?.clientWidth || window.innerWidth,
-      height: containerRef.current?.clientHeight || window.innerHeight
-    };
-  }, [sizeListener]);
   const [current, setCurrent] = useState<BackgroundCover>();
   const [next, setNext] = useState<BackgroundCover>();
-  const [shaderCover, setShaderCover] = useState<BackgroundCover>();
   const [stage, setStage] = useState<"fade" | "idle">("idle");
   const [shaderFailed, setShaderFailed] = useState(false);
+  const useShader = fluidMode === "shader" && !shaderFailed;
+  const size = useTextureSize(containerRef, !useShader && !inactive);
   const currentRef = useLatestRef(current);
+  const nextRef = useLatestRef(next);
+  // 首次启动时窗口可能还未显示，需允许首页完成首图加载并关闭启动遮罩。
+  const deferred = inactive && (!!current || !onLoaded);
   const onLoadedRef = useLatestRef(onLoaded);
 
   useEffect(() => {
+    if (deferred) return;
+    if (src && src === nextRef.current?.src) return;
     setNext(undefined);
     setStage("idle");
     if (!src) {
       setCurrent(undefined);
-      setShaderCover(undefined);
       return;
     }
-    if (src === currentRef.current?.src) {
-      setShaderCover(currentRef.current);
-      return;
-    }
+    if (src === currentRef.current?.src) return;
 
     let cancelled = false;
-    const image = new Image();
-    image.decoding = "async";
-    image.src = src;
-    image
-      .decode()
-      .then(() => {
+    decodeCover(src)
+      .then((cover) => {
         if (cancelled) return;
-        const cover = { src, image };
-        // 着色器自己处理淡入。下一张封面解码期间继续使用这张图。
-        setShaderCover(cover);
-        if (currentRef.current) setNext(cover);
-        else setCurrent(cover);
+        // 着色器内部处理换图，不启动 CSS 的双帧提交与定时器。
+        if (useShader || !currentRef.current) setCurrent(cover);
+        else setNext(cover);
         onLoadedRef.current?.();
       })
       .catch(() => {
@@ -207,10 +264,16 @@ const AcrylicBackground: FC<AcrylicBackgroundProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [currentRef, onLoadedRef, src]);
+  }, [currentRef, deferred, nextRef, onLoadedRef, src, useShader]);
 
   useEffect(() => {
     if (!next) return;
+    if (inactive || useShader) {
+      setCurrent(next);
+      setNext(undefined);
+      setStage("idle");
+      return;
+    }
     let frame = 0;
     let timer: ReturnType<typeof setTimeout>;
     // 等待透明的新纹理提交后，再一起淡入底图与色斑。
@@ -228,31 +291,31 @@ const AcrylicBackground: FC<AcrylicBackgroundProps> = ({
       cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
-  }, [duration, next]);
+  }, [duration, inactive, next, useShader]);
 
   const fluidOpacity = Math.min(1, opacity * 1.4);
   const speed = Math.max(0.1, fluidSpeed);
 
   // 蒙版浓度随封面平均亮度
   const scrim = useMemo(() => {
-    if (!themeColors) return undefined;
+    if (useShader || !themeColors) return undefined;
     const alpha = Math.min(scrim_max, RendererTheme.avgLuminance(themeColors) * scrim_factor);
     const mainColor = themeColors.at(0) || RendererTheme.themeDefault.main;
     return RendererTheme.generatePalette(mainColor)[900].alpha(alpha).string();
-  }, [scrim_factor, scrim_max, themeColors]);
+  }, [scrim_factor, scrim_max, themeColors, useShader]);
 
   // 背景双色渐变 main→secondary
   const heroGradient = useMemo(() => {
-    if (!themeColors?.at(0)) return undefined;
+    if (useShader || !themeColors?.at(0)) return undefined;
     // 取色相离主色最远的一对
     const [c1, c2] = RendererTheme.pickGradientColors(themeColors);
     const a = Color(c1).alpha(gradient_alpha).string();
     const b = Color(c2).alpha(gradient_alpha).string();
     return `linear-gradient(-135deg, ${a} 0%, ${b} 100%)`;
-  }, [gradient_alpha, themeColors]);
+  }, [gradient_alpha, themeColors, useShader]);
 
-  const useShader = fluidMode === "shader" && !shaderFailed && !!shaderCover;
-  const imageLabel = useShader || current || next ? alt : undefined;
+  const cover = next ?? current;
+  const imageLabel = cover ? alt : undefined;
 
   return (
     <div
@@ -260,7 +323,7 @@ const AcrylicBackground: FC<AcrylicBackgroundProps> = ({
       className={cx("relative w-full h-full overflow-hidden", className)}
       aria-label={imageLabel}
       role={imageLabel ? "img" : undefined}>
-      {useShader && shaderCover && (
+      {useShader && cover && (
         // Shader 路径输出完整、已压暗的场景，使用 Apple 风格的独立调色。
         // 再叠 CSS opacity / 静态双色渐变会压平流动色块，并重新放大色带。
         <div className="absolute inset-0">
@@ -272,7 +335,8 @@ const AcrylicBackground: FC<AcrylicBackgroundProps> = ({
             saturate={2.75}
             brightness={0.7}
             duration={duration}
-            image={shaderCover.image}
+            image={cover.image}
+            suspended={inactive}
             paused={fluidPaused || !fluid}
             onUnsupported={() => setShaderFailed(true)}
           />
@@ -309,9 +373,9 @@ const AcrylicBackground: FC<AcrylicBackgroundProps> = ({
                         width: `${blob.width}%`,
                         opacity: fluidOpacity * blob.opacityScale,
                         animationName: blob.animation,
-                        animationDuration: `${blob.cycle / speed}s`,
-                        animationDelay: `${blob.delay / speed}s`,
-                        animationPlayState: fluidPaused ? "paused" : "running"
+                        ...driftTiming(blob, speed),
+                        animationPlayState:
+                          fluidPaused || (next && cover === current) ? "paused" : "running"
                       }}>
                       <AcrylicTexture
                         saturate={2}
@@ -327,18 +391,18 @@ const AcrylicBackground: FC<AcrylicBackgroundProps> = ({
               </div>
             )
         )}
-      {/* 轻微提亮，替代原 backdrop-filter 毛玻璃层 */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{ background: "rgba(255, 255, 255, 0.05)" }}
-      />
-      {!useShader && scrim && (
-        <div className="pointer-events-none absolute inset-0" style={{ background: scrim }} />
-      )}
-      {!useShader && heroGradient && (
+      {!useShader && (
         <div
           className="pointer-events-none absolute inset-0"
-          style={{ background: heroGradient }}
+          style={{
+            background: [
+              heroGradient,
+              scrim && `linear-gradient(${scrim}, ${scrim})`,
+              "rgba(255, 255, 255, 0.05)"
+            ]
+              .filter(Boolean)
+              .join(", ")
+          }}
         />
       )}
     </div>

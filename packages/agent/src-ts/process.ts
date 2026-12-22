@@ -8,7 +8,7 @@ import type { AgentReady, AgentLogLevel, AgentLogRecord, HealthResponse } from "
 const packageDirectory = fileURLToPath(new URL("..", import.meta.url));
 const defaultExecutable = join(
   packageDirectory,
-  process.platform === "win32" ? "agent.exe" : "agent"
+  process.platform === "win32" ? "aira-music-agent.exe" : "aira-music-agent"
 );
 
 export interface AgentRunOptions {

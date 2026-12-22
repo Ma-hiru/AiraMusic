@@ -10,22 +10,34 @@ import { MainCacheStoreConstants } from "@/constants/store";
 import { MainServicesBase, type MainServicesCreator } from "@/lib/service";
 import { MainStoreForAgent, MainStoreForConfig } from "@/lib/key-value-store";
 import type { MainServicesName } from "@/types/service";
+import type { IPCTransportNotifyData } from "@mahiru/ui-native";
 
 import AgentService from "./agent";
 import ProxyService from "./proxy";
 import StoreService from "./store";
+import UINativeService from "./ui-native";
 import NeteaseMusicApiService from "./ncm";
 
 export class MainServices extends MainServicesBase {
+  private cachePort?: number;
+  private readonly onUINativeNotify?: (data: IPCTransportNotifyData) => void;
+
   constructor(props: {
     services: readonly MainServicesName[];
+    onUINativeNotify?: (data: IPCTransportNotifyData) => void;
     onPanic: NormalFunc<[service: MainServicesName, err: Error]>;
   }) {
     super(props);
+    this.onUINativeNotify = props.onUINativeNotify;
   }
 
   ports() {
     return this.resolvePort();
+  }
+
+  get uiNative() {
+    const service = this.getInstance("ui-native");
+    return service instanceof UINativeService ? service : null;
   }
 
   protected override async resolvePort() {
@@ -53,10 +65,22 @@ export class MainServices extends MainServicesBase {
         count: 5
       })
     );
-    return { ncm, store, proxy, agent: 0 };
+    return { ncm, store, proxy, agent: 0, "ui-native": 0 };
   }
 
   protected override readonly creators: Record<MainServicesName, MainServicesCreator> = {
+    "ui-native": () =>
+      new UINativeService({
+        execPath: MainPathResolver.uiNativeBinaryPath,
+        dataDir: MainPathResolver.uiNativeDataDir,
+        // 可选服务启动时会再次探测空闲端口，必须沿用正在运行的 store 的实际端口。
+        cache: this.cachePort
+          ? { port: this.cachePort, token: MainRuntime.storeAccessToken }
+          : undefined,
+        onNotify: (data) => this.onUINativeNotify?.(data),
+        onPanicError: (error) => this.panic("ui-native", error),
+        logger: (level, message) => this.logger("ui-native", level, message)
+      }),
     agent: ({ agent }) => {
       const endpoint = MainAgentMcp.endpoint;
       if (!endpoint) throw new Error("MCP 尚未就绪，无法启动 Agent 服务");
@@ -111,6 +135,7 @@ export class MainServices extends MainServicesBase {
       });
     },
     store: (ports) => {
+      this.cachePort = ports.store;
       const { ttl, path, capacity } = MainStoreForConfig.get(
         "cache",
         MainCacheStoreConstants.DEFAULT_CONFIG

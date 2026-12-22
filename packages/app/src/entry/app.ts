@@ -12,10 +12,16 @@ import { MainWindowCreator } from "@/lib/window-creator";
 import { MainWindowManager } from "@/lib/window-manager";
 import { MainScreenResolver } from "@/lib/screen-resolver";
 import { MainExitCodeConstants } from "@/constants/exit-code";
+import { releaseSpotlight } from "@/inner/ui-native/shortcut";
 import { MainTaskBarCoverPreview } from "@/lib/taskbar-cover";
 import { MainUpdater, type InstallUpdate } from "@/lib/updater";
 import { ipcInit, broadcastAgentFeatureSettings } from "@/inner/ipc";
 import { MainNowPlayingNotification } from "@/lib/now-playing-notification";
+import {
+  handleUINativeNotify,
+  registerUINativeIPCSync,
+  disconnectUINativeNotifications
+} from "@/inner/ui-native";
 
 /**
  * @desc 应用实例 \
@@ -50,7 +56,14 @@ export class MainApp {
   private createServices() {
     this._services = new MainServices({
       services: ["store", "ncm", "proxy"],
+      onUINativeNotify: (data) => handleUINativeNotify(data),
       onPanic: (service, err) => {
+        if (service === "ui-native") {
+          disconnectUINativeNotifications();
+          MainNowPlayingNotification.setNativeActive(false);
+          Log.warn("service(ui-native)", err);
+          return;
+        }
         // agent 服务不算致命服务
         if (service === "agent") {
           Log.warn("service(agent)", err);
@@ -61,6 +74,14 @@ export class MainApp {
         this.exit(MainExitCodeConstants.SERVICES_RUN_ERROR, `${service} service run error`);
       }
     });
+    void this._services
+      .startService("ui-native")
+      .then(() => {
+        registerUINativeIPCSync((enabled) => MainNowPlayingNotification.setNativeActive(enabled));
+      })
+      .catch(() => {
+        // 启动失败由 onPanic 记录，退出过程中取消启动无需额外处理。
+      });
     return this._services.ready();
   }
 
@@ -379,6 +400,7 @@ export class MainApp {
     runWithLogContext({ traceId: "exiting" }, () => {
       if (this._status === "exiting") return;
       this._status = "exiting";
+      releaseSpotlight();
       MainDynamicIsland.dispose();
       MainDockCover.dispose();
 

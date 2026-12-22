@@ -5,6 +5,7 @@ vi.mock("@mahiru/app/lib/dynamic-island", () => ({ MainDynamicIsland: {} }));
 import type { IpcMainEvent } from "electron";
 
 const mocks = vi.hoisted(() => ({
+  send: vi.fn(),
   getId: vi.fn(),
   fromWebContents: vi.fn(),
   checkAndShow: vi.fn()
@@ -12,7 +13,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("electron", () => ({ BrowserWindow: { fromWebContents: mocks.fromWebContents } }));
 vi.mock("@/lib/tray", () => ({ MainTray: {} }));
-vi.mock("@/lib/handle", () => ({ MainHandle: {} }));
+vi.mock("@/lib/handle", () => ({
+  MainHandle: { get: () => ({ services: { uiNative: { send: mocks.send } } }) }
+}));
 vi.mock("@/lib/log", () => ({
   Log: {},
   runWithLogContext: (_: unknown, run: () => unknown) => run()
@@ -46,4 +49,19 @@ it("ignores the mini-player action from a different window", () => {
   mocks.getId.mockReturnValue("display");
   eventHandlers.event_miniplayer_focus_window(event, undefined);
   expect(mocks.checkAndShow).not.toHaveBeenCalled();
+});
+
+it.each(["main", "miniplayer"])("%s 的播放列表按钮只打开 Spotlight", (id) => {
+  mocks.getId.mockReturnValue(id);
+  mocks.send.mockResolvedValue(undefined);
+  eventHandlers.event_open_spotlight(event, undefined);
+  expect(mocks.send).toHaveBeenCalledExactlyOnceWith("OpenSpotlight");
+  expect(mocks.checkAndShow).not.toHaveBeenCalled();
+});
+
+it("拒绝其他窗口或子 frame 发出的打开请求", () => {
+  eventHandlers.event_open_spotlight({ ...event, senderFrame: {} } as IpcMainEvent, undefined);
+  mocks.getId.mockReturnValue("display");
+  eventHandlers.event_open_spotlight(event, undefined);
+  expect(mocks.send).not.toHaveBeenCalled();
 });

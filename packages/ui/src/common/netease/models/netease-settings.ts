@@ -55,7 +55,9 @@ export interface NeteaseSettingsModel {
     /** macOS 菜单栏胶囊：歌词视口宽度（pt） */
     trayCapsuleWidth: number;
     /** macOS Dock 图标：播放时显示专辑封面 */
+    nativeSpotlight: boolean;
     dockCoverEnabled: boolean;
+    nativeNotifications: boolean;
     /** macOS 灵动岛 */
     dynamicIslandEnabled: boolean;
     /** 多屏时优先使用有实体刘海的内置显示器。 */
@@ -110,6 +112,8 @@ export const defaultSettings: NeteaseSettingsModel = {
     trayCapsuleEnabled: true,
     trayCapsuleWidth: 150,
     dockCoverEnabled: true,
+    nativeSpotlight: true,
+    nativeNotifications: true,
     dynamicIslandEnabled: true,
     dynamicIslandPreferBuiltIn: true,
     dynamicIslandTrackNotification: true,

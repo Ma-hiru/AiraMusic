@@ -11,7 +11,10 @@ export type NormalEventMaps = {
   event_dock_cover: boolean;
   event_app_restart: boolean;
   event_window_open: WindowType;
+  event_native_spotlight: boolean;
+  event_open_spotlight: undefined;
   event_radio_comment_panel: boolean;
+  event_native_notifications: boolean;
   event_tray_capsule: TrayCapsuleConfig;
   event_window_browser: { url: string };
   event_window_show: Optional<WindowType>;
@@ -52,6 +55,12 @@ export type NormalEventMaps = {
     deltaWidth?: number;
     deltaHeight?: number;
     type: Optional<WindowType>;
+  };
+  event_native_osd: {
+    text: string;
+    level?: number;
+    durationMs?: number;
+    icon?: "Info" | "Heart" | "Muted" | "Repeat" | "Volume" | "Shuffle" | "Unheart";
   };
   event_window_pin: {
     pin: boolean;

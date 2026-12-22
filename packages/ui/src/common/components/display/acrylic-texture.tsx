@@ -23,7 +23,8 @@ const AcrylicTexture: FC<AcrylicTextureProps> = ({
   round = false
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const padding = Math.max(0, blur) * 3;
+  // 底图已超出容器且被裁剪；只有会移动的色斑需要保留外侧的模糊尾部。
+  const padding = round ? Math.max(0, blur) * 2.5 : 0;
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;

@@ -6,7 +6,6 @@ import Lyric from "./lyric";
 import Title from "./title";
 import Control from "./control";
 import Spectrum from "./spectrum";
-import Background from "./background";
 import LyricChange from "./lyric-change";
 
 export const PlayerClassic: FC = () => {
@@ -23,7 +22,6 @@ export const PlayerClassic: FC = () => {
           </div>
         </div>
       </div>
-      <Background />
       <Lyric />
       <LyricChange />
     </>

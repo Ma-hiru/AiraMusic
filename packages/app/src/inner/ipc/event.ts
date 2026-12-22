@@ -10,12 +10,58 @@ import { MainWindowCreator } from "@/lib/window-creator";
 import { MainWindowManager } from "@/lib/window-manager";
 import { MainScreenResolver } from "@/lib/screen-resolver";
 import { MainExitCodeConstants } from "@/constants/exit-code";
+import { setNativeNotifications } from "@/inner/ui-native/notifications";
+import { showNativeOSD, send as sendNative, setSpotlightEnabled } from "@/inner/ui-native/driver";
 import type { EventHandlers } from "@mahiru/ipc/types";
 
 // IPC 先限制输入规模，过滤后最多只将 64 个有效标记交给 AppKit
 const MAX_ISLAND_CHORUS_INPUT_POINTS = 256;
 
 export const eventHandlers: EventHandlers = {
+  event_native_spotlight: (e, enabled) => {
+    const sender = BrowserWindow.fromWebContents(e.sender);
+    if (
+      !sender ||
+      e.senderFrame !== e.sender.mainFrame ||
+      MainWindowManager.getId(sender) !== "main" ||
+      typeof enabled !== "boolean"
+    )
+      return;
+    setSpotlightEnabled(enabled);
+  },
+  event_open_spotlight: (e) => {
+    const sender = BrowserWindow.fromWebContents(e.sender);
+    if (
+      !sender ||
+      e.senderFrame !== e.sender.mainFrame ||
+      !["main", "miniplayer"].includes(MainWindowManager.getId(sender) ?? "")
+    )
+      return;
+    sendNative("OpenSpotlight");
+  },
+  event_native_notifications: (e, enabled) => {
+    const sender = BrowserWindow.fromWebContents(e.sender);
+    if (
+      !sender ||
+      e.senderFrame !== e.sender.mainFrame ||
+      MainWindowManager.getId(sender) !== "main" ||
+      typeof enabled !== "boolean"
+    )
+      return;
+    setNativeNotifications(enabled);
+  },
+  event_native_osd: (e, data) => {
+    const sender = BrowserWindow.fromWebContents(e.sender);
+    if (
+      !sender ||
+      e.senderFrame !== e.sender.mainFrame ||
+      !["main", "miniplayer", "radio", "display", "tray"].includes(
+        MainWindowManager.getId(sender) ?? ""
+      )
+    )
+      return;
+    showNativeOSD(data);
+  },
   event_app_restart: (e, ok) => {
     const sender = BrowserWindow.fromWebContents(e.sender);
     if (!sender) return;

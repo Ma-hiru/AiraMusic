@@ -1,0 +1,67 @@
+use crate::model::{player::*, theme::Theme, track::Track};
+use gpui::{App, Global};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+pub type IPCHandler<T> = Box<dyn Fn(T) + Send + 'static>;
+
+#[async_trait::async_trait]
+pub trait IPCTransport: Sized + Global {
+    fn notify(&mut self, data: IPCTransportNotifyData) -> anyhow::Result<()>;
+    fn receive(&mut self, cb: IPCHandler<IPCTransportReceiveData>) -> u64;
+    fn remove_callback(&mut self, id: u64);
+    fn from_global(cx: &mut App) -> &mut Self {
+        cx.global_mut::<Self>()
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
+#[ts(export)]
+pub enum IPCTransportReceiveData {
+    Global(ReceiveGlobalData),
+    OpenSpotlight,
+    ToggleSpotlight,
+    Osd(Osd),
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
+#[ts(export)]
+pub enum ReceiveGlobalData {
+    Track(Track),
+    Clear,
+    Playback(Playback),
+    Progress(Progress),
+    Queue(Queue),
+    Availability {
+        revision: String,
+        playable: Vec<bool>,
+        liked: Vec<bool>,
+    },
+    Spotlight {
+        enabled: bool,
+        shortcut: String,
+    },
+    Notifications(bool),
+    Theme(Theme),
+    Position(i32),
+    Recent(Vec<Track>),
+    Lyrics {
+        track_id: i64,
+        lines: Vec<LyricLine>,
+    },
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
+#[ts(export)]
+pub enum IPCTransportNotifyData {
+    Detail(NotifyDetailData),
+    Player(PlayerCommand),
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
+#[ts(export)]
+pub enum NotifyDetailData {
+    Cover(i64),
+    Artist(i64),
+    Album(i64),
+}
