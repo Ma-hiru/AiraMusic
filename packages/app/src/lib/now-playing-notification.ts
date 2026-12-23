@@ -30,15 +30,16 @@ export class MainNowPlayingNotification {
 
   // GPUI 服务不可用时即使用户偏好为开启，也保留系统通知作为回退。
   private static nativeActive = false;
+  private static initialized = false;
   static setNativeActive(active: boolean) {
     if (this.nativeActive === active) return;
     this.nativeActive = active;
+    this.dismiss();
+  }
+  private static dismiss() {
     this.cancelRetry();
-    this.notifiedTrackID = null;
-    if (active) {
-      this.current?.close();
-      this.current = null;
-    }
+    this.current?.close();
+    this.current = null;
   }
 
   static register() {
@@ -52,8 +53,18 @@ export class MainNowPlayingNotification {
 
   private static async handle(data: TrackMeta) {
     const track = data.track;
-    if (this.nativeActive || !track?.id || data.status !== "playing") return;
-    if (track.id === this.notifiedTrackID) return;
+    if (!track?.id) {
+      this.notifiedTrackID = null;
+      this.dismiss();
+      return;
+    }
+    // 首次收到歌曲只同步状态，之后切歌按正常播放逻辑通知。
+    if (!this.initialized || this.nativeActive) {
+      this.initialized = true;
+      this.notifiedTrackID = track.id;
+      return;
+    }
+    if (data.status !== "playing" || track.id === this.notifiedTrackID) return;
     this.notifiedTrackID = track.id;
     this.retried = false;
     this.cancelRetry();
@@ -100,7 +111,7 @@ export class MainNowPlayingNotification {
 
   /** 首次请求会弹系统授权框，等用户点允许后再试一次 */
   private static scheduleRetry(track: Track) {
-    if (this.nativeActive || this.retried) return;
+    if (this.nativeActive || track.id !== this.notifiedTrackID || this.retried) return;
     this.retried = true;
     this.cancelRetry();
 

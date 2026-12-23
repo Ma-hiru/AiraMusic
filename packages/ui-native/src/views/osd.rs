@@ -1,5 +1,6 @@
 use crate::{
     components::player::{HEART, icon, meter},
+    libs::panel::PanelSurface,
     model::player::{Osd, OsdIcon},
     state::GlobalState,
 };
@@ -13,6 +14,7 @@ struct Entry {
 }
 
 pub struct OsdView {
+    surface: PanelSurface,
     items: Vec<Entry>,
     sequence: u64,
 }
@@ -46,6 +48,7 @@ impl OsdView {
         }
         GlobalState::observe_theme(cx, |_, cx| cx.notify()).detach();
         let mut view = Self {
+            surface: PanelSurface::new(window),
             items: Vec::new(),
             sequence: 0,
         };
@@ -103,11 +106,17 @@ impl OsdView {
 }
 impl Render for OsdView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .size_full()
+        // 整组提示只画一层背景。卡片之间保留分隔线，首尾不会覆盖窗口圆角。
+        let colors = GlobalState::colors(cx);
+        self.surface
+            .root(colors.popover)
             .flex()
             .flex_col()
-            .children(self.items.iter().map(|item| Self::card(&item.data, cx)))
+            .children(self.items.iter().enumerate().map(|(index, item)| {
+                Self::card(&item.data, cx).when(index > 0, |card| {
+                    card.border_t_1().border_color(colors.outline.opacity(0.16))
+                })
+            }))
     }
 }
 impl OsdView {
@@ -130,13 +139,10 @@ impl OsdView {
             .w_full()
             .h(px(66.))
             .flex_shrink_0()
-            .border_b_1()
-            .border_color(colors.outline.opacity(0.16))
             .flex()
             .items_center()
             .px(px(21.))
             .gap(px(15.))
-            .bg(colors.popover.opacity(0.94))
             .text_color(colors.text)
             .child(
                 icon(path, matches!(data.icon, OsdIcon::Heart))

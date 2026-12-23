@@ -1,13 +1,18 @@
-use crate::ipc::model::{IPCTransportReceiveData as Message, ReceiveGlobalData as Data};
+use crate::ipc::model::{
+    IPCTransport, IPCTransportNotifyData, IPCTransportReceiveData as Message,
+    ReceiveGlobalData as Data,
+};
+use crate::ipc::std_io::IPCWithStdIO;
 use crate::libs::{
     WindowCreator, WindowRegistry, WindowRole,
+    memory_store::MemoryStore,
     persist_store::PersistStore,
     store::{Store, StoreItem},
 };
 use crate::model::player::{Osd, OsdIcon};
 use crate::state::GlobalState;
 use crate::views::osd::OsdView;
-use gpui::{AsyncApp, Context, Entity, Global};
+use gpui::{App, AsyncApp, Context, Entity, Global};
 use serde::{Deserialize, Serialize};
 
 #[derive(Default, Debug, Clone, Serialize, Deserialize)]
@@ -21,9 +26,22 @@ impl StoreItem for Guides {
     }
 }
 impl Guides {
+    fn load(cx: &mut App) -> Self {
+        if GlobalState::is_dev(cx) {
+            MemoryStore::from_global(cx).get::<Self>()
+        } else {
+            PersistStore::from_global(cx).get::<Self>()
+        }
+        .unwrap_or_default()
+    }
+
     fn save(&self, cx: &mut AsyncApp) {
         cx.update(|cx| {
-            // 引导按本机数据目录各记一次。不要把窗口位置、尺寸、歌词展开状态写入这里。
+            // 只隔离开发环境的引导记录，通知位置等其他偏好仍按原规则保存。
+            if GlobalState::is_dev(cx) {
+                MemoryStore::from_global(cx).set(self.clone());
+                return;
+            }
             let store = PersistStore::from_global(cx);
             store.set(self.clone());
             if let Err(e) = store.sync() {
@@ -31,23 +49,23 @@ impl Guides {
             }
         });
     }
-    fn spotlight_tip(&self, shortcut: Option<&str>, has_queue: bool) -> Option<String> {
-        if self.spotlight || !has_queue {
-            return None;
-        }
-        Some(match shortcut? {
-            "" => "在设置中绑定 Spotlight 快捷键，快速查看播放列表".into(),
-            key => format!("按 {key} 打开 Spotlight\n搜索播放列表，按回车播放"),
-        })
+
+    fn auto_open(&self, allowed: bool, has_queue: bool) -> bool {
+        allowed && has_queue && !self.spotlight
+    }
+}
+
+fn spotlight_tip(shortcut: &str) -> String {
+    match shortcut {
+        "" => "在设置中绑定 Spotlight 快捷键，快速查看播放列表".into(),
+        key => format!("按 {key} 打开 Spotlight\n搜索播放列表，按回车播放"),
     }
 }
 
 pub struct MainView;
 impl MainView {
     pub fn new(cx: &mut Context<Self>, ipc: async_channel::Receiver<Message>) -> Self {
-        let mut guides = PersistStore::from_global(cx)
-            .get::<Guides>()
-            .unwrap_or_default();
+        let mut guides = Guides::default();
         cx.spawn(async move |_, cx| {
             // 开窗完成后才处理下一条消息。避免两条引导同时到达时创建两个 OSD 窗口。
             while let Ok(message) = ipc.recv().await {
@@ -66,25 +84,36 @@ impl MainView {
         guides: &mut Guides,
         cx: &mut AsyncApp,
     ) -> anyhow::Result<()> {
-        match message {
+        let opened_spotlight = match message {
+            Message::Global(mode @ Data::AppMode { .. }) => {
+                *guides = cx.update(|cx| {
+                    GlobalState::apply(cx, mode);
+                    Guides::load(cx)
+                });
+                return Ok(());
+            }
             Message::Global(data) => {
-                let check_queue = matches!(data, Data::Queue(_) | Data::Spotlight { .. });
+                let check_queue = matches!(
+                    data,
+                    Data::Queue(_) | Data::Spotlight { .. } | Data::AutoPopups(true)
+                );
                 let notify = cx.update(|cx| {
-                    let changed = matches!(&data,Data::Track(t) if Some(t.id)!=GlobalState::id(cx));
-                    let close = matches!(data, Data::Clear | Data::Notifications(false));
-                    if matches!(data, Data::Spotlight { enabled: false, .. })
-                        && let Some(handle) =
-                            WindowRegistry::get_handle_by_role(cx, WindowRole::Spotlight)
-                    {
-                        let _ = handle.update(cx, |_, win, _| win.remove_window());
+                    // 正常切歌只看曲目变化。登录时可单独展示一次尚未见过的通知。
+                    let present = match &data {
+                        Data::Track(track) => GlobalState::is_track_change(cx, track.id),
+                        Data::AutoPopups(true) => {
+                            !guides.notify && GlobalState::track(cx).is_some()
+                        }
+                        _ => false,
+                    };
+                    if matches!(data, Data::Spotlight { enabled: false, .. }) {
+                        Self::close(WindowRole::Spotlight, cx);
+                    }
+                    if matches!(data, Data::Clear | Data::Notifications(false)) {
+                        Self::close(WindowRole::Notify, cx);
                     }
                     GlobalState::apply(cx, data);
-                    if close
-                        && let Some(handle) =
-                            WindowRegistry::get_handle_by_role(cx, WindowRole::Notify)
-                    {
-                        let _ = handle.update(cx, |_, win, _| win.remove_window());
-                    } else if changed
+                    if present
                         && GlobalState::notifications(cx)
                         && !cx.global::<WindowRegistry>().has(WindowRole::Notify)
                     {
@@ -95,63 +124,91 @@ impl MainView {
                 if let Some(open) = notify {
                     open.await?;
                     if !guides.notify {
-                        Self::tip(
-                            "拖动切歌通知可调整位置\n悬停后点展开，查看最近播放和下一首".into(),
-                            cx,
-                        )
-                        .await?;
                         guides.notify = true;
                         guides.save(cx);
+                        if cx.update(|cx| GlobalState::auto_popups(cx)) {
+                            Self::tip(
+                                "拖动切歌通知可调整位置\n悬停后点展开，查看最近播放和下一首".into(),
+                                cx,
+                            )
+                            .await?;
+                        }
                     }
                 }
-                // 快捷键和初始队列的到达顺序不固定。两者就绪才自动打开，
-                // 空队列、用户关闭功能或开窗失败均不消耗首次引导。
-                if check_queue
-                    && let Some(text) = cx.update(|cx| {
-                        guides.spotlight_tip(
-                            GlobalState::spotlight_shortcut(cx),
+                // 只有自动展开要求登录且队列非空。按钮和快捷键也走下方同一份首次引导。
+                if !check_queue
+                    || !cx.update(|cx| {
+                        guides.auto_open(
+                            GlobalState::auto_popups(cx),
                             !GlobalState::tracks(cx).is_empty(),
                         )
                     })
                 {
-                    Self::spotlight(false, cx).await?;
-                    Self::tip(text, cx).await?;
-                    guides.spotlight = true;
-                    guides.save(cx);
+                    return Ok(());
                 }
+                Self::spotlight(false, cx).await?
             }
-            Message::OpenSpotlight | Message::ToggleSpotlight => {
-                if cx.update(|cx| GlobalState::spotlight_shortcut(cx).is_some()) {
-                    Self::spotlight(matches!(message, Message::ToggleSpotlight), cx).await?;
+            Message::OpenSpotlight(request_id) => {
+                // 先回执实际开窗结果，避免引导 OSD 失败或延迟导致按钮误回退。
+                let result = Self::spotlight(false, cx).await;
+                cx.update(|cx| {
+                    IPCWithStdIO::from_global(cx).notify(IPCTransportNotifyData::SpotlightOpened {
+                        request_id,
+                        opened: matches!(result, Ok(true)),
+                    })
+                })?;
+                result?
+            }
+            Message::ToggleSpotlight => Self::spotlight(true, cx).await?,
+            Message::Osd(data) => return Self::osd(data, cx).await,
+        };
+
+        if opened_spotlight && !guides.spotlight {
+            guides.spotlight = true;
+            guides.save(cx);
+            if let Some(text) = cx.update(|cx| {
+                if GlobalState::auto_popups(cx) {
+                    GlobalState::spotlight_shortcut(cx).map(spotlight_tip)
+                } else {
+                    None
                 }
+            }) {
+                Self::tip(text, cx).await?;
             }
-            Message::Osd(data) => Self::osd(data, cx).await?,
         }
         Ok(())
     }
 
-    async fn spotlight(toggle: bool, cx: &mut AsyncApp) -> anyhow::Result<()> {
-        let opening = cx.update(|cx| {
+    fn close(role: WindowRole, cx: &mut App) {
+        if let Some(handle) = WindowRegistry::get_handle_by_role(cx, role) {
+            let _ = handle.update(cx, |_, win, _| win.remove_window());
+        }
+    }
+
+    async fn spotlight(toggle: bool, cx: &mut AsyncApp) -> anyhow::Result<bool> {
+        let (opened, opening) = cx.update(|cx| {
+            if GlobalState::spotlight_shortcut(cx).is_none() {
+                return (false, None);
+            }
             if let Some(handle) = WindowRegistry::get_handle_by_role(cx, WindowRole::Spotlight)
                 && handle
                     .update(cx, |_, w, cx| {
                         if toggle {
                             w.remove_window();
                         } else {
-                            cx.activate(true);
-                            w.activate_window();
+                            crate::libs::panel::activate_spotlight(w, cx);
                         }
                     })
                     .is_ok()
             {
-                return None;
+                return (!toggle, None);
             }
-            Some(WindowCreator::spotlight(cx))
+            (true, Some(WindowCreator::spotlight(cx)))
         });
         if let Some(open) = opening {
             open.await?;
         }
-        Ok(())
+        Ok(opened)
     }
     async fn tip(text: String, cx: &mut AsyncApp) -> anyhow::Result<()> {
         Self::osd(
@@ -189,20 +246,17 @@ impl Global for MainRoot {}
 
 #[cfg(test)]
 mod tests {
-    use super::Guides;
+    use super::{Guides, spotlight_tip};
+
     #[test]
-    fn wait_for_queue_and_current_shortcut_once() {
+    fn manual_spotlight_and_auto_open_share_one_guide() {
         let mut guides = Guides::default();
-        assert_eq!(guides.spotlight_tip(None, true), None);
-        assert_eq!(guides.spotlight_tip(Some("Ctrl+J"), false), None);
-        assert!(
-            guides
-                .spotlight_tip(Some("Ctrl+J"), true)
-                .unwrap()
-                .contains("Ctrl+J")
-        );
+        assert!(!guides.auto_open(false, true));
+        assert!(!guides.auto_open(true, false));
+        assert!(guides.auto_open(true, true));
+        assert!(spotlight_tip("Ctrl+J").contains("Ctrl+J"));
         guides.spotlight = true;
-        assert_eq!(guides.spotlight_tip(Some("Ctrl+J"), true), None);
+        assert!(!guides.auto_open(true, true));
         assert!(!guides.notify);
     }
 }

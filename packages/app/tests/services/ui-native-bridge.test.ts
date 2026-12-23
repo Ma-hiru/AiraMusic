@@ -3,25 +3,35 @@ import type { MessageData } from "@mahiru/ipc/types";
 
 import { nativeTheme } from "../../src/inner/ui-native/theme";
 import { nativeLyrics } from "../../src/inner/ui-native/player";
-import { handleUINativeNotify, registerUINativeIPCSync } from "../../src/inner/ui-native";
-import {
-  bindSpotlight,
-  showNativeOSD,
-  setSpotlightEnabled
-} from "../../src/inner/ui-native/driver";
+import { setNativeNotifications } from "../../src/inner/ui-native/notifications";
 import {
   accelerator,
   releaseSpotlight,
   registerSpotlight
 } from "../../src/inner/ui-native/shortcut";
+import {
+  handleUINativeNotify,
+  registerUINativeIPCSync,
+  disconnectUINativeIPCSync
+} from "../../src/inner/ui-native";
+import {
+  bindSpotlight,
+  showNativeOSD,
+  syncAutoPopups,
+  setSpotlightEnabled
+} from "../../src/inner/ui-native/driver";
 
 const mocks = vi.hoisted(() => ({
+  isDev: false,
   send: vi.fn(async () => {}),
   commit: vi.fn(),
+  unsubscribe: vi.fn(),
+  broadcast: vi.fn(),
   checker: vi.fn(),
   listen: vi.fn()
 }));
 vi.mock("electron", () => ({ globalShortcut: { register: vi.fn(), unregister: vi.fn() } }));
+vi.mock("@/lib/runtime", () => ({ MainRuntime: mocks }));
 vi.mock("@/lib/log", () => ({ Log: { warn: vi.fn() } }));
 vi.mock("@/lib/window-manager", () => ({ MainWindowManager: { getId: () => "main" } }));
 vi.mock("@/lib/window-preset", () => ({ MainWindowPreset: {} }));
@@ -31,7 +41,12 @@ vi.mock("@/lib/handle", () => ({
 }));
 vi.mock("@mahiru/ipc/main", () => ({
   MainIPC: {
-    MessageChannel: { commit: mocks.commit, addForwardChecker: mocks.checker, listen: mocks.listen }
+    MessageChannel: {
+      commitAll: mocks.broadcast,
+      commit: mocks.commit,
+      addForwardChecker: mocks.checker,
+      listen: mocks.listen
+    }
   }
 }));
 
@@ -52,7 +67,62 @@ describe("Spotlight 系统快捷键", () => {
   });
 });
 describe("ui-native 中转", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.isDev = false;
+    mocks.checker.mockReturnValue(mocks.unsubscribe);
+    mocks.listen.mockReturnValue(mocks.unsubscribe);
+  });
+  afterEach(() => {
+    disconnectUINativeIPCSync();
+    setNativeNotifications(false);
+    syncAutoPopups(false);
+  });
+
+  it.each([true, false])("先同步 MainRuntime.isDev=%s，再同步可能触发引导的状态", (isDev) => {
+    mocks.isDev = isDev;
+    registerUINativeIPCSync(vi.fn());
+    expect(mocks.send).toHaveBeenNthCalledWith(1, { Global: { AppMode: { is_dev: isDev } } });
+  });
+
+  it("自动弹窗默认关闭，登录先于服务就绪时补发许可，退出不改通知偏好", () => {
+    const sync = vi.fn();
+    setNativeNotifications(true);
+    registerUINativeIPCSync(sync);
+    expect(mocks.send).toHaveBeenCalledWith({ Global: { AutoPopups: false } });
+    disconnectUINativeIPCSync();
+    syncAutoPopups(true);
+    mocks.send.mockClear();
+    registerUINativeIPCSync(sync);
+    expect(mocks.send).toHaveBeenCalledWith({ Global: { AutoPopups: true } });
+    syncAutoPopups(false);
+    expect(mocks.send).toHaveBeenLastCalledWith({ Global: { AutoPopups: false } });
+    expect(sync).toHaveBeenLastCalledWith(true);
+  });
+
+  it("偏好未知时不接管系统通知，重新注册和断开时撤销所有订阅", () => {
+    const sync = vi.fn();
+    registerUINativeIPCSync(sync);
+    expect(sync).toHaveBeenLastCalledWith(false);
+    expect(mocks.send).toHaveBeenLastCalledWith({ Global: { Notifications: false } });
+    setNativeNotifications(true);
+    expect(sync).toHaveBeenLastCalledWith(true);
+    registerUINativeIPCSync(sync);
+    expect(mocks.unsubscribe).toHaveBeenCalledTimes(5);
+    expect(mocks.send).toHaveBeenLastCalledWith({ Global: { Notifications: true } });
+    disconnectUINativeIPCSync();
+    disconnectUINativeIPCSync();
+    expect(mocks.unsubscribe).toHaveBeenCalledTimes(10);
+    expect(sync).toHaveBeenLastCalledWith(false);
+    expect(mocks.broadcast).toHaveBeenLastCalledWith({
+      sender: "process",
+      type: "message_deliver_ui_native_available",
+      data: false
+    });
+    mocks.send.mockClear();
+    setNativeNotifications(true);
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
   it("转发播放模式指令，停用 Spotlight 释放快捷键并关闭原生面板", async () => {
     await handleUINativeNotify({ Player: "Shuffle" });
     await handleUINativeNotify({ Player: "CycleRepeat" });
@@ -90,6 +160,7 @@ describe("ui-native 中转", () => {
   });
   it("同版本仅同步位置，忽略过时进度与红心，插播沿用原来源", async () => {
     const sync = vi.fn();
+    setNativeNotifications(true);
     registerUINativeIPCSync(sync);
     expect(sync).toHaveBeenCalledWith(true);
     expect(mocks.send).toHaveBeenCalledWith({ Global: { Notifications: true } });
@@ -131,6 +202,9 @@ describe("ui-native 中转", () => {
       Global: { Theme: { main_color: 0x28ab01, palette: {} } }
     });
     meta({ track: item, status: "playing", repeat: "all" });
+    expect(mocks.send).toHaveBeenCalledWith({
+      Global: { Track: expect.objectContaining({ id: 42n }) }
+    });
     mocks.send.mockClear();
     mocks.commit.mockClear();
     progress({ trackID: 12, currentTime: 20, duration: 140 });

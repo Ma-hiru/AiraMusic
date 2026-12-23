@@ -35,6 +35,8 @@ fn main() -> anyhow::Result<()> {
     )?;
 
     let app = application();
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    let app = app.with_windowing(libs::panel::windowing());
     // 在 run 之前指定 macOS 的 Accessory 策略
     // 若等到启动回调才改，系统已经为辅助进程创建过 Dock 图标
     // 仍用正常的图形平台创建 GPUI 面板

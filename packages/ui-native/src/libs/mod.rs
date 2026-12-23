@@ -2,6 +2,7 @@ mod cover_batch;
 pub mod covers;
 pub mod http_client;
 pub mod memory_store;
+pub(crate) mod panel;
 pub mod persist_store;
 pub mod store;
 mod window_creator;

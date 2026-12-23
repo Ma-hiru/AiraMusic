@@ -64,6 +64,7 @@ pub struct NotifyView {
     deadline: Option<Instant>,
     presentation: Option<Task<()>>,
     leave_timer: Option<Task<()>>,
+    position_timer: Option<Task<()>>,
 }
 impl NotifyView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -81,6 +82,7 @@ impl NotifyView {
             deadline: None,
             presentation: None,
             leave_timer: None,
+            position_timer: None,
         };
         GlobalState::observe_track_in(cx, window, |this, window, cx| {
             let data = Self::get_info(cx);
@@ -118,6 +120,13 @@ impl NotifyView {
             this.record_position(window, cx);
         })
         .detach();
+        cx.on_release(|this, cx| {
+            // 偏好关闭、清空队列等也可能在防抖结束前销毁窗口。
+            if this.position_timer.is_some() {
+                WindowCreator::record_pos(cx, WindowRole::Notify, this.bounds);
+            }
+        })
+        .detach();
         // 第一次写入发生在开窗之前，不会触发上面的订阅。
         view.present(window, cx);
         view
@@ -144,15 +153,30 @@ impl NotifyView {
                 self.below = below;
                 cx.notify();
             }
-            self.slide = Slide::new(window, cx, true);
-            WindowCreator::record_pos(cx, WindowRole::Notify, bounds);
+            // 拖动时只更新内存里的落点和展开方向。替换 Task 会取消上次计时，
+            // 停稳后只构建一次新的动画轨迹，并将最终位置写盘。
+            self.position_timer = Some(cx.spawn_in(window, async move |this, cx| {
+                cx.background_executor()
+                    .timer(Duration::from_millis(160))
+                    .await;
+                let _ = cx.update(|window, cx| {
+                    let _ = this.update(cx, |this, cx| this.flush_position(window, cx));
+                });
+            }));
         }
     }
-    fn drag(&mut self, _: &gpui::MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn flush_position(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.position_timer.take().is_some() {
+            self.slide = Slide::new(window, cx, true);
+            WindowCreator::record_pos(cx, WindowRole::Notify, self.bounds);
+        }
+    }
+
+    fn drag(&mut self, event: &gpui::MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.expanded {
             return;
         }
-        window.start_window_move();
+        crate::libs::panel::start_move(event, window, cx);
         let page = cx.weak_entity();
         window.on_next_frame(move |win, cx| {
             let _ = page.update(cx, |this, cx| this.record_position(win, cx));
@@ -220,7 +244,12 @@ impl NotifyView {
                 return;
             };
             cx.background_executor().timer(remaining).await;
-            let Ok(exit) = this.update(cx, |this, _| this.slide.clone()) else {
+            let Ok(Ok(exit)) = cx.update(|window, cx| {
+                this.update(cx, |this, cx| {
+                    this.flush_position(window, cx);
+                    this.slide.clone()
+                })
+            }) else {
                 return;
             };
             if let Some(slide) = exit {
@@ -265,6 +294,7 @@ impl NotifyView {
     fn expand(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.enter(window, cx);
         if !self.expanded {
+            self.flush_position(window, cx);
             // 在点击时锁定锚点，收起时沿同一方向复原，避免根据展开后的高度二次判断。
             self.below = Self::room_below(window, cx);
         }
@@ -433,7 +463,8 @@ impl Render for NotifyView {
                         div()
                             .flex_shrink_0()
                             .when(!self.expanded, |d| {
-                                d.cursor(gpui::CursorStyle::OpenHand)
+                                d.map(crate::libs::panel::drag_handle)
+                                    .cursor(gpui::CursorStyle::OpenHand)
                                     .on_mouse_down(gpui::MouseButton::Left, cx.listener(Self::drag))
                             })
                             .child(self.content.cover.clone()),

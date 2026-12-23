@@ -7,8 +7,8 @@ import { useSettings } from "@/common/store/settings";
 import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { NeteaseNetworkImage } from "@/common/netease/models";
 import { loadTrackChorusPositions } from "@/common/lib/track-chorus";
+import { openPlayerQueue } from "@/common/lib/open-play-list-display";
 import { useUserTrackManager } from "@/common/hooks/use-user-track-manager";
-import { openPlayListDisplay } from "@/wins/main/lib/open-play-list-display";
 import type { MessageData } from "@mahiru/ipc/types";
 
 type IslandTrackAction = Extract<
@@ -29,9 +29,7 @@ export function useIslandPlayerAction() {
           likedChange(track);
           return;
         case "queue":
-          if (nativeSpotlight === false) return openPlayListDisplay();
-          RendererIPC.NormalChannel.send("event_open_spotlight", undefined);
-          return;
+          return openPlayerQueue(nativeSpotlight !== false);
         case "comments":
           await RendererWindow.comment.reactReadyAwait();
           RendererIPCMessageBus.comment.deliver({ id: track.id, type: "track" });

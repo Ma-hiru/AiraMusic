@@ -71,6 +71,65 @@ describe("ui-native stdio 服务", () => {
     }
   });
 
+  it("等待当前开窗回执，忽略旧序号，保留普通数字字段", async () => {
+    const options = fixture(String.raw`
+      const lines = require("node:readline").createInterface({input:process.stdin});
+      lines.on("line", line => {
+        const id = JSON.parse(line).OpenSpotlight;
+        const reply = (request_id,opened) => console.log(JSON.stringify({SpotlightOpened:{request_id,opened}}));
+        reply(id+1, false);
+        reply(id, id===1);
+      });
+    `);
+    const service = new UINativeService(options);
+    try {
+      await service.ready();
+      expect(service.available).toBe(true);
+      const opening = service.openSpotlight();
+      expect(service.openSpotlight()).toBe(opening);
+      await expect(opening).resolves.toBe(true);
+      await expect(service.openSpotlight()).resolves.toBe(false);
+      expect(options.logger).not.toHaveBeenCalled();
+      expect(options.onNotify).not.toHaveBeenCalled();
+    } finally {
+      await service.stop();
+    }
+    expect(service.available).toBe(false);
+    await expect(service.openSpotlight()).resolves.toBe(false);
+  });
+
+  it("辅助进程存活但没有开窗回执时，超时回退后可以再次请求", async () => {
+    const options = fixture(`
+      const lines = require("node:readline").createInterface({ input: process.stdin });
+      lines.on("line", line => {
+        const id = JSON.parse(line).OpenSpotlight;
+        if (id === 2) console.log(JSON.stringify({SpotlightOpened: {request_id:id,opened:true}}));
+      });
+    `);
+    const service = new UINativeService(options);
+    try {
+      await service.ready();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const first = service.openSpotlight();
+      vi.advanceTimersByTime(2000);
+      await expect(first).resolves.toBe(false);
+      vi.useRealTimers();
+      await expect(service.openSpotlight()).resolves.toBe(true);
+    } finally {
+      vi.useRealTimers();
+      await service.stop();
+    }
+  });
+
+  it("进程读取开窗请求后退出，等待方立即回退", async () => {
+    const options = fixture("process.stdin.once('data', () => process.exit(2))");
+    const service = new UINativeService(options);
+    await service.ready();
+    await expect(service.openSpotlight()).resolves.toBe(false);
+    expect(service.available).toBe(false);
+    await vi.waitFor(() => expect(options.onPanicError).toHaveBeenCalledOnce());
+  });
+
   it("二进制不存在时拒绝启动，避免重复上报", async () => {
     const options = { ...fixture(""), execPath: import.meta.filename + ".missing" };
     const service = new UINativeService(options);

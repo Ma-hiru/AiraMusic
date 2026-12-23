@@ -1,5 +1,6 @@
 {
   "name": "aira-music",
+  "desktopName": "com.mahiru.airamusic.desktop",
   "version": "1.6.0",
   "type": "module",
   "description": "Third-party Netease Music desktop client with immersive visuals",

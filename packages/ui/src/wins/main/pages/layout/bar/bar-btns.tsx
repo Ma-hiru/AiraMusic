@@ -9,7 +9,7 @@ import { playModalAtom } from "@/wins/main/atoms/layout";
 import { useLatestRef } from "@/common/hooks/use-latest-ref";
 import { useListenable } from "@/common/hooks/use-listenable";
 import { usePageJump } from "@/wins/main/hooks/use-page-jump";
-import { openPlayListDisplay } from "@/wins/main/lib/open-play-list-display";
+import { openPlayListDisplay } from "@/common/lib/open-play-list-display";
 import { usePlayerActionInList } from "@/wins/main/hooks/use-player-action-in-list";
 import { fmModeAtom, intelligenceModeAtom, intelligenceSessionAtom } from "@/wins/main/atoms/track";
 import AppToast from "@/common/components/display/toast";

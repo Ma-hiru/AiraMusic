@@ -20,7 +20,7 @@ import { MainNowPlayingNotification } from "@/lib/now-playing-notification";
 import {
   handleUINativeNotify,
   registerUINativeIPCSync,
-  disconnectUINativeNotifications
+  disconnectUINativeIPCSync
 } from "@/inner/ui-native";
 
 /**
@@ -59,8 +59,8 @@ export class MainApp {
       onUINativeNotify: (data) => handleUINativeNotify(data),
       onPanic: (service, err) => {
         if (service === "ui-native") {
-          disconnectUINativeNotifications();
-          MainNowPlayingNotification.setNativeActive(false);
+          disconnectUINativeIPCSync();
+          releaseSpotlight();
           Log.warn("service(ui-native)", err);
           return;
         }
@@ -77,6 +77,7 @@ export class MainApp {
     void this._services
       .startService("ui-native")
       .then(() => {
+        if (this.isExiting || !this._services?.uiNative) return;
         registerUINativeIPCSync((enabled) => MainNowPlayingNotification.setNativeActive(enabled));
       })
       .catch(() => {
@@ -400,6 +401,7 @@ export class MainApp {
     runWithLogContext({ traceId: "exiting" }, () => {
       if (this._status === "exiting") return;
       this._status = "exiting";
+      disconnectUINativeIPCSync();
       releaseSpotlight();
       MainDynamicIsland.dispose();
       MainDockCover.dispose();

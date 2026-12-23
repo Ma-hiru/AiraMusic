@@ -27,8 +27,10 @@ import { useListenable } from "@/common/hooks/use-listenable";
 import { repeatModeControls } from "@/common/constants/repeat";
 import { useWindowTitle } from "@/common/hooks/use-window-title";
 import { useWindowVisible } from "@/common/hooks/use-window-visible";
+import { openPlayerQueue } from "@/common/lib/open-play-list-display";
 import { useUserTrackManager } from "@/common/hooks/use-user-track-manager";
 import { useShortcutForwarder } from "@/common/hooks/use-shortcut-forwarder";
+import { useUINativeAvailable } from "@/common/hooks/use-ui-native-available";
 import { useThemeInjectFromBus } from "@/common/hooks/use-theme-inject-from-bus";
 import { NeteaseURL, NeteaseArtist, NeteaseNetworkImage } from "@/common/netease/models";
 import RendererTheme from "@/common/player/ui";
@@ -119,14 +121,10 @@ const MiniPlayerPage: FC = () => {
       });
   }, [track?.id]);
 
-  const openList = useCallback(async () => {
-    if (nativeSpotlight === false) {
-      await RendererWindow.display.reactReadyAwait();
-      RendererIPCMessageBus.display.deliver({ type: "play-list" });
-      return;
-    }
-    RendererIPC.NormalChannel.send("event_open_spotlight", undefined);
-  }, [nativeSpotlight]);
+  const available = useUINativeAvailable();
+  const display = useListenable(RendererWindow.display);
+  const listOpened = (nativeSpotlight === false || available === false) && display.opened;
+  const openList = useCallback(() => openPlayerQueue(nativeSpotlight !== false), [nativeSpotlight]);
 
   useEffect(() => {
     if (!visible) return;
@@ -305,7 +303,13 @@ const MiniPlayerPage: FC = () => {
               disabled={!track || !heartManager.TrackLikedSource}
               onClick={() => likedChange(track)}
             />
-            <ControlButton label="打开播放列表" icon={ListMusic} onClick={openList} />
+            <ControlButton
+              label="打开播放列表"
+              icon={ListMusic}
+              filled={listOpened}
+              pressed={listOpened}
+              onClick={openList}
+            />
             <ControlButton
               icon={MessageSquare}
               filled={RendererWindow.comment.opened}

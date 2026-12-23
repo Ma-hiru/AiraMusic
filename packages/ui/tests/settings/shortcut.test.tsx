@@ -138,3 +138,13 @@ it("系统拒绝注册时提示冲突并保留旧的 Spotlight 快捷键", async
   );
   expect(patchSettings).not.toHaveBeenCalled();
 });
+
+it("配置缺项时按每个动作自己的默认按键展示并检测冲突", () => {
+  const patchSettings = vi.fn();
+  const view = render(<Shortcut patchSettings={patchSettings} data={{} as ShortcutBindingMap} />);
+  expect(view.getByRole("button", { name: "修改上一首快捷键" })).toHaveTextContent("Option + ←");
+  fireEvent.click(view.getByRole("button", { name: "修改静音/取消静音快捷键" }));
+  fireEvent.keyDown(window, { key: "ArrowLeft", code: "ArrowLeft", altKey: true });
+  expect(patchSettings).not.toHaveBeenCalled();
+  expect(showToast).toHaveBeenCalledWith({ type: "error", text: "与「上一首」的快捷键冲突" });
+});

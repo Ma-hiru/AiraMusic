@@ -12,7 +12,7 @@ export type NormalEventMaps = {
   event_app_restart: boolean;
   event_window_open: WindowType;
   event_native_spotlight: boolean;
-  event_open_spotlight: undefined;
+  event_native_auto_popups: boolean;
   event_radio_comment_panel: boolean;
   event_native_notifications: boolean;
   event_tray_capsule: TrayCapsuleConfig;

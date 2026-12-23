@@ -35,7 +35,7 @@ export class RendererShortcutConstants {
   // 系统级组合键独立交给 Electron，不能参与 renderer 的本地按键转发。
   static readonly spotlight: ShortcutBinding = { key: "J", modifiers: ["ctrl", "shift"] };
   /** 默认快捷键（每次返回新对象，避免默认值被外部修改） */
-  static get defaultBindings(): ShortcutBindingMap {
+  static get defaultBindings(): Required<ShortcutBindingMap> {
     return {
       spotlight: { key: this.spotlight.key, modifiers: this.spotlight.modifiers?.slice() },
       playToggle: { key: " " },

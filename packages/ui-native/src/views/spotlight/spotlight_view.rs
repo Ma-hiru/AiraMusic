@@ -3,12 +3,14 @@ use crate::{
         lyric::Lyric, player::dispatch, scrollbar::VerticalScrollbar, search::Search,
         wave_progress::WaveProgress,
     },
+    libs::panel::PanelSurface,
     model::player::PlayerCommand,
     state::GlobalState,
 };
 use gpui::{prelude::*, *};
 
 pub struct Spotlight {
+    pub(super) surface: PanelSurface,
     pub(super) input: Entity<Search>,
     pub(super) progress: Entity<WaveProgress>,
     pub(super) queue_view: Entity<super::layout::QueueView>,
@@ -62,13 +64,14 @@ impl Spotlight {
         })
         .detach();
         cx.observe_window_activation(win, |this, win, _| {
-            if !this.pinned && !win.is_window_active() {
+            if !this.pinned && !crate::libs::panel::is_active(win) {
                 win.remove_window();
             }
         })
         .detach();
         let owner = cx.entity();
         let mut view = Self {
+            surface: PanelSurface::new(win),
             input,
             progress: cx.new(|cx| WaveProgress::new(win, cx)),
             queue_view: cx.new(|cx| super::layout::QueueView::new(owner, cx)),

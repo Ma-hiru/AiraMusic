@@ -37,7 +37,7 @@ export class MainServices extends MainServicesBase {
 
   get uiNative() {
     const service = this.getInstance("ui-native");
-    return service instanceof UINativeService ? service : null;
+    return service instanceof UINativeService && service.available ? service : null;
   }
 
   protected override async resolvePort() {
@@ -69,8 +69,8 @@ export class MainServices extends MainServicesBase {
   }
 
   protected override readonly creators: Record<MainServicesName, MainServicesCreator> = {
-    "ui-native": () =>
-      new UINativeService({
+    "ui-native": () => {
+      const instance: UINativeService = new UINativeService({
         execPath: MainPathResolver.uiNativeBinaryPath,
         dataDir: MainPathResolver.uiNativeDataDir,
         // 可选服务启动时会再次探测空闲端口，必须沿用正在运行的 store 的实际端口。
@@ -78,9 +78,11 @@ export class MainServices extends MainServicesBase {
           ? { port: this.cachePort, token: MainRuntime.storeAccessToken }
           : undefined,
         onNotify: (data) => this.onUINativeNotify?.(data),
-        onPanicError: (error) => this.panic("ui-native", error),
+        onPanicError: (error) => this.serviceExited(instance, error),
         logger: (level, message) => this.logger("ui-native", level, message)
-      }),
+      });
+      return instance;
+    },
     agent: ({ agent }) => {
       const endpoint = MainAgentMcp.endpoint;
       if (!endpoint) throw new Error("MCP 尚未就绪，无法启动 Agent 服务");

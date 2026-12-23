@@ -1,5 +1,6 @@
 use crate::components::close_button::CloseButton;
 use crate::components::logo::Logo;
+use crate::libs::panel::PanelSurface;
 use crate::state::GlobalState;
 use crate::views::notify::notify_view::NotifyView;
 use gpui::prelude::FluentBuilder;
@@ -11,6 +12,7 @@ use gpui::{
 pub(super) const ACTION_WIDTH: f32 = 46.;
 
 pub struct NotifyLayout {
+    surface: PanelSurface,
     notify_page: Entity<NotifyView>,
     logo: Entity<Logo>,
     close: Entity<CloseButton>,
@@ -21,6 +23,7 @@ impl NotifyLayout {
         cx.observe(&notify_page, |_, _, cx| cx.notify()).detach();
         GlobalState::observe_theme(cx, |_, cx| cx.notify()).detach();
         Self {
+            surface: PanelSurface::new(window),
             notify_page,
             logo: cx.new(Logo::new),
             close: cx.new(|cx| {
@@ -32,7 +35,8 @@ impl NotifyLayout {
 }
 impl Render for NotifyLayout {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
+        self.surface
+            .root(GlobalState::colors(cx).popover)
             .id("notify-window")
             .on_mouse_move(cx.listener(|this, _, window, cx| {
                 this.notify_page
@@ -57,9 +61,6 @@ impl Render for NotifyLayout {
                 .inset_0(),
             )
             .relative()
-            .size_full()
-            .bg(GlobalState::colors(cx).popover.opacity(0.91))
-            .overflow_hidden()
             .child(self.notify_page.clone())
             .child(
                 div()

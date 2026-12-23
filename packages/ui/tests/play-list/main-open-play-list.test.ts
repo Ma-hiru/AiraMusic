@@ -1,6 +1,7 @@
-import { openPlayListDisplay } from "@mahiru/ui/wins/main/lib/open-play-list-display";
+import { openPlayerQueue, openPlayListDisplay } from "@mahiru/ui/common/lib/open-play-list-display";
 
-const mocks = vi.hoisted(() => ({ ready: vi.fn(), deliver: vi.fn() }));
+vi.mock("@mahiru/ipc/renderer", () => ({ RendererIPC: { NormalChannel: { send: mocks.send } } }));
+const mocks = vi.hoisted(() => ({ send: vi.fn(), ready: vi.fn(), deliver: vi.fn() }));
 vi.mock("@/common/lib/window", () => ({
   RendererWindow: { display: { reactReadyAwait: mocks.ready } }
 }));
@@ -32,4 +33,19 @@ it("does not send a page request when display startup fails", async () => {
   mocks.ready.mockRejectedValue(new Error("display unavailable"));
   await expect(openPlayListDisplay()).rejects.toThrow("display unavailable");
   expect(mocks.deliver).not.toHaveBeenCalled();
+});
+
+it.each(["disabled", "unavailable", "disconnected", "opened"])("播放列表入口 %s", async (state) => {
+  mocks.ready.mockResolvedValue(undefined);
+  if (state === "disconnected") mocks.send.mockRejectedValueOnce(new Error("IPC disconnected"));
+  else if (state !== "disabled") mocks.send.mockResolvedValueOnce(state === "opened");
+  await openPlayerQueue(state !== "disabled");
+  expect(mocks.send).toHaveBeenCalledTimes(state === "disabled" ? 0 : 1);
+  if (state === "opened") {
+    expect(mocks.ready).not.toHaveBeenCalled();
+    expect(mocks.deliver).not.toHaveBeenCalled();
+  } else {
+    expect(mocks.ready).toHaveBeenCalledOnce();
+    expect(mocks.deliver).toHaveBeenCalledExactlyOnceWith({ type: "play-list" });
+  }
 });

@@ -14,6 +14,7 @@ vi.mock("../../src/lib/dynamic-island", () => ({ MainDynamicIsland: { dispose: v
 vi.mock("../../src/lib/updater", () => ({ MainUpdater: class {} }));
 vi.mock("../../src/inner/ui-native", () => ({
   registerUINativeIPCSync: vi.fn(),
+  disconnectUINativeIPCSync: vi.fn(),
   handleUINativeNotify: vi.fn()
 }));
 vi.mock("../../src/inner/agent", () => ({ MainAgent: {} }));

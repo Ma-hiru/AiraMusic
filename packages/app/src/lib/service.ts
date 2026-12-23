@@ -26,6 +26,13 @@ export abstract class MainServicesBase {
     return this.instances.get(service) ?? null;
   }
 
+  /** 异步退出事件可能晚于同名服务的下一次启动，只清理实际退出的那个实例。 */
+  protected serviceExited(instance: MainServicesInstance, error: Error) {
+    if (this.instances.get(instance.name) !== instance) return;
+    this.instances.delete(instance.name);
+    this.panic(instance.name, error);
+  }
+
   ready() {
     return this.readyPromise;
   }

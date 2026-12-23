@@ -6,6 +6,7 @@ import type { AgentInvokeResult } from "@mahiru/ipc/types";
 /** 应用窗口入口路径；类型与入口路径一一对应，避免调用点各写一份而错配。 */
 const AppFramePath = {
   main: "/",
+  miniplayer: "/mini.html",
   agent: "/agent.html",
   display: "/display.html"
 } as const;

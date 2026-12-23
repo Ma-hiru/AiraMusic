@@ -17,8 +17,8 @@
     }
   },
   "files": [
-    "agent",
-    "agent.exe",
+    "aira-music-agent",
+    "aira-music-agent.exe",
     "dist",
     "generated",
     "browser.ts",
@@ -26,7 +26,7 @@
   ],
   "scripts": {
     "build": "cargo build --release && cargo test --lib && yarn run -T rimraf dist && yarn run -T tsgo -b && yarn run -T tsx scripts/copy.ts",
-    "clean:dist": "yarn run -T rimraf dist agent agent.exe generated",
+    "clean:dist": "yarn run -T rimraf dist aira-music-agent aira-music-agent.exe agent agent.exe generated",
     "clean:cargo": "cargo clean",
     "lint": "cargo fmt && cargo clippy --all-targets -- -D warnings",
     "lint:check": "cargo fmt --check && cargo clippy --all-targets -- -D warnings",

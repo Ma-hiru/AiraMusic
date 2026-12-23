@@ -71,11 +71,17 @@ export default class _NeteaseAuth {
     }
   }
 
+  static hasSetup = false;
+  static on_login: Nullable<NormalFunc> = null;
+  static on_logout: Nullable<NormalFunc> = null;
+
   static ensureUpdateUser(user: Nullable<NeteaseUser>) {
     if (!user) {
       throw new Error("user info empty");
     }
     _NeteaseAuth.userStore.updateUser(user);
+    _NeteaseAuth.hasSetup = _NeteaseAuth.isLoggedIn;
+    if (_NeteaseAuth.hasSetup) _NeteaseAuth.on_login?.();
   }
 
   /** 不传cookie时会检测 localStorage，仍然没有就返回null */
@@ -109,44 +115,22 @@ export default class _NeteaseAuth {
       });
   }
 
-  static on_logout: Nullable<NormalFunc> = null;
   static logout() {
     return NeteaseServicesUser.logout().finally(() => {
+      _NeteaseAuth.hasSetup = false;
       _NeteaseAuth.userStore.updateUser(null);
-      this.on_logout?.();
+      _NeteaseAuth.on_logout?.();
       RendererIPC.MessageChannel.send("message_deliver_logout", "all", true);
     });
   }
 
-  static hasSetup = false;
-
   static setup(): Promise<SetupStatus> {
-    if (this.hasSetup) return Promise.resolve(SetupStatus.Ok);
     if (!NeteaseUser.isLoggedIn) return Promise.resolve(SetupStatus.NotLogin);
+    if (this.hasSetup) return Promise.resolve(SetupStatus.Ok);
     const user = _NeteaseAuth.userStore._user;
-    if (user) {
-      return _NeteaseAuth
-        .refresh(user)
-        .then((status) => {
-          if (status === Status.Ok) {
-            _NeteaseAuth.hasSetup = true;
-          }
-          return status;
-        })
-        .then(mapStatus)
-        .catch(() => SetupStatus.Unknown);
-    } else {
-      return _NeteaseAuth
-        .login(null)
-        .then((status) => {
-          if (status === Status.Ok) {
-            _NeteaseAuth.hasSetup = true;
-          }
-          return status;
-        })
-        .then(mapStatus)
-        .catch(() => SetupStatus.Unknown);
-    }
+    return (user ? this.refresh(user) : this.login(null))
+      .then(mapStatus)
+      .catch(() => SetupStatus.Unknown);
   }
 
   static checkLoggedIn(): Promise<Status> {

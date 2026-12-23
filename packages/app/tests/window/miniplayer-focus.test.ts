@@ -1,20 +1,37 @@
 import { eventHandlers } from "@mahiru/app/inner/ipc/event";
+import { invokeHandlers } from "@mahiru/app/inner/ipc/invoke";
+import { bindSpotlight, setSpotlightEnabled } from "@mahiru/app/inner/ui-native/driver";
 
 vi.mock("@mahiru/app/lib/dock-cover", () => ({ MainDockCover: {} }));
 vi.mock("@mahiru/app/lib/dynamic-island", () => ({ MainDynamicIsland: {} }));
 import type { IpcMainEvent } from "electron";
 
 const mocks = vi.hoisted(() => ({
-  send: vi.fn(),
+  send: vi.fn(async () => {}),
+  openSpotlight: vi.fn(),
+  getAppFrameURL: vi.fn(),
   getId: vi.fn(),
   fromWebContents: vi.fn(),
   checkAndShow: vi.fn()
 }));
 
-vi.mock("electron", () => ({ BrowserWindow: { fromWebContents: mocks.fromWebContents } }));
+vi.mock("@/constants/store", () => ({ MainCacheStoreConstants: {} }));
+vi.mock("@/lib/runtime", () => ({ MainRuntime: {} }));
+vi.mock("@/lib/key-value-store", () => ({ MainStoreForConfig: {}, MainStoreForRenderer: {} }));
+vi.mock("@/utils/merge", () => ({ mergeCacheStoreConfig: vi.fn() }));
+vi.mock("electron", () => ({
+  app: {},
+  dialog: {},
+  globalShortcut: { register: () => true, unregister: vi.fn() },
+  BrowserWindow: { fromWebContents: mocks.fromWebContents }
+}));
 vi.mock("@/lib/tray", () => ({ MainTray: {} }));
 vi.mock("@/lib/handle", () => ({
-  MainHandle: { get: () => ({ services: { uiNative: { send: mocks.send } } }) }
+  MainHandle: {
+    get: () => ({
+      services: { uiNative: { send: mocks.send, openSpotlight: mocks.openSpotlight } }
+    })
+  }
 }));
 vi.mock("@/lib/log", () => ({
   Log: {},
@@ -51,17 +68,45 @@ it("ignores the mini-player action from a different window", () => {
   expect(mocks.checkAndShow).not.toHaveBeenCalled();
 });
 
-it.each(["main", "miniplayer"])("%s 的播放列表按钮只打开 Spotlight", (id) => {
+function request(id: string) {
+  const url = id === "miniplayer" ? "http://localhost:5173/mini.html" : "http://localhost:5173/";
+  const frame = { url };
   mocks.getId.mockReturnValue(id);
-  mocks.send.mockResolvedValue(undefined);
-  eventHandlers.event_open_spotlight(event, undefined);
-  expect(mocks.send).toHaveBeenCalledExactlyOnceWith("OpenSpotlight");
-  expect(mocks.checkAndShow).not.toHaveBeenCalled();
+  mocks.getAppFrameURL.mockReturnValue(url);
+  return { sender: { mainFrame: frame }, senderFrame: frame } as never;
+}
+
+it("只接受主窗口顶层页面发送的布尔自动弹窗许可", () => {
+  const send = eventHandlers.event_native_auto_popups;
+  send(request("display"), true);
+  send({ sender: { mainFrame: {} }, senderFrame: {} } as never, true);
+  send(request("main"), "true" as never);
+  expect(mocks.send).not.toHaveBeenCalled();
+  send(request("main"), true);
+  expect(mocks.send).toHaveBeenLastCalledWith({ Global: { AutoPopups: true } });
+  send(request("main"), false);
+  expect(mocks.send).toHaveBeenLastCalledWith({ Global: { AutoPopups: false } });
 });
 
-it("拒绝其他窗口或子 frame 发出的打开请求", () => {
-  eventHandlers.event_open_spotlight({ ...event, senderFrame: {} } as IpcMainEvent, undefined);
-  mocks.getId.mockReturnValue("display");
-  eventHandlers.event_open_spotlight(event, undefined);
-  expect(mocks.send).not.toHaveBeenCalled();
+it.each(["main", "miniplayer"])("%s 等待 Spotlight 真实开窗结果", async (id) => {
+  const e = request(id);
+  setSpotlightEnabled(true);
+  bindSpotlight({ key: "J", modifiers: ["ctrl"] });
+  mocks.openSpotlight.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+  await expect(invokeHandlers.invoke_open_spotlight(e, undefined)).resolves.toBe(true);
+  await expect(invokeHandlers.invoke_open_spotlight(e, undefined)).resolves.toBe(false);
+  setSpotlightEnabled(false);
+  await expect(invokeHandlers.invoke_open_spotlight(e, undefined)).resolves.toBe(false);
+  expect(mocks.openSpotlight).toHaveBeenCalledTimes(2);
+});
+
+it("拒绝其他窗口或子 frame 发出的打开请求", async () => {
+  setSpotlightEnabled(true);
+  bindSpotlight({ key: "J", modifiers: ["ctrl"] });
+  const child = { sender: { mainFrame: {} }, senderFrame: {} } as never;
+  await expect(invokeHandlers.invoke_open_spotlight(child, undefined)).resolves.toBe(false);
+  await expect(invokeHandlers.invoke_open_spotlight(request("display"), undefined)).resolves.toBe(
+    false
+  );
+  expect(mocks.openSpotlight).not.toHaveBeenCalled();
 });

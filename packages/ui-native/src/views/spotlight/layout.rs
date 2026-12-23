@@ -5,14 +5,13 @@ impl Render for Spotlight {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = GlobalState::colors(cx);
         let count = self.results.len();
-        div()
-            .size_full()
+        self.surface
+            .root(colors.surface)
             .relative()
             .flex()
             .flex_col()
             .px(px(14.))
             .py(px(10.))
-            .bg(colors.surface.opacity(0.94))
             .text_color(colors.text)
             .on_key_down(cx.listener(Self::key))
             .child(
@@ -64,8 +63,9 @@ impl Render for Spotlight {
                     .flex()
                     .justify_between()
                     .cursor(CursorStyle::OpenHand)
-                    .on_mouse_down(MouseButton::Left, |_, w, _| {
-                        w.start_window_move();
+                    .map(crate::libs::panel::drag_handle)
+                    .on_mouse_down(MouseButton::Left, |event, w, cx| {
+                        crate::libs::panel::start_move(event, w, cx);
                         // macOS 原生拖动可能在当前鼠标回调中跑完，再读一次最终落点。
                         w.on_next_frame(|win, cx| GlobalState::remember_spotlight(cx, win));
                     })

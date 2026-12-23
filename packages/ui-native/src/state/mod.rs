@@ -21,6 +21,8 @@ use track::{RecentState, TrackState};
 /// 每种状态使用独立的 GPUI Global
 /// 进度更新只唤醒进度条和歌词，不让封面、搜索索引、虚拟列表跟随 timeupdate 重绘
 pub struct GlobalState {
+    is_dev: bool,
+    auto_popups: bool,
     notifications: bool,
     spotlight_shortcut: Option<String>,
     spotlight_bounds: Option<(DisplayId, Bounds<Pixels>)>,
@@ -42,7 +44,10 @@ macro_rules! observer {
 impl GlobalState {
     pub fn init(cx: &mut App) {
         cx.set_global(Self {
-            notifications: true,
+            is_dev: false,
+            // 登录状态只控制首次引导，不影响日常切歌通知和手动打开 Spotlight。
+            auto_popups: false,
+            notifications: false,
             spotlight_shortcut: None,
             spotlight_bounds: None,
             lyrics_expanded: false,
@@ -84,6 +89,12 @@ impl GlobalState {
     pub fn spotlight_shortcut(cx: &App) -> Option<&str> {
         cx.global::<Self>().spotlight_shortcut.as_deref()
     }
+    pub fn auto_popups(cx: &App) -> bool {
+        cx.global::<Self>().auto_popups
+    }
+    pub fn is_dev(cx: &App) -> bool {
+        cx.global::<Self>().is_dev
+    }
     pub fn notifications(cx: &App) -> bool {
         cx.global::<Self>().notifications
     }
@@ -109,7 +120,10 @@ impl GlobalState {
         Self::colors(cx).accent
     }
     pub fn track(cx: &App) -> Option<&Track> {
-        cx.global::<TrackState>().0.as_ref()
+        cx.global::<TrackState>().current.as_ref()
+    }
+    pub fn is_track_change(cx: &App, id: i64) -> bool {
+        cx.global::<TrackState>().is_change(id)
     }
     pub fn id(cx: &App) -> Option<i64> {
         Self::track(cx).map(|t| t.id)
@@ -152,17 +166,19 @@ impl GlobalState {
             cx.set_global(PlaybackState::default());
         }
         if Self::track(cx) != track.as_ref() {
-            cx.set_global(TrackState(track));
+            cx.global_mut::<TrackState>().set(track);
         }
     }
 
     pub fn apply(cx: &mut App, data: Data) {
         match data {
+            Data::AppMode { is_dev } => cx.global_mut::<Self>().is_dev = is_dev,
             Data::Track(track) => Self::set_track(cx, Some(track)),
             Data::Clear => Self::set_track(cx, None),
             Data::Spotlight { enabled, shortcut } => {
                 cx.global_mut::<Self>().spotlight_shortcut = enabled.then_some(shortcut)
             }
+            Data::AutoPopups(allowed) => cx.global_mut::<Self>().auto_popups = allowed,
             Data::Notifications(enabled) => cx.global_mut::<Self>().notifications = enabled,
             Data::Theme(theme) => {
                 let next = ThemeState::from(theme);

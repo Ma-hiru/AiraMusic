@@ -1,12 +1,13 @@
 import { Log } from "@/lib/log";
 import { MainIPC } from "@mahiru/ipc/main";
+import { MainRuntime } from "@/lib/runtime";
 import { MainWindowManager } from "@/lib/window-manager";
 import type { MessageData } from "@mahiru/ipc/types";
 import type { IPCTransportNotifyData } from "@mahiru/ui-native";
 
 import { nativeTheme } from "./theme";
 import { nativeTrack, nativeLyrics } from "./player";
-import { send, showNativeOSD, syncSpotlight } from "./driver";
+import { send, showNativeOSD, syncSpotlight, syncAutoPopups } from "./driver";
 import { connectNotifications, disconnectNotifications } from "./notifications";
 
 let currentID: number | undefined;
@@ -75,10 +76,29 @@ export async function handleUINativeNotify(data: IPCTransportNotifyData) {
     player({ type: "spotlight-detail", kind, id: Number(id) });
 }
 
-export function disconnectUINativeNotifications() {
-  disconnectNotifications();
+let unsubscribe: undefined | (() => void);
+
+function publishAvailability(available: boolean) {
+  MainIPC.MessageChannel.commitAll({
+    sender: "process",
+    type: "message_deliver_ui_native_available",
+    data: available
+  });
 }
+
+export function disconnectUINativeIPCSync() {
+  if (!unsubscribe) return;
+  unsubscribe();
+  unsubscribe = undefined;
+  disconnectNotifications();
+  publishAvailability(false);
+}
+
 export function registerUINativeIPCSync(onNotifyChange: (active: boolean) => void) {
+  unsubscribe?.();
+  // 先确定引导记录使用的存储，再同步可能触发开窗的偏好和播放快照。
+  send({ Global: { AppMode: { is_dev: MainRuntime.isDev } } });
+  syncAutoPopups();
   syncSpotlight();
   connectNotifications((enabled) => {
     onNotifyChange(enabled);
@@ -90,7 +110,7 @@ export function registerUINativeIPCSync(onNotifyChange: (active: boolean) => voi
   let senderId = "";
   let version = -1;
   // 历史和队列原本只投递给 display。旁听同一次转发，不让主窗口为原生端再序列化整份歌单。
-  MainIPC.MessageChannel.addForwardChecker((sender, message) => {
+  const removeForward = MainIPC.MessageChannel.addForwardChecker((sender, message) => {
     if (MainWindowManager.getId(sender) !== "main") return true;
     try {
       if (message.type === "bus_deliver_play_list") {
@@ -133,29 +153,32 @@ export function registerUINativeIPCSync(onNotifyChange: (active: boolean) => voi
     }
     return true;
   });
-  MainIPC.MessageChannel.listen("bus_deliver_play_list_availability", (data) => {
-    if (
-      senderId !== data.senderId ||
-      version !== data.version ||
-      !Array.isArray(data.playable) ||
-      !Array.isArray(data.liked) ||
-      data.liked.length !== data.playable.length
-    )
-      return;
-    send({
-      Global: {
-        Availability: {
-          revision: senderId + ":" + version,
-          playable: data.playable,
-          liked: data.liked
+  const removeAvailability = MainIPC.MessageChannel.listen(
+    "bus_deliver_play_list_availability",
+    (data) => {
+      if (
+        senderId !== data.senderId ||
+        version !== data.version ||
+        !Array.isArray(data.playable) ||
+        !Array.isArray(data.liked) ||
+        data.liked.length !== data.playable.length
+      )
+        return;
+      send({
+        Global: {
+          Availability: {
+            revision: senderId + ":" + version,
+            playable: data.playable,
+            liked: data.liked
+          }
         }
-      }
-    });
-  });
-  MainIPC.MessageChannel.listen("bus_deliver_theme", ({ theme }) => {
+      });
+    }
+  );
+  const removeTheme = MainIPC.MessageChannel.listen("bus_deliver_theme", ({ theme }) => {
     send({ Global: { Theme: nativeTheme(theme) } });
   });
-  MainIPC.MessageChannel.listen("bus_deliver_track_meta", (data) => {
+  const removeMeta = MainIPC.MessageChannel.listen("bus_deliver_track_meta", (data) => {
     const track = data.track?.detail;
     if (currentID !== track?.id) lastLyrics = "";
     currentID = track?.id;
@@ -192,7 +215,7 @@ export function registerUINativeIPCSync(onNotifyChange: (active: boolean) => voi
       });
     previousMode = mode;
   });
-  MainIPC.MessageChannel.listen("bus_deliver_track_progress", (data) => {
+  const removeProgress = MainIPC.MessageChannel.listen("bus_deliver_track_progress", (data) => {
     if (
       !currentID ||
       data.trackID !== currentID ||
@@ -212,6 +235,18 @@ export function registerUINativeIPCSync(onNotifyChange: (active: boolean) => voi
       }
     });
   });
+  // 每轮连接独占一组订阅。既要撤销消息监听，也要清理队列旁路与曲目引用，
+  // 否则崩溃后仍会转换整张歌单，重新连接时还会重复转发进度。
+  unsubscribe = () => {
+    removeForward();
+    removeAvailability();
+    removeTheme();
+    removeMeta();
+    removeProgress();
+    currentID = undefined;
+    sources.clear();
+  };
+  publishAvailability(true);
   // 可选服务可能晚于 renderer 启动，主动补齐首帧快照。
   player("update");
 }

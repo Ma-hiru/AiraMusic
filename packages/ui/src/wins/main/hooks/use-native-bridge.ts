@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { RendererIPC } from "@mahiru/ipc/renderer";
 import { useSettings } from "@/common/store/settings";
 import { RendererShortcutConstants } from "@/common/constants/shortcut";
+import { useUINativeAvailable } from "@/common/hooks/use-ui-native-available";
 import AppToast from "@/common/components/display/toast";
 import type RendererPlayerAudio from "@/common/player/audio";
 
@@ -9,6 +10,7 @@ export function useNativeBridge(
   audio: Pick<RendererPlayerAudio, "muted" | "volume" | "addEventListener" | "removeEventListener">
 ) {
   const { shortcuts, preference } = useSettings();
+  const available = useUINativeAvailable();
   const notifications = preference.nativeNotifications !== false;
   const spotlight = preference.nativeSpotlight !== false;
   useEffect(() => {
@@ -17,13 +19,15 @@ export function useNativeBridge(
   const binding = shortcuts.spotlight ?? RendererShortcutConstants.spotlight;
   useEffect(() => {
     RendererIPC.NormalChannel.send("event_native_spotlight", spotlight);
-    if (!spotlight) return;
+  }, [spotlight]);
+  useEffect(() => {
+    if (!spotlight || !available) return;
     void RendererIPC.NormalChannel.send("invoke_spotlight_shortcut", binding)
       .then((error) => {
         if (error) AppToast.show({ type: "error", text: "Aira Spotlight · " + error });
       })
       .catch(() => AppToast.show({ type: "error", text: "无法注册 Aira Spotlight 快捷键" }));
-  }, [binding, spotlight]);
+  }, [available, binding, spotlight]);
   useEffect(() => {
     // 监听最终输出，覆盖快捷键、拖动滑块和静音。初始化恢复的音量不弹提示。
     let previous = audio.muted ? 0 : audio.volume;

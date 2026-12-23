@@ -5,6 +5,7 @@ export default class UINativeService extends MainServicesInstance {
   private readonly instance: UINative;
   private readonly starting: Promise<void>;
   private stopping = false;
+  private started = false;
 
   constructor(
     options: UINativeRunOptions & {
@@ -15,6 +16,7 @@ export default class UINativeService extends MainServicesInstance {
     super({ name: "ui-native", onPanic: options.onPanicError, logger: options.logger });
     this.instance = UINative.run(options);
     this.starting = this.instance.ready.then(() => {
+      this.started = true;
       void this.instance.closed.then(({ code, signal }) => {
         if (!this.stopping) this.panic(new Error(`ui-native 意外退出 (${signal ?? code})`));
       });
@@ -23,6 +25,14 @@ export default class UINativeService extends MainServicesInstance {
 
   override ready() {
     return this.starting;
+  }
+
+  get available() {
+    return this.started && !this.stopping && this.instance.running;
+  }
+
+  openSpotlight() {
+    return this.instance.openSpotlight();
   }
 
   send(data: IPCTransportReceiveData) {

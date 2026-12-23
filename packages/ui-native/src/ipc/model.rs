@@ -19,7 +19,7 @@ pub trait IPCTransport: Sized + Global {
 #[ts(export)]
 pub enum IPCTransportReceiveData {
     Global(ReceiveGlobalData),
-    OpenSpotlight,
+    OpenSpotlight(u32),
     ToggleSpotlight,
     Osd(Osd),
 }
@@ -27,6 +27,9 @@ pub enum IPCTransportReceiveData {
 #[derive(Debug, Clone, Deserialize, Serialize, TS)]
 #[ts(export)]
 pub enum ReceiveGlobalData {
+    AppMode {
+        is_dev: bool,
+    },
     Track(Track),
     Clear,
     Playback(Playback),
@@ -41,6 +44,7 @@ pub enum ReceiveGlobalData {
         enabled: bool,
         shortcut: String,
     },
+    AutoPopups(bool),
     Notifications(bool),
     Theme(Theme),
     Position(i32),
@@ -54,6 +58,7 @@ pub enum ReceiveGlobalData {
 #[derive(Debug, Clone, Deserialize, Serialize, TS)]
 #[ts(export)]
 pub enum IPCTransportNotifyData {
+    SpotlightOpened { request_id: u32, opened: bool },
     Detail(NotifyDetailData),
     Player(PlayerCommand),
 }

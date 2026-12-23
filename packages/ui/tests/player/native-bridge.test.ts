@@ -1,9 +1,20 @@
 import { act, renderHook } from "@testing-library/react";
 import { useHeart } from "@mahiru/ui/common/hooks/use-heart";
 import { useNativeBridge } from "@mahiru/ui/wins/main/hooks/use-native-bridge";
+import { useUINativeAvailable } from "@mahiru/ui/common/hooks/use-ui-native-available";
 
-const { send, star } = vi.hoisted(() => ({ send: vi.fn(async () => ""), star: vi.fn() }));
-vi.mock("@mahiru/ipc/renderer", () => ({ RendererIPC: { NormalChannel: { send } } }));
+const { send, star, listen } = vi.hoisted(() => ({
+  send: vi.fn<(name: string, data?: unknown) => Promise<string | boolean>>(async (name) =>
+    name === "invoke_ui_native_available" ? true : ""
+  ),
+  star: vi.fn(),
+  listen: vi.fn<
+    (name: string, sender: string, callback: (available: boolean) => void) => () => void
+  >(() => vi.fn())
+}));
+vi.mock("@mahiru/ipc/renderer", () => ({
+  RendererIPC: { NormalChannel: { send }, MessageChannel: { listen } }
+}));
 vi.mock("@/common/store/settings", () => ({
   useSettings: () => ({ shortcuts: {}, preference: { nativeNotifications: true } })
 }));
@@ -11,9 +22,21 @@ vi.mock("@/common/components/display/toast", () => ({ default: { show: vi.fn() }
 vi.mock("@/common/netease/api", () => ({ NeteaseAPITrack: { star } }));
 beforeEach(() => vi.clearAllMocks());
 
-it("挂载时注册系统键，只有实际音量变化时推送 OSD，卸载后不再发送", () => {
+it("晚到的可用性快照不会覆盖进程退出消息", async () => {
+  const snapshot = Promise.withResolvers<boolean>();
+  send.mockReturnValueOnce(snapshot.promise);
+  const hook = renderHook(() => useUINativeAvailable());
+  act(() => listen.mock.calls[0]![2](false));
+  await act(async () => snapshot.resolve(true));
+  expect(hook.result.current).toBe(false);
+  hook.unmount();
+  expect(listen.mock.results[0]!.value).toHaveBeenCalledOnce();
+});
+
+it("挂载时注册系统键，只有实际音量变化时推送 OSD，卸载后不再发送", async () => {
   const audio = new Audio();
   const hook = renderHook(() => useNativeBridge(audio));
+  await act(async () => {});
   expect(send).toHaveBeenCalledWith("invoke_spotlight_shortcut", {
     key: "J",
     modifiers: ["ctrl", "shift"]
@@ -22,7 +45,7 @@ it("挂载时注册系统键，只有实际音量变化时推送 OSD，卸载后
   change();
   expect(send).toHaveBeenCalledWith("event_native_notifications", true);
   expect(send).toHaveBeenCalledWith("event_native_spotlight", true);
-  expect(send).toHaveBeenCalledTimes(3);
+  expect(send).toHaveBeenCalledTimes(4);
   audio.volume = 0.5;
   change();
   change();
@@ -39,7 +62,7 @@ it("挂载时注册系统键，只有实际音量变化时推送 OSD，卸载后
   hook.unmount();
   audio.muted = false;
   change();
-  expect(send).toHaveBeenCalledTimes(5);
+  expect(send).toHaveBeenCalledTimes(6);
 });
 
 it.each([200, 500])("红心请求完成后才反馈实际结果 %s", async (code) => {

@@ -3,10 +3,11 @@ import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 
-import type { IPCTransportNotifyData } from "./bindings/IPCTransportNotifyData";
 import type { IPCTransportReceiveData } from "./bindings/IPCTransportReceiveData";
+import type { IPCTransportNotifyData as NativeMessage } from "./bindings/IPCTransportNotifyData";
 
-export type { IPCTransportNotifyData, IPCTransportReceiveData };
+export type { IPCTransportReceiveData };
+export type IPCTransportNotifyData = Exclude<NativeMessage, { SpotlightOpened: unknown }>;
 export type { Track } from "./bindings/Track";
 export type { NotifyDetailData } from "./bindings/NotifyDetailData";
 
@@ -26,9 +27,10 @@ export interface UINativeRunOptions {
 }
 
 // serde_json 按整数传输 i64，ts-rs 对应 bigint。直接读取原文，避免先转成浮点数。
-function reviveId(_key: string, value: unknown, context?: { source?: string }) {
-  // 只有 ID 使用 i64。进度百分比可以是小数，不能经过 BigInt。
-  return typeof value === "number" && _key !== "percent"
+const idFields = new Set(["Play", "PlayNext", "Heart", "track_id", "Cover", "Artist", "Album"]);
+function reviveId(key: string, value: unknown, context?: { source?: string }) {
+  // 仅转换协议中的 i64 资源 ID；进度百分比和开窗请求序号保留 number。
+  return typeof value === "number" && idFields.has(key)
     ? BigInt(context?.source ?? String(value))
     : value;
 }
@@ -41,8 +43,19 @@ function validId(value: unknown) {
   return typeof value === "bigint" && value > 0n && value <= BigInt(Number.MAX_SAFE_INTEGER);
 }
 
-function isNotify(value: unknown): value is IPCTransportNotifyData {
+function isNotify(value: unknown): value is NativeMessage {
   if (!isRecord(value) || Object.keys(value).length !== 1) return false;
+  const reply = value["SpotlightOpened"];
+  if (isRecord(reply)) {
+    const id = reply["request_id"];
+    return (
+      typeof id === "number" &&
+      Number.isInteger(id) &&
+      id > 0 &&
+      id <= 0xffffffff &&
+      typeof reply["opened"] === "boolean"
+    );
+  }
   const command = value["Player"];
   if (typeof command === "string")
     return ["Previous", "Toggle", "Next", "Shuffle", "CycleRepeat"].includes(command);
@@ -79,6 +92,8 @@ function encode(data: IPCTransportReceiveData) {
 export class UINative {
   private readonly child: ChildProcessWithoutNullStreams;
   private stopping?: Promise<void>;
+  private requestId = 0;
+  private opening?: { id: number; result: Promise<boolean>; finish: (opened: boolean) => void };
   readonly ready: Promise<void>;
   readonly closed: Promise<{ code: null | number; signal: null | NodeJS.Signals }>;
 
@@ -105,6 +120,7 @@ export class UINative {
     this.ready = once(child, "spawn").then(() => undefined);
     this.closed = new Promise((resolve) => {
       child.once("close", (code, signal) => {
+        this.opening?.finish(false);
         resolve({ code, signal });
       });
     });
@@ -123,8 +139,13 @@ export class UINative {
       if (!line.trim() || this.stopping) return;
       try {
         const data: unknown = JSON.parse(line, reviveId);
-        if (isNotify(data)) options.onNotify(data);
-        else options.logger?.("error", "ui-native 收到未知消息");
+        if (!isNotify(data)) return options.logger?.("error", "ui-native 收到未知消息");
+        if ("SpotlightOpened" in data) {
+          const { opened, request_id } = data.SpotlightOpened;
+          if (this.opening?.id === request_id) this.opening.finish(opened);
+          return;
+        }
+        options.onNotify(data);
       } catch (error) {
         options.logger?.("error", `ui-native 处理消息失败 ${error}`);
       }
@@ -138,10 +159,30 @@ export class UINative {
   get running() {
     return (
       !this.stopping &&
+      this.child.stdin.writable &&
       this.child.pid !== undefined &&
       this.child.exitCode === null &&
       this.child.signalCode === null
     );
+  }
+
+  openSpotlight(): Promise<boolean> {
+    if (!this.running) return Promise.resolve(false);
+    if (this.opening) return this.opening.result;
+    // 同时点两个入口只发一个开窗请求。超时、断管或进程退出都要唤醒等待方，
+    // 迟到的回执不能结束后续的新请求。
+    const id = (this.requestId = (this.requestId % 0xffffffff) + 1);
+    const { resolve, promise: result } = Promise.withResolvers<boolean>();
+    const finish = (opened: boolean) => {
+      if (this.opening?.id !== id) return;
+      clearTimeout(timer);
+      this.opening = undefined;
+      resolve(opened);
+    };
+    const timer = setTimeout(() => finish(false), 2000);
+    this.opening = { id, result, finish };
+    void this.send({ OpenSpotlight: id }).catch(() => finish(false));
+    return result;
   }
 
   async send(data: IPCTransportReceiveData): Promise<void> {
@@ -155,9 +196,10 @@ export class UINative {
 
   stop(timeoutMs = 2_000): Promise<void> {
     if (this.stopping) return this.stopping;
-    // 原生端读到 EOF 只会结束监听线程，窗口进程仍需单独停止。
+    this.opening?.finish(false);
+    const running = this.running;
     this.child.stdin.end();
-    if (this.running) this.child.kill();
+    if (running) this.child.kill();
     const timer = setTimeout(() => this.child.kill("SIGKILL"), timeoutMs);
     this.stopping = this.closed.then(() => clearTimeout(timer));
     return this.stopping;

@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   checkAndShow: vi.fn(),
   notifications: [] as Array<{
     show: ReturnType<typeof vi.fn>;
+    close: ReturnType<typeof vi.fn>;
     options: Record<string, unknown>;
     handlers: Map<string, (...args: unknown[]) => void>;
   }>
@@ -105,6 +106,23 @@ beforeEach(async () => {
   mocks.focus = null;
   Notifier = (await import("@mahiru/app/lib/now-playing-notification")).MainNowPlayingNotification;
   Notifier.register();
+  // 冷启动可能先收到空状态，再收到缓存中的第一首歌。
+  deliver({ ...meta(99), track: null });
+  deliver(meta(99, "paused"));
+});
+
+it("首次有效曲目只初始化，之后连续切歌和清空后再播放都正常通知", async () => {
+  deliver(meta(99));
+  await Promise.resolve();
+  expect(mocks.notifications).toHaveLength(0);
+  deliver(meta(2));
+  await vi.waitFor(() => expect(mocks.notifications).toHaveLength(1));
+  deliver(meta(3));
+  await vi.waitFor(() => expect(mocks.notifications).toHaveLength(2));
+  deliver({ ...meta(3), track: null });
+  expect(mocks.notifications[1]!.close).toHaveBeenCalledOnce();
+  deliver(meta(4));
+  await vi.waitFor(() => expect(mocks.notifications).toHaveLength(3));
 });
 
 it("replaces the notification with a stable identifier on every track", async () => {

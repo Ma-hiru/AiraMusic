@@ -47,6 +47,7 @@ const labels = {
   ...RendererShortcutConstants.actionLabels,
   spotlight: "Aira Spotlight（系统全局）"
 };
+const defaults = RendererShortcutConstants.defaultBindings;
 const icons = { ...actionIcons, spotlight: Search };
 const register = async (shortcuts: ShortcutBindingMap) => {
   const error = await RendererIPC.NormalChannel.send(
@@ -78,10 +79,7 @@ const Shortcut: FC<ShortcutSettings> = ({ data, patchSettings }) => {
       const conflict = actions.find(
         (action) =>
           action !== recording &&
-          RendererShortcutConstants.matchesEvent(
-            event,
-            data[action] ?? RendererShortcutConstants.spotlight
-          )
+          RendererShortcutConstants.matchesEvent(event, data[action] ?? defaults[action])
       );
       if (conflict) {
         AppToast.show({
@@ -110,6 +108,12 @@ const Shortcut: FC<ShortcutSettings> = ({ data, patchSettings }) => {
             <section className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
                 <h3 className="truncate text-sm font-semibold tracking-normal">{labels[action]}</h3>
+                {action === "spotlight" && platform === "linux" && (
+                  <p className="mt-0.5 text-[11px] opacity-60">
+                    Wayland 下需在系统中允许全局快捷键。若桌面不支持授权，可在系统快捷键中绑定
+                    aira-music --spotlight。
+                  </p>
+                )}
               </div>
               <button
                 className={cx(
@@ -127,10 +131,7 @@ const Shortcut: FC<ShortcutSettings> = ({ data, patchSettings }) => {
                 onClick={() => setRecording(isRecording ? null : action)}>
                 {isRecording
                   ? "按下新的快捷键…"
-                  : RendererFormat.shortcut(
-                      data[action] ?? RendererShortcutConstants.spotlight,
-                      platform
-                    )}
+                  : RendererFormat.shortcut(data[action] ?? defaults[action], platform)}
               </button>
             </section>
           </BaseItem>

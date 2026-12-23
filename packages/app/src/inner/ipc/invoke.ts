@@ -7,16 +7,24 @@ import { MainAgentGuard } from "@/lib/agent/guard";
 import { mergeCacheStoreConfig } from "@/utils/merge";
 import { MainAgentContext } from "@/lib/agent/context";
 import { getNetworkStatus } from "@/lib/network-status";
-import { bindSpotlight } from "@/inner/ui-native/driver";
 import { MainWindowManager } from "@/lib/window-manager";
 import { MainScreenResolver } from "@/lib/screen-resolver";
 import { MainCacheStoreConstants } from "@/constants/store";
 import { MainStoreForConfig, MainStoreForRenderer } from "@/lib/key-value-store";
 import { Log, exportLogFiles, getLogFileNames, runWithLogContext } from "@/lib/log";
+import { bindSpotlight, openSpotlight, uiNativeAvailable } from "@/inner/ui-native/driver";
 import Fs from "node:fs/promises";
 import type { InvokeHandlers } from "@mahiru/ipc/types";
 
 export const invokeHandlers: InvokeHandlers = {
+  invoke_ui_native_available: (event) =>
+    (MainAgentGuard.isAppShell(event) || MainAgentGuard.isWindow(event, "miniplayer")) &&
+    uiNativeAvailable(),
+  invoke_open_spotlight: async (event) => {
+    if (!MainAgentGuard.isWindow(event, "main") && !MainAgentGuard.isWindow(event, "miniplayer"))
+      return false;
+    return openSpotlight();
+  },
   invoke_spotlight_shortcut: (event, binding) =>
     MainAgentGuard.isAppShell(event) ? bindSpotlight(binding) : "无权注册快捷键",
   invoke_app_update: async (event, action) => {

@@ -294,6 +294,7 @@ type MessageSingle = {
   message_dispatch_cache_has_clear: boolean;
   message_deliver_app_update: AppUpdateState;
   message_dispatch_device_output_set: string;
+  message_deliver_ui_native_available: boolean;
   message_cancel_agent_tool_request: AgentToolCancel;
   message_dispatch_agent_tool_request: AgentToolRequest;
   message_deliver_agent_tool_response: AgentToolResponse;
