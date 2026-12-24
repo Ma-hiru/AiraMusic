@@ -3,7 +3,6 @@ use crate::components::logo::Logo;
 use crate::libs::panel::PanelSurface;
 use crate::state::GlobalState;
 use crate::views::notify::notify_view::NotifyView;
-use gpui::prelude::FluentBuilder;
 use gpui::{
     AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement, Render, Styled,
     Window, div, px, rems,
@@ -19,11 +18,12 @@ pub struct NotifyLayout {
 }
 impl NotifyLayout {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let surface = PanelSurface::new(window);
         let notify_page = cx.new(|cx| NotifyView::new(window, cx));
         cx.observe(&notify_page, |_, _, cx| cx.notify()).detach();
         GlobalState::observe_theme(cx, |_, cx| cx.notify()).detach();
         Self {
-            surface: PanelSurface::new(window),
+            surface,
             notify_page,
             logo: cx.new(Logo::new),
             close: cx.new(|cx| {
@@ -34,7 +34,7 @@ impl NotifyLayout {
     }
 }
 impl Render for NotifyLayout {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.surface
             .root(GlobalState::colors(cx).popover)
             .id("notify-window")
@@ -42,8 +42,8 @@ impl Render for NotifyLayout {
                 this.notify_page
                     .update(cx, |page, cx| page.enter(window, cx));
             }))
-            // on_hover 只能可靠感知同一窗口内的命中变化。直接监听平台的离窗
-            // 事件，避免光标跨过边缘后再也没有 MouseMove，导致倒计时永久暂停。
+            // 鼠标跨过边缘后未必再有 MouseMove。Win32 只改变窗口悬停标记，
+            // 由 NotifyView 在 GPUI 刷新时处理；其他平台直接监听离窗事件。
             .child(
                 gpui::canvas(|_, _, _| {}, {
                     let page = self.notify_page.downgrade();
@@ -66,13 +66,7 @@ impl Render for NotifyLayout {
                 div()
                     .absolute()
                     .right(px(10.))
-                    .map(|d| {
-                        if self.notify_page.read(cx).expanded_below() {
-                            d.top(px(5.))
-                        } else {
-                            d.bottom(px(51.))
-                        }
-                    })
+                    .top(self.notify_page.read(cx).header_top(window) + px(5.))
                     .w(px(ACTION_WIDTH))
                     .flex()
                     .flex_row()

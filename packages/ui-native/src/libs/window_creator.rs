@@ -2,7 +2,11 @@ use crate::libs::persist_store::PersistStore;
 use crate::libs::store::{Store, StoreItem};
 use crate::libs::window_registry::{WindowRegistry, WindowRole};
 use crate::model::player::Osd;
-use crate::views::{notify::NotifyLayout, osd::OsdView, spotlight::Spotlight};
+use crate::views::{
+    notify::{self, NotifyLayout},
+    osd::OsdView,
+    spotlight::Spotlight,
+};
 use gpui::{
     App, AppContext, Bounds, Pixels, Point, Size, Task, WindowBounds, WindowHandle, WindowKind,
     WindowOptions, px, size,
@@ -110,7 +114,9 @@ impl WindowCreator {
         WindowOptions {
             display_id: display.map(|display| display.id()),
             window_bounds: Some(WindowBounds::Windowed(bounds)),
-            is_resizable: focus,
+            // Win32 PopUp 没有系统缩放边框，但 GPUI 会优先把顶部判为 HTTOP，
+            // 遮住拖动区。Windows 保留 Spotlight 已有的右下角缩放手柄。
+            is_resizable: focus && !cfg!(target_os = "windows"),
             window_min_size: focus.then(|| size(px(560.), px(360.))),
             focus,
             ..Self::panel()
@@ -155,8 +161,8 @@ impl WindowCreator {
         )
     }
 
-    fn notify_size() -> Size<Pixels> {
-        size(px(336.), px(80.))
+    pub(crate) fn notify_size() -> Size<Pixels> {
+        size(px(notify::WIDTH), px(notify::HEADER_HEIGHT))
     }
 
     fn notify_bounds(

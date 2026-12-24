@@ -69,6 +69,20 @@ struct Rect {
     h: f64,
 }
 
+// SetWindowPos 接受整个窗口的物理尺寸。按客户区的实际差值增减外框，
+// 向上展开时保留下边缘；向下展开和首次校准时保留左上角。
+#[cfg(any(target_os = "windows", test))]
+fn fit_client(frame: Rect, client: Rect, scale: f32, height: f32, below: bool) -> Rect {
+    let dw = (super::WIDTH * scale).round() as f64 - client.w;
+    let dh = (height * scale).round() as f64 - client.h;
+    Rect {
+        x: frame.x,
+        y: if below { frame.y } else { frame.y - dh },
+        w: frame.w + dw,
+        h: frame.h + dh,
+    }
+}
+
 fn offscreen(screen: Rect, frame: Rect) -> (f64, f64) {
     let range = (screen.w - frame.w).max(0.);
     let x = frame.x - screen.x;
@@ -173,62 +187,11 @@ fn panel(handle: RawWindowHandle, _: &Window, _: &App) -> Option<MovePanel> {
 }
 
 #[cfg(target_os = "windows")]
-fn panel(handle: RawWindowHandle, _: &Window, _: &App) -> Option<MovePanel> {
-    use windows_sys::Win32::{
-        Foundation::RECT,
-        Graphics::Gdi::{
-            GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
-        },
-        UI::WindowsAndMessaging::{
-            GetWindowRect, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
-            SWP_SHOWWINDOW, SetWindowPos,
-        },
-    };
-    let RawWindowHandle::Win32(handle) = handle else {
-        return None;
-    };
-    let hwnd = handle.hwnd.get() as *mut _;
-    let mut frame = RECT::default();
-    let mut monitor = MONITORINFO {
-        cbSize: size_of::<MONITORINFO>() as u32,
-        ..Default::default()
-    };
-    // SAFETY: HWND 来自当前 GPUI 窗口，查询和移动都在该窗口的主线程上完成。
-    unsafe {
-        let display = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-        if GetWindowRect(hwnd, &mut frame) == 0 || GetMonitorInfoW(display, &mut monitor) == 0 {
-            return None;
-        }
-    }
-    let screen = monitor.rcMonitor;
-    let rect = |r: RECT| Rect {
-        x: r.left.into(),
-        y: r.top.into(),
-        w: (r.right - r.left).into(),
-        h: (r.bottom - r.top).into(),
-    };
-    let at = position(rect(screen), rect(frame));
-    Some(Box::new(move |t| {
-        let (x, y) = at(ease_out(t));
-        let visibility = if t == 0. {
-            SWP_HIDEWINDOW
-        } else {
-            SWP_SHOWWINDOW
-        };
-        // SAFETY: 任务由窗口内的 NotifyView 持有，销毁时一并取消。
-        unsafe {
-            SetWindowPos(
-                hwnd,
-                std::ptr::null_mut(),
-                x.round() as i32,
-                y.round() as i32,
-                0,
-                0,
-                SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER | visibility,
-            );
-        }
-    }))
-}
+mod win32;
+#[cfg(target_os = "windows")]
+pub(super) use win32::contains_pointer;
+#[cfg(target_os = "windows")]
+use win32::panel;
 
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 fn panel(handle: RawWindowHandle, window: &Window, cx: &App) -> Option<MovePanel> {
@@ -302,26 +265,9 @@ pub(super) fn resize_panel(window: &mut Window, height: f32, below: bool, cx: &A
                 }
             }
             #[cfg(target_os = "windows")]
-            RawWindowHandle::Win32(handle) => {
-                use windows_sys::Win32::{Foundation::RECT, UI::WindowsAndMessaging::*};
-                let hwnd = handle.hwnd.get() as *mut _;
-                let mut rect = RECT::default();
-                let h = (height * scale).round() as i32;
-                // SAFETY: 只在本次回调内使用当前 HWND，不改变焦点和层级。
-                unsafe {
-                    if GetWindowRect(hwnd, &mut rect) != 0 {
-                        SetWindowPos(
-                            hwnd,
-                            std::ptr::null_mut(),
-                            rect.left,
-                            if below { rect.top } else { rect.bottom - h },
-                            rect.right - rect.left,
-                            h,
-                            SWP_NOACTIVATE | SWP_NOZORDER,
-                        );
-                        return;
-                    }
-                }
+            RawWindowHandle::Win32(_) => {
+                win32::resize(window, height, below, cx);
+                return;
             }
             #[cfg(any(target_os = "linux", target_os = "freebsd"))]
             raw @ (RawWindowHandle::Xcb(_) | RawWindowHandle::Xlib(_)) => {
@@ -379,6 +325,51 @@ pub(super) fn contains_pointer(window: &Window) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::views::notify::{DETAILS_HEIGHT, HEADER_HEIGHT, WIDTH};
+
+    #[test]
+    fn win32_preserves_client_size_and_anchor_in_both_directions() {
+        for scale in [1_f32, 1.25, 1.5, 1.75, 2.] {
+            let width = (WIDTH * scale).round() as f64;
+            let height = (HEADER_HEIGHT * scale).round() as f64;
+            // 模拟初始外框吃掉部分绘制空间，且副屏原点为负。
+            let initial = Rect {
+                x: -950.,
+                y: -480.,
+                w: width,
+                h: height,
+            };
+            let client = |frame: Rect| Rect {
+                x: 0.,
+                y: 0.,
+                w: frame.w - 6.,
+                h: frame.h - 8.,
+            };
+            let normal = fit_client(initial, client(initial), scale, HEADER_HEIGHT, true);
+            assert_eq!((client(normal).w, client(normal).h), (width, height));
+            assert_eq!((normal.x, normal.y), (initial.x, initial.y));
+            assert_eq!(
+                fit_client(normal, client(normal), scale, HEADER_HEIGHT, true),
+                normal
+            );
+            for below in [true, false] {
+                let expanded = HEADER_HEIGHT + DETAILS_HEIGHT;
+                let large = fit_client(normal, client(normal), scale, expanded, below);
+                assert_eq!(client(large).h, (expanded * scale).round() as f64);
+                assert_eq!((large.x, large.w), (normal.x, normal.w));
+                if below {
+                    assert_eq!(large.y, normal.y);
+                } else {
+                    assert_eq!(large.y + large.h, normal.y + normal.h);
+                }
+                assert_eq!(
+                    fit_client(large, client(large), scale, HEADER_HEIGHT, below),
+                    normal
+                );
+            }
+        }
+    }
+
     #[test]
     fn vertical_fade_stays_inside_visible_frame() {
         for (edge, target) in [(1330., 1250.), (-900., -800.), (30., 30.)] {

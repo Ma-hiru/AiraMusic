@@ -17,6 +17,7 @@ impl Render for NotifyTitle {
         let mut title = div()
             .w_full()
             .min_w_0()
+            .flex_shrink_0()
             .flex()
             .flex_col()
             .gap(px(2.))
@@ -26,7 +27,7 @@ impl Render for NotifyTitle {
                         .w_full()
                         .text_size(px(15.))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .line_height(px(20.))
+                        .line_height(px(22.))
                         .truncate()
                         .child(self.title.clone()),
                 ),

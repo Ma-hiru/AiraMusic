@@ -1,6 +1,17 @@
 use super::Spotlight;
 use crate::{components::player::*, state::GlobalState};
 use gpui::{prelude::*, *};
+
+fn drag_area() -> Div {
+    crate::libs::panel::drag_handle(div())
+        .cursor(CursorStyle::OpenHand)
+        .on_mouse_down(MouseButton::Left, |event, w, cx| {
+            crate::libs::panel::start_move(event, w, cx);
+            // macOS 原生拖动可能在当前鼠标回调中跑完，再读一次最终落点。
+            w.on_next_frame(|win, cx| GlobalState::remember_spotlight(cx, win));
+        })
+}
+
 impl Render for Spotlight {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = GlobalState::colors(cx);
@@ -59,16 +70,9 @@ impl Render for Spotlight {
                     ),
             )
             .child(
-                div()
+                drag_area()
                     .flex()
                     .justify_between()
-                    .cursor(CursorStyle::OpenHand)
-                    .map(crate::libs::panel::drag_handle)
-                    .on_mouse_down(MouseButton::Left, |event, w, cx| {
-                        crate::libs::panel::start_move(event, w, cx);
-                        // macOS 原生拖动可能在当前鼠标回调中跑完，再读一次最终落点。
-                        w.on_next_frame(|win, cx| GlobalState::remember_spotlight(cx, win));
-                    })
                     .px(px(10.))
                     .py(px(10.))
                     .text_size(px(12.))
@@ -83,6 +87,8 @@ impl Render for Spotlight {
             )
             .child(self.footer(cx))
             .when(self.expanded, |d| d.child(self.lyric.clone()))
+            // 复用顶部 10px 内边距和搜索框上方的空白，避开输入框、Esc 和图钉。
+            .child(drag_area().absolute().top_0().left_0().right_0().h(px(18.)))
             // Win32 PopUp 与 X11 override-redirect 无系统边框，保留独立的右下角拖动区。
             .when(!cfg!(target_os = "macos"), |d| {
                 d.on_mouse_move(cx.listener(Self::resize_move))

@@ -1,5 +1,6 @@
 use super::slide::{Slide, resize_panel};
-use crate::libs::{WindowCreator, WindowRole};
+use super::{DETAILS_HEIGHT, HEADER_HEIGHT};
+use crate::libs::{WindowCreator, WindowRole, panel};
 use crate::state::GlobalState;
 use crate::views::notify::notify_cover::NotifyCover;
 use crate::views::notify::notify_info::NotifyInfo;
@@ -17,6 +18,18 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 const DISPLAY_TIME: Duration = Duration::from_secs(4);
+
+// 非整数 DPI 下，客户区取整后可能差一个物理像素。落盘始终使用标准逻辑尺寸，
+// 否则下次启动会把本次拖动的坐标当成旧版窗口数据丢弃。
+fn collapsed_bounds(mut bounds: Bounds<Pixels>, scale: f32) -> Option<Bounds<Pixels>> {
+    let size = WindowCreator::notify_size();
+    let matches = |diff: Pixels| diff.as_f32().abs() * scale <= 1.01;
+    if !matches(bounds.size.width - size.width) || !matches(bounds.size.height - size.height) {
+        return None;
+    }
+    bounds.size = size;
+    Some(bounds)
+}
 
 #[derive(Default, Clone, Debug)]
 struct NotifyViewData {
@@ -72,7 +85,10 @@ impl NotifyView {
         let mut view = Self {
             track_id: data.track_id,
             content: NotifyContent::new(data, cx),
-            bounds: window.bounds(),
+            bounds: Bounds::new(
+                panel::restore_bounds(window).origin,
+                WindowCreator::notify_size(),
+            ),
             slide: Slide::new(window, cx, false),
             hovered: false,
             expanded: false,
@@ -127,6 +143,9 @@ impl NotifyView {
             }
         })
         .detach();
+        // Win32 的初始 placement 可能包含非客户区，滑入前先校准实际绘制尺寸。
+        #[cfg(target_os = "windows")]
+        resize_panel(window, HEADER_HEIGHT, true, cx);
         // 第一次写入发生在开窗之前，不会触发上面的订阅。
         view.present(window, cx);
         view
@@ -145,8 +164,9 @@ impl NotifyView {
         if self.expanded || self.slide.as_ref().is_some_and(|slide| !slide.shown()) {
             return;
         }
-        let bounds = window.bounds();
-        if bounds.size.height == px(80.) && bounds != self.bounds {
+        if let Some(bounds) = collapsed_bounds(panel::restore_bounds(window), window.scale_factor())
+            && bounds != self.bounds
+        {
             self.bounds = bounds;
             let below = Self::room_below(window, cx);
             if self.below != below {
@@ -176,21 +196,26 @@ impl NotifyView {
         if self.expanded {
             return;
         }
-        crate::libs::panel::start_move(event, window, cx);
+        panel::start_move(event, window, cx);
         let page = cx.weak_entity();
         window.on_next_frame(move |win, cx| {
             let _ = page.update(cx, |this, cx| this.record_position(win, cx));
         });
     }
-    pub(super) fn expanded_below(&self) -> bool {
-        self.expanded && self.below
+    pub(super) fn header_top(&self, window: &Window) -> Pixels {
+        // 原生窗口异步变高或变矮时，右上角按钮跟随实际视口中的主卡片。
+        if self.below {
+            px(0.)
+        } else {
+            (window.viewport_size().height - px(HEADER_HEIGHT)).max(px(0.))
+        }
     }
     pub(super) fn enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.leave_timer = None;
         self.set_hovered(true, window, cx);
     }
     pub(super) fn leave(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.hovered {
+        if !self.hovered || self.leave_timer.is_some() {
             return;
         }
         // 展开时系统会重建跟踪区，短暂的离开/进入属于同一次悬停。
@@ -199,11 +224,14 @@ impl NotifyView {
                 .timer(Duration::from_millis(120))
                 .await;
             let _ = cx.update(|window, cx| {
-                #[cfg(target_os = "macos")]
-                if super::slide::contains_pointer(window) {
-                    return;
-                }
-                let _ = this.update(cx, |this, cx| this.set_hovered(false, window, cx));
+                let _ = this.update(cx, |this, cx| {
+                    this.leave_timer = None;
+                    #[cfg(any(target_os = "macos", target_os = "windows"))]
+                    if super::slide::contains_pointer(window) {
+                        return;
+                    }
+                    this.set_hovered(false, window, cx);
+                });
             });
         }));
     }
@@ -214,7 +242,7 @@ impl NotifyView {
         self.hovered = hovered;
         if !hovered && self.expanded {
             self.expanded = false;
-            resize_panel(window, 80., self.below, cx);
+            resize_panel(window, HEADER_HEIGHT, self.below, cx);
         }
         cx.notify();
         if hovered && let Some(deadline) = self.deadline {
@@ -301,7 +329,11 @@ impl NotifyView {
         self.expanded = !self.expanded;
         resize_panel(
             window,
-            if self.expanded { 322. } else { 80. },
+            if self.expanded {
+                HEADER_HEIGHT + DETAILS_HEIGHT
+            } else {
+                HEADER_HEIGHT
+            },
             self.below,
             cx,
         );
@@ -358,7 +390,7 @@ impl NotifyView {
                 .child(s)
         };
         div()
-            .h(px(242.))
+            .h(px(DETAILS_HEIGHT))
             .flex_shrink_0()
             .flex()
             .flex_col()
@@ -387,7 +419,21 @@ impl NotifyView {
     }
 }
 impl Render for NotifyView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // GPUI Win32 收到 WM_MOUSELEAVE / WM_NCMOUSELEAVE 后只会刷新窗口，
+        // 最后一次的鼠标坐标仍可能在窗口内。利用这次刷新恢复倒计时，无需轮询。
+        #[cfg(target_os = "windows")]
+        if !_window.is_window_hovered() {
+            self.leave(_window, cx);
+        }
+
+        let drag_area = |d: Div| {
+            d.when(!self.expanded, |d| {
+                panel::drag_handle(d)
+                    .cursor(gpui::CursorStyle::OpenHand)
+                    .on_mouse_down(gpui::MouseButton::Left, cx.listener(Self::drag))
+            })
+        };
         let mut body = div()
             .flex_1()
             .min_w_0()
@@ -401,15 +447,13 @@ impl Render for NotifyView {
                 .gap(px(0.))
                 .child(
                     div()
-                        .when(!self.expanded, |d| {
-                            d.cursor(gpui::CursorStyle::OpenHand)
-                                .on_mouse_down(gpui::MouseButton::Left, cx.listener(Self::drag))
-                        })
-                        .pr(px(55.))
+                        .map(drag_area)
+                        .mr(px(55.))
                         .font_weight(gpui::FontWeight::SEMIBOLD)
                         .truncate()
+                        .flex_shrink_0()
                         .text_size(px(13.))
-                        .line_height(px(19.))
+                        .line_height(px(20.))
                         .child(
                             GlobalState::track(cx)
                                 .map(|t| t.title.clone())
@@ -441,6 +485,7 @@ impl Render for NotifyView {
                 .child(self.progress.clone());
         } else {
             body = body
+                .map(drag_area)
                 .child(self.content.title.clone())
                 .child(self.content.info.clone());
         }
@@ -453,24 +498,44 @@ impl Render for NotifyView {
             .when(self.expanded && !self.below, |d| d.child(self.details(cx)))
             .child(
                 div()
-                    .h(px(80.))
+                    .h(px(HEADER_HEIGHT))
+                    .max_h_full()
                     .flex_shrink_0()
-                    .px(px(12.))
+                    .pr(px(12.))
                     .flex()
-                    .gap(px(11.))
                     .items_center()
                     .child(
                         div()
+                            .map(drag_area)
+                            .h_full()
+                            .pl(px(12.))
+                            .pr(px(11.))
+                            .flex()
+                            .items_center()
                             .flex_shrink_0()
-                            .when(!self.expanded, |d| {
-                                d.map(crate::libs::panel::drag_handle)
-                                    .cursor(gpui::CursorStyle::OpenHand)
-                                    .on_mouse_down(gpui::MouseButton::Left, cx.listener(Self::drag))
-                            })
                             .child(self.content.cover.clone()),
                     )
                     .child(body),
             )
-            .when(self.expanded_below(), |d| d.child(self.details(cx)))
+            .when(self.expanded && self.below, |d| d.child(self.details(cx)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{point, size};
+
+    #[test]
+    fn drag_keeps_logical_size_despite_dpi_rounding() {
+        let origin = point(px(-345.6), px(112.8));
+        let saved = Bounds::new(origin, WindowCreator::notify_size());
+        let actual = Bounds::new(origin, size(px(336.8), px(79.2)));
+        assert_eq!(collapsed_bounds(actual, 1.25), Some(saved));
+        assert_eq!(collapsed_bounds(saved, 1.5), Some(saved));
+        for height in [72., HEADER_HEIGHT + DETAILS_HEIGHT] {
+            let invalid = Bounds::new(origin, size(px(336.), px(height)));
+            assert_eq!(collapsed_bounds(invalid, 1.25), None);
+        }
     }
 }

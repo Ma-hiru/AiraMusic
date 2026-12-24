@@ -101,6 +101,15 @@ pub fn is_active(window: &Window) -> bool {
     false
 }
 
+/// 保存与下次开窗相同坐标系的矩形。Win32 的 bounds() 是客户区，
+/// GPUI 创建窗口时还会扣除半个边框，直接复用会让面板每次重开都向上偏移。
+pub fn restore_bounds(window: &Window) -> gpui::Bounds<gpui::Pixels> {
+    #[cfg(target_os = "windows")]
+    return window.window_bounds().get_bounds();
+    #[cfg(not(target_os = "windows"))]
+    window.bounds()
+}
+
 pub fn drag_handle(handle: Div) -> Div {
     // GPUI 的 Win32 后端通过 WM_NCHITTEST 处理拖动，start_window_move 是空实现。
     #[cfg(target_os = "windows")]

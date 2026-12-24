@@ -110,7 +110,8 @@ impl GlobalState {
     pub fn remember_spotlight(cx: &mut App, win: &Window) {
         if let Some(display) = win.display(cx) {
             // 只在辅助进程内保存真实窗口矩形，包含已经展开的歌词高度，再次打开不能重复加高。
-            cx.global_mut::<Self>().spotlight_bounds = Some((display.id(), win.bounds()));
+            let bounds = crate::libs::panel::restore_bounds(win);
+            cx.global_mut::<Self>().spotlight_bounds = Some((display.id(), bounds));
         }
     }
     pub fn colors(cx: &App) -> Colors {
