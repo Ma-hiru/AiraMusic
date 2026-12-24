@@ -12,6 +12,7 @@ interface AcrylicFluidShaderProps {
   saturate: number;
   brightness: number;
   className?: string;
+  suspended: boolean;
   image: HTMLImageElement;
   /** WebGL 不可用或上下文丢失时回调，调用方应回退到 CSS 实现 */
   onUnsupported?: NormalFunc;
@@ -19,7 +20,7 @@ interface AcrylicFluidShaderProps {
 
 /**
  * 着色器版流体背景：低分辨率合成与旋涡、降采样、两趟后模糊，最后呈现。
- * 调色和压暗在后模糊之后完成；外层只保留轻微提亮，不再叠加静态渐变。
+ * 调色、压暗与轻微提亮合并在最后一遍输出中。
  */
 const AcrylicFluidShader: FC<AcrylicFluidShaderProps> = ({
   className,
@@ -31,6 +32,7 @@ const AcrylicFluidShader: FC<AcrylicFluidShaderProps> = ({
   opacity,
   duration,
   saturate,
+  suspended,
   brightness
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -63,6 +65,10 @@ const AcrylicFluidShader: FC<AcrylicFluidShaderProps> = ({
       rendererRef.current = null;
     };
   }, [unsupportedRef]);
+
+  useEffect(() => {
+    rendererRef.current?.setSuspended(suspended);
+  }, [suspended]);
 
   useEffect(() => {
     rendererRef.current?.setImage(image);

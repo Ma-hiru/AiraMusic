@@ -11,9 +11,12 @@ vi.mock("../../src/lib/log", () => ({
 }));
 
 class Services extends MainServicesBase {
+  exited(instance: MainServicesInstance) {
+    this.serviceExited(instance, new Error("exited"));
+  }
   protected creators: Record<MainServicesName, MainServicesCreator>;
   protected async resolvePort() {
-    return { ncm: 1, proxy: 2, store: 3, agent: 0 };
+    return { ncm: 1, proxy: 2, store: 3, agent: 0, "ui-native": 0 };
   }
   constructor(creators: Record<MainServicesName, MainServicesCreator>, onError = vi.fn()) {
     super({ services: ["store"], onPanic: onError });
@@ -39,6 +42,7 @@ function setup(agent: MainServicesInstance, store = service("store")) {
   const creators = {
     store: vi.fn(() => store),
     agent: vi.fn(() => agent),
+    "ui-native": vi.fn(),
     ncm: vi.fn(),
     proxy: vi.fn()
   };
@@ -47,6 +51,20 @@ function setup(agent: MainServicesInstance, store = service("store")) {
 }
 
 describe("MainServices 可选服务生命周期", () => {
+  it("退出清除旧实例，迟到的退出事件不能清除替代进程", async () => {
+    const { onError, manager, creators } = setup(service("agent"));
+    const original = service("ui-native");
+    const replacement = service("ui-native");
+    creators["ui-native"].mockReturnValueOnce(original).mockReturnValueOnce(replacement);
+    await manager.startService("ui-native");
+    manager.exited(original);
+    expect(manager.getInstance("ui-native")).toBeNull();
+    await manager.startService("ui-native");
+    manager.exited(original);
+    expect(manager.getInstance("ui-native")).toBe(replacement);
+    expect(onError).toHaveBeenCalledOnce();
+    await manager.stopAll();
+  });
   it("MCP 等外部依赖就绪后可启动 Agent，并发调用共用一次创建", async () => {
     const gate = Promise.withResolvers<void>();
     const agent = service(
@@ -67,7 +85,8 @@ describe("MainServices 可选服务生命周期", () => {
       ncm: 1,
       proxy: 2,
       store: 3,
-      agent: 0
+      agent: 0,
+      "ui-native": 0
     });
   });
 
@@ -113,7 +132,7 @@ describe("MainServices 可选服务生命周期", () => {
     await vi.waitFor(() => expect(resolvePort).toHaveBeenCalledOnce());
     await manager.stopAll();
     await cancelled;
-    ports.resolve({ ncm: 1, proxy: 2, store: 3, agent: 0 });
+    ports.resolve({ ncm: 1, proxy: 2, store: 3, agent: 0, "ui-native": 0 });
     await Promise.resolve();
     expect(creators.agent).not.toHaveBeenCalled();
   });

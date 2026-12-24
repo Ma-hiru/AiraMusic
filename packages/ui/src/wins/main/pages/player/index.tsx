@@ -8,6 +8,7 @@ import PlayerClassic from "./classic";
 import PlayerVertical from "./vertical";
 import PlayerImmersive from "./immersive";
 import LayoutSwitch from "./layout-switch";
+import Background from "./classic/background";
 
 function Layout() {
   const { lyric } = useSettings();
@@ -32,6 +33,7 @@ export const PlayerPage: FC = () => {
   const { containerRef } = usePlayerFullscreen();
   return (
     <div ref={containerRef} className="w-screen h-screen relative">
+      <Background />
       <Layout />
     </div>
   );

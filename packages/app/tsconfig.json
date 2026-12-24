@@ -16,6 +16,7 @@
   "references": [
     { "path": "../log/tsconfig.json" },
     { "path": "../store/tsconfig.json" },
+    { "path": "../ui-native/tsconfig.json" },
     { "path": "../ipc/tsconfig.json" },
     { "path": "../native/tsconfig.json" },
     { "path": "../agent/tsconfig.json" }

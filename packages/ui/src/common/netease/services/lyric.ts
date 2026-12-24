@@ -4,6 +4,7 @@ import { NeteaseAPILyric } from "@/common/netease/api";
 import { QQMusicLyric } from "@/common/lib/qq-music-lyric";
 import { settingsStoreSnapshot } from "@/common/store/settings";
 import { AppleMusicLyric } from "@/common/lib/apple-music-lyric";
+import { RendererLyricConstants } from "@/common/constants/lyric";
 import { NeteaseLyric, NeteaseTrack } from "@/common/netease/models";
 
 type AbortInput = AbortSignal | AbortController;
@@ -68,7 +69,7 @@ export default class _NeteaseLyricSource {
       !this.isExtraTTMLExcluded(id);
     const cache = await _NeteaseLyricSource.getCache(id, useExtraTTML);
     signal?.throwIfAborted();
-    if (cache && cache.data.length >= 1)
+    if (cache && cache.data.length >= 1 && !RendererLyricConstants.isPlaceholder(cache))
       return new NeteaseLyric({ ...cache, id, duration: track?.dt ?? cache.duration });
 
     let isLocalTTML = false;
@@ -124,7 +125,8 @@ export default class _NeteaseLyricSource {
     });
     Log.debug("LyricService", `selected lyric id:${id}, ${lyric.tips}`);
     // _1 保存存在 localTTML 时的选择结果，包括普通 localTTML 让位于 QRC/YRC 的情况。
-    if (lyric.data.length) void _NeteaseLyricSource.storeCache(id, lyric, isLocalTTML);
+    if (lyric.data.length && !RendererLyricConstants.isPlaceholder(lyric))
+      void _NeteaseLyricSource.storeCache(id, lyric, isLocalTTML);
     return lyric;
   }
 

@@ -58,13 +58,21 @@ export const User = () => {
   }, [user]);
 
   useEffect(() => {
+    // 本地缓存的用户和队列可能先于登录校验恢复。登录和刷新成功后才允许自动弹窗。
+    const autoPopups = (allowed: boolean) =>
+      RendererIPC.NormalChannel.send("event_native_auto_popups", allowed);
+    const login = () => autoPopups(true);
     const logout = () => {
+      autoPopups(false);
+      NeteaseServicesAuth.hasSetup = false;
       RendererPlayerHandle.player.audio.pause();
       RendererPlayerHandle.player.history.clear();
       RendererPlayerHandle.player.playlist.clear();
       return NeteaseServicesAuth.createLoginWindow();
     };
 
+    autoPopups(NeteaseServicesAuth.hasSetup && NeteaseServicesAuth.isLoggedIn);
+    NeteaseServicesAuth.on_login = login;
     NeteaseServicesAuth.on_logout = logout;
     const unlisten = RendererIPC.MessageChannel.listen(
       "message_deliver_logout",
@@ -74,6 +82,7 @@ export const User = () => {
 
     return () => {
       unlisten();
+      NeteaseServicesAuth.on_login = null;
       NeteaseServicesAuth.on_logout = null;
     };
   }, []);

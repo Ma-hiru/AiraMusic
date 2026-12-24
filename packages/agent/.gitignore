@@ -1,7 +1,9 @@
 /target
 .idea
 agent
+aira-music-agent
 agent.exe
+aira-music-agent.exe
 *.exe
 data
 generated

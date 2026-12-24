@@ -10,7 +10,9 @@ export interface ShortcutBinding {
 /** 可配置快捷键的动作；跨窗口转发时使用同一套取值 */
 export type { ShortcutAction };
 
-export type ShortcutBindingMap = Record<ShortcutAction, ShortcutBinding>;
+export type ShortcutBindingMap = {
+  spotlight?: ShortcutBinding;
+} & Record<ShortcutAction, ShortcutBinding>;
 
 export class RendererShortcutConstants {
   /** 各动作的展示名，设置页与快捷键 description 共用 */
@@ -30,9 +32,12 @@ export class RendererShortcutConstants {
   /** 不参与快捷键转发的窗口：主窗口自己执行，登录页与外部网页窗没有播放上下文 */
   static readonly shortcutForwardExcluded: WindowType[] = ["main", "login", "external"];
 
+  // 系统级组合键独立交给 Electron，不能参与 renderer 的本地按键转发。
+  static readonly spotlight: ShortcutBinding = { key: "J", modifiers: ["ctrl", "shift"] };
   /** 默认快捷键（每次返回新对象，避免默认值被外部修改） */
-  static get defaultBindings(): ShortcutBindingMap {
+  static get defaultBindings(): Required<ShortcutBindingMap> {
     return {
+      spotlight: { key: this.spotlight.key, modifiers: this.spotlight.modifiers?.slice() },
       playToggle: { key: " " },
       prevTrack: { key: "ArrowLeft", modifiers: ["alt"] },
       nextTrack: { key: "ArrowRight", modifiers: ["alt"] },

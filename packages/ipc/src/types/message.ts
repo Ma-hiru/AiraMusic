@@ -62,6 +62,12 @@ type MessageBus = {
     | "play-list"
     | "track-meta"
     | "track-progress";
+  bus_deliver_play_list_availability: {
+    version: number;
+    liked: boolean[];
+    senderId: string;
+    playable: boolean[];
+  };
   bus_deliver_play_list_position: {
     markId: string;
     version: number;
@@ -154,6 +160,7 @@ type MessageBus = {
     | "shuffle-toggle"
     | { type: "repeat"; mode: "all" | "off" | "one" }
     | { type: "seek"; percent: number; trackID: number }
+    | { id: number; type: "spotlight-detail"; kind: "album" | "cover" | "artist" }
     | {
         trackID: number;
         artistID?: number;
@@ -167,6 +174,7 @@ type MessageBus = {
     rmActive: boolean;
     tlActive: boolean;
     noteActive: boolean;
+    nextTrackID?: number;
     likeEnabled?: boolean;
     playlistMarkId: string;
     tlLanguages?: string[];
@@ -231,10 +239,6 @@ type MessageBus = {
         type: "lyricJump";
       }
     | {
-        trackID: number;
-        type: "playTrack";
-      }
-    | {
         value: boolean;
         type: "shuffleMode";
       }
@@ -247,6 +251,11 @@ type MessageBus = {
         value: "all" | "off" | "one";
       }
     | {
+        trackID: number;
+        native?: boolean;
+        type: "playTrack";
+      }
+    | {
         allIDs: number[];
         sourceID: number;
         type: "addListToPlaylistEnd";
@@ -254,6 +263,7 @@ type MessageBus = {
       }
     | {
         trackID: number;
+        native?: boolean;
         sourceID: number;
         sourceType: NeteaseTrackRecordSourceType;
         type: "addToPlaylistLast" | "addToPlaylistNext";
@@ -284,6 +294,7 @@ type MessageSingle = {
   message_dispatch_cache_has_clear: boolean;
   message_deliver_app_update: AppUpdateState;
   message_dispatch_device_output_set: string;
+  message_deliver_ui_native_available: boolean;
   message_cancel_agent_tool_request: AgentToolCancel;
   message_dispatch_agent_tool_request: AgentToolRequest;
   message_deliver_agent_tool_response: AgentToolResponse;

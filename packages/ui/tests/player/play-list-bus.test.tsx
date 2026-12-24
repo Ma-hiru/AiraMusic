@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => {
       playlistAction: channel("playlistAction"),
       playlistActionResult: channel("playlistActionResult"),
       display: channel("display"),
+      preview: channel("preview"),
       consume: vi.fn()
     },
     player: null as unknown as RendererPlayer,
@@ -30,8 +31,16 @@ const mocks = vi.hoisted(() => {
     output: { views: [], selected: "default", setDevice: vi.fn() },
     setAtom: vi.fn(),
     loadTrack: vi.fn(),
+    imageReady: vi.fn(async () => {}),
+    displayReady: vi.fn(async () => {}),
+    send: vi.fn(),
     markModified: vi.fn(),
-    user: null as null | { userId: number; isLoggedIn: boolean; likedPlaylist: { id: number } },
+    user: null as null | {
+      userId: number;
+      isLoggedIn: boolean;
+      likedPlaylist: { id: number };
+      likedTrackIDs?: { checkPoint: number; ids: Record<number, boolean> };
+    },
     userListeners: new Set<() => void>()
   };
 });
@@ -56,9 +65,11 @@ vi.mock("@/common/lib/device", () => ({
 vi.mock("@/common/lib/window", () => ({
   RendererWindow: {
     current: { focus: vi.fn() },
-    display: { listenMessage: () => () => {} }
+    display: { listenMessage: () => () => {}, reactReadyAwait: mocks.displayReady },
+    image: { reactReadyAwait: mocks.imageReady }
   }
 }));
+vi.mock("@mahiru/ipc/renderer", () => ({ RendererIPC: { MessageChannel: { send: mocks.send } } }));
 vi.mock("@/common/lib/bus", () => ({ RendererIPCMessageBus: mocks.bus }));
 vi.mock("@/common/lib/modified", () => ({ RendererModified: { mark: mocks.markModified } }));
 vi.mock("@/common/store/user", async () => {
@@ -88,6 +99,7 @@ vi.mock("@/wins/main/hooks/use-agent-tool-handle", () => ({ useAgentToolHandle: 
 vi.mock("@/wins/main/hooks/use-island-player-action", () => ({
   useIslandPlayerAction: () => vi.fn()
 }));
+vi.mock("@/wins/main/hooks/use-native-bridge", () => ({ useNativeBridge: vi.fn() }));
 vi.mock("@/wins/main/hooks/use-macos-preferences-bridge", () => ({
   useMacOSPreferencesBridge: vi.fn()
 }));
@@ -97,7 +109,11 @@ const makeTrack = (id: number) =>
   new NeteaseTrackRecord({
     sourceID: 42,
     sourceName: "playlist",
-    detail: { id, name: `Track ${id}` } as NeteaseTrack
+    detail: {
+      id,
+      name: "Track " + id,
+      playable: () => ({ playable: id !== 2, reason: "" })
+    } as unknown as NeteaseTrack
   });
 
 let playlist: RendererPlayerPlaylist;
@@ -141,6 +157,7 @@ afterEach(() => {
   vi.clearAllTimers();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const latestSnapshot = () =>
@@ -402,4 +419,101 @@ it("plays a display queue selection by jumping without fetching or replacing its
     sequence: latestSnapshot().sequence + 1,
     version: playlist.listVersion
   });
+});
+
+it("原生点歌和插播都重新检查当前权限，拒绝禁播项", async () => {
+  const before = playlist.listVersion;
+  mocks.bus.playlistAction.data = [
+    { type: "playTrack", trackID: 2, native: true },
+    { type: "addToPlaylistNext", trackID: 2, native: true }
+  ];
+  render(<Bus />);
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  expect(playlist.pos()).toBe(0);
+  expect(playlist.listVersion).toBe(before);
+  expect(mocks.loadTrack).not.toHaveBeenCalled();
+});
+it("先投递显示顺序，再空闲计算一包状态，撤销过期任务", async () => {
+  const user = {
+    userId: 1,
+    isLoggedIn: true,
+    likedPlaylist: { id: 12 },
+    likedTrackIDs: { checkPoint: 1, ids: { 2: true } }
+  };
+  mocks.user = user;
+  const pending: IdleRequestCallback[] = [];
+  vi.stubGlobal("requestIdleCallback", (fn: IdleRequestCallback) => pending.push(fn));
+  vi.stubGlobal("cancelIdleCallback", vi.fn());
+  render(<Bus />);
+  expect(mocks.bus.playList.deliver).toHaveBeenCalledOnce();
+  expect(mocks.send).not.toHaveBeenCalled();
+  act(() => {
+    playlist.add(makeTrack(4), "end");
+    vi.advanceTimersByTime(100);
+  });
+  const snapshot = latestSnapshot();
+  expect(pending).toHaveLength(2);
+  await act(async () => {
+    for (const run of pending) run({ timeRemaining: () => 10, didTimeout: false });
+  });
+  expect(mocks.send).toHaveBeenCalledExactlyOnceWith(
+    "bus_deliver_play_list_availability",
+    "process",
+    {
+      senderId: snapshot.senderId,
+      version: snapshot.version,
+      playable: [true, false, true, true],
+      liked: [false, true, false, false]
+    }
+  );
+  act(() => {
+    playlist.jump(2);
+    vi.advanceTimersByTime(100);
+  });
+  expect(pending).toHaveLength(2);
+  act(() => {
+    mocks.user = { ...user, likedTrackIDs: { checkPoint: 2, ids: { 4: true } } };
+    for (const listener of mocks.userListeners) listener();
+  });
+  await act(async () => pending[2]!({ timeRemaining: () => 10, didTimeout: false }));
+  expect(mocks.send).toHaveBeenLastCalledWith("bus_deliver_play_list_availability", "process", {
+    senderId: snapshot.senderId,
+    version: snapshot.version,
+    playable: [true, false, true, true],
+    liked: [false, false, false, true]
+  });
+  expect(mocks.bus.playList.deliver).toHaveBeenCalledTimes(2);
+});
+
+it("Spotlight 可浏览禁播项的原图和详情，等待窗口就绪且不改变播放位置", async () => {
+  const pending = Promise.withResolvers<void>();
+  mocks.imageReady.mockReturnValueOnce(pending.promise);
+  Object.assign(tracks[1]!.detail, {
+    al: { id: 35, picUrl: "https://p1.music.126.net/abc.jpg?param=37y37&type=webp" },
+    ar: [{ id: 71 }, { id: 83 }]
+  });
+  mocks.bus.playerAction.data = [
+    { type: "spotlight-detail", kind: "cover", id: 2 },
+    { type: "spotlight-detail", kind: "artist", id: 83 },
+    { type: "spotlight-detail", kind: "album", id: 35 },
+    { type: "spotlight-detail", kind: "artist", id: 9999 },
+    { type: "spotlight-detail", kind: "cover", id: 9999 }
+  ];
+  render(<Bus />);
+  expect(mocks.imageReady).toHaveBeenCalledOnce();
+  expect(mocks.bus.preview.deliver).not.toHaveBeenCalled();
+  await act(async () => {
+    pending.resolve();
+    await vi.advanceTimersByTimeAsync(50);
+  });
+  expect(mocks.bus.preview.deliver).toHaveBeenCalledExactlyOnceWith({
+    url: "https://p1.music.126.net/abc.jpg",
+    alt: "Track 2"
+  });
+  expect(mocks.displayReady).toHaveBeenCalledTimes(2);
+  expect(mocks.bus.display.deliver.mock.calls).toEqual([
+    [{ type: "artist", id: 83 }],
+    [{ type: "album", id: 35 }]
+  ]);
+  expect(playlist.pos()).toBe(0);
 });

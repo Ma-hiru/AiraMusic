@@ -55,10 +55,28 @@ export class MainPathResolver {
       );
 
   static agentBinaryPath = isDev
-    ? this.appPathJoin("../agent", process.platform === "win32" ? "agent.exe" : "agent")
-    : this.appResourcePathJoin("bin", process.platform === "win32" ? "agent.exe" : "agent");
+    ? this.appPathJoin(
+        "../agent",
+        process.platform === "win32" ? "aira-music-agent.exe" : "aira-music-agent"
+      )
+    : this.appResourcePathJoin(
+        "bin",
+        process.platform === "win32" ? "aira-music-agent.exe" : "aira-music-agent"
+      );
 
   static agentDataDir = this.appUserDataJoin("agent-service");
+
+  static uiNativeBinaryPath = isDev
+    ? this.appPathJoin(
+        "../ui-native/dist",
+        process.platform === "win32" ? "aira-music-ui-native.exe" : "aira-music-ui-native"
+      )
+    : this.appResourcePathJoin(
+        "bin",
+        process.platform === "win32" ? "aira-music-ui-native.exe" : "aira-music-ui-native"
+      );
+
+  static uiNativeDataDir = this.appUserDataJoin("ui-native");
 
   static nativeTaskbarAddonPath = isDev
     ? this.appPathJoin("../native/index.node")

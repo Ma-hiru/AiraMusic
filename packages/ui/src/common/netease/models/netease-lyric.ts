@@ -85,7 +85,8 @@ export const NeteaseLyricSchema = z.object({
     .default([]),
   rmExisted: z.boolean().optional().default(false),
   tlExisted: z.boolean().optional().default(false),
-  noteExisted: z.boolean().optional().default(false)
+  noteExisted: z.boolean().optional().default(false),
+  placeholder: z.boolean().optional().default(false)
 });
 
 export class NeteaseLyric implements NeteaseLyricModel {
@@ -99,6 +100,7 @@ export class NeteaseLyric implements NeteaseLyricModel {
   readonly embeds;
   readonly duration;
   readonly isLocalTTML;
+  readonly placeholder;
 
   constructor(props: Partial<NeteaseLyricModel>) {
     this.data = props.data || [];
@@ -116,6 +118,7 @@ export class NeteaseLyric implements NeteaseLyricModel {
     this.id = props.id;
     this.embeds = props.embeds;
     this.duration = props.duration;
+    this.placeholder = props.placeholder ?? false;
   }
   //endregion
 

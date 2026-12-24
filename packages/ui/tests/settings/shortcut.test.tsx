@@ -12,6 +12,8 @@ const { showToast } = vi.hoisted(() => ({ showToast: vi.fn() }));
 vi.mock("@/common/lib/device", () => ({ RendererDevice: { platform: Promise.resolve("darwin") } }));
 vi.mock("@/common/components/display/toast", () => ({ default: { show: showToast } }));
 
+const invoke = vi.hoisted(() => vi.fn(async () => ""));
+vi.mock("@mahiru/ipc/renderer", () => ({ RendererIPC: { NormalChannel: { send: invoke } } }));
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
@@ -101,7 +103,7 @@ it("waits for a main key, ignores composition and supports Command bindings", ()
   expect(button).toHaveTextContent("Command + P");
 });
 
-it("cancels recording with Escape and restores the portable defaults", () => {
+it("cancels recording with Escape and restores the portable defaults", async () => {
   const patchSettings = vi.fn();
   const view = render(
     <Shortcut patchSettings={patchSettings} data={RendererShortcutConstants.defaultBindings} />
@@ -114,8 +116,35 @@ it("cancels recording with Escape and restores the portable defaults", () => {
 
   fireEvent.click(button);
   fireEvent.click(view.getByRole("button", { name: "恢复" }));
+  await vi.waitFor(() => expect(patchSettings).toHaveBeenCalledOnce());
   expect(patchSettings).toHaveBeenCalledExactlyOnceWith({
     shortcuts: RendererShortcutConstants.defaultBindings
   });
   expect(button).toHaveTextContent("Option + P");
+});
+
+it("系统拒绝注册时提示冲突并保留旧的 Spotlight 快捷键", async () => {
+  const patchSettings = vi.fn();
+  const view = render(
+    <Shortcut patchSettings={patchSettings} data={RendererShortcutConstants.defaultBindings} />
+  );
+  const button = view.getByRole("button", { name: /修改Aira Spotlight/ });
+  expect(button).toHaveTextContent("Control + Shift + J");
+  invoke.mockResolvedValueOnce("快捷键已被占用");
+  fireEvent.click(button);
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true, shiftKey: true });
+  await vi.waitFor(() =>
+    expect(showToast).toHaveBeenCalledWith({ type: "error", text: "快捷键已被占用" })
+  );
+  expect(patchSettings).not.toHaveBeenCalled();
+});
+
+it("配置缺项时按每个动作自己的默认按键展示并检测冲突", () => {
+  const patchSettings = vi.fn();
+  const view = render(<Shortcut patchSettings={patchSettings} data={{} as ShortcutBindingMap} />);
+  expect(view.getByRole("button", { name: "修改上一首快捷键" })).toHaveTextContent("Option + ←");
+  fireEvent.click(view.getByRole("button", { name: "修改静音/取消静音快捷键" }));
+  fireEvent.keyDown(window, { key: "ArrowLeft", code: "ArrowLeft", altKey: true });
+  expect(patchSettings).not.toHaveBeenCalled();
+  expect(showToast).toHaveBeenCalledWith({ type: "error", text: "与「上一首」的快捷键冲突" });
 });

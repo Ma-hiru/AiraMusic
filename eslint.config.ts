@@ -84,6 +84,7 @@ export default defineConfig([
     "**/pkg/**",
     "**/target/**",
     "packages/agent/generated/**",
+    "packages/ui-native/bindings/**",
     "./types/env.d.ts",
     "**/.cache/**",
     "**/temp/**"

@@ -217,6 +217,7 @@ type NeteaseLyricModel = {
   rmExisted: boolean;
   tlExisted: boolean;
   noteExisted: boolean;
+  placeholder?: boolean;
 };
 
 type NeteaseTrackRecordSourceType = "fm" | "album" | "other" | "playlist" | "intelligence";

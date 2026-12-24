@@ -10,12 +10,43 @@ import { MainWindowCreator } from "@/lib/window-creator";
 import { MainWindowManager } from "@/lib/window-manager";
 import { MainScreenResolver } from "@/lib/screen-resolver";
 import { MainExitCodeConstants } from "@/constants/exit-code";
+import { setNativeNotifications } from "@/inner/ui-native/notifications";
+import { showNativeOSD, syncAutoPopups, setSpotlightEnabled } from "@/inner/ui-native/driver";
 import type { EventHandlers } from "@mahiru/ipc/types";
 
 // IPC 先限制输入规模，过滤后最多只将 64 个有效标记交给 AppKit
 const MAX_ISLAND_CHORUS_INPUT_POINTS = 256;
 
+function nativeFlag(apply: (value: boolean) => void): EventHandlers["event_native_spotlight"] {
+  return (e, enabled) => {
+    const sender = BrowserWindow.fromWebContents(e.sender);
+    if (
+      !sender ||
+      e.senderFrame !== e.sender.mainFrame ||
+      MainWindowManager.getId(sender) !== "main" ||
+      typeof enabled !== "boolean"
+    )
+      return;
+    apply(enabled);
+  };
+}
+
 export const eventHandlers: EventHandlers = {
+  event_native_spotlight: nativeFlag(setSpotlightEnabled),
+  event_native_notifications: nativeFlag(setNativeNotifications),
+  event_native_auto_popups: nativeFlag(syncAutoPopups),
+  event_native_osd: (e, data) => {
+    const sender = BrowserWindow.fromWebContents(e.sender);
+    if (
+      !sender ||
+      e.senderFrame !== e.sender.mainFrame ||
+      !["main", "miniplayer", "radio", "display", "tray"].includes(
+        MainWindowManager.getId(sender) ?? ""
+      )
+    )
+      return;
+    showNativeOSD(data);
+  },
   event_app_restart: (e, ok) => {
     const sender = BrowserWindow.fromWebContents(e.sender);
     if (!sender) return;

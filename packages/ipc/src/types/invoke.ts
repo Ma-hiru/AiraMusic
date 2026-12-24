@@ -42,7 +42,13 @@ export type AppUpdateState = { revision?: number } & (
 
 /** Invoke 事件类型以及参数 */
 export type InvokeEventMaps = {
+  invoke_ui_native_available: [undefined, boolean];
+  invoke_open_spotlight: [undefined, Promise<boolean>];
   invoke_app_update: ["get" | "check" | "install" | "download", Promise<AppUpdateState>];
+  invoke_spotlight_shortcut: [
+    { key: string; modifiers?: ("alt" | "ctrl" | "meta" | "shift")[] },
+    string
+  ];
   // runtime
   invoke_runtime_id: [undefined, string];
   invoke_runtime_token: [undefined, string];

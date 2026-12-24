@@ -66,8 +66,31 @@
     text-align: start;
   }
   .lyric-token {
+    // 正文与注音共用一个格子，正文保留基线，右侧注音按同一条中线对齐。
+    ruby:has(> rt[data-latin="true"]) {
+      display: inline-grid;
+      place-items: center;
+      > span {
+        grid-area: 1 / 1;
+        margin-block-start: max(0.46em, 18px);
+      }
+      > rt {
+        grid-area: 1 / 1;
+        align-self: start;
+        display: flex;
+        align-items: center;
+        block-size: 2em;
+      }
+    }
     rt[data-latin="true"] > span {
+      // 音节内的字母保持正向，多个音节在空格处由上向下排列。
+      display: inline-block;
       writing-mode: horizontal-tb;
+      inline-size: min-content;
+      white-space: normal;
+      overflow-wrap: normal;
+      word-break: keep-all;
+      text-align: center;
     }
     > span {
       max-height: 100%;

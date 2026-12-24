@@ -16,11 +16,14 @@ import { NeteaseTrackRecord } from "@/common/netease/models";
 import { useListenable } from "@/common/hooks/use-listenable";
 import { repeatModeControls } from "@/common/constants/repeat";
 import { useAudioOutput } from "@/common/hooks/use-audio-output";
+import { useNativeBridge } from "@/wins/main/hooks/use-native-bridge";
 import { isDisplayResource } from "@/wins/main/hooks/use-display-action";
 import { fmModeAtom, intelligenceModeAtom } from "@/wins/main/atoms/track";
+import { openSpotlightDetail } from "@/wins/main/lib/open-spotlight-detail";
 import { useAgentToolHandle } from "@/wins/main/hooks/use-agent-tool-handle";
 import { useIslandPlayerAction } from "@/wins/main/hooks/use-island-player-action";
 import { useMacOSPreferencesBridge } from "@/wins/main/hooks/use-macos-preferences-bridge";
+import { playable, useNativeAvailability } from "@/wins/main/hooks/use-native-availability";
 import {
   NeteaseServicesAlbum,
   NeteaseServicesTrack,
@@ -41,6 +44,9 @@ const Bus: FC<object> = () => {
   const theme = useAtomValue(themeAtom);
   const setPlayModal = useSetAtom(playModalAtom);
   const player = RendererPlayerHandle.usePlayer();
+  // 在首个曲目快照之前同步通知偏好，避免关闭后冷启动仍出现一次通知。
+  useNativeBridge(player.audio);
+  const scheduleAvailability = useNativeAvailability(player.playlist, user, playListSenderId);
   const { setDevice, views, selected } = useAudioOutput(player.audio.outputTarget);
 
   //#region -------- 需要推送给别人的BUS --------
@@ -66,6 +72,7 @@ const Bus: FC<object> = () => {
     RendererIPCMessageBus.trackMeta.deliver({
       playlistMarkId: player.playlist.mark_id,
       track,
+      nextTrackID: player.playlist.peek(false)?.id,
       liked: !!(track && likes?.ids[track.id]),
       likeEnabled: !!likes,
       lyric: player.current.lyric,
@@ -112,7 +119,10 @@ const Bus: FC<object> = () => {
   const updateHistoryBus = useCallback(() => {
     RendererIPCMessageBus.history.deliver({ list: player.history.list });
   }, [player.history]);
-  useEffect(() => player.history.addListener(updateHistoryBus), [player.history, updateHistoryBus]);
+  useEffect(() => {
+    updateHistoryBus();
+    return player.history.addListener(updateHistoryBus);
+  }, [player.history, updateHistoryBus]);
 
   // 成员和显示顺序变化时推送快照，切歌只同步位置。
   const playListSnapshotRef = useRef<Nullable<MessageData<"bus_deliver_play_list_position">>>(null);
@@ -125,11 +135,10 @@ const Bus: FC<object> = () => {
       markId: player.playlist.mark_id
     };
     playListSnapshotRef.current = snapshot;
-    RendererIPCMessageBus.playList.deliver({
-      list: player.playlist.list(),
-      ...snapshot
-    });
-  }, [player.playlist]);
+    const list = player.playlist.list();
+    RendererIPCMessageBus.playList.deliver({ list, ...snapshot });
+    scheduleAvailability(list, snapshot.version);
+  }, [player.playlist, scheduleAvailability]);
   const syncPlayListBus = useCallback(() => {
     const previous = playListSnapshotRef.current;
     const version = player.playlist.listVersion;
@@ -211,6 +220,12 @@ const Bus: FC<object> = () => {
 
     for (const action of actions) {
       if (typeof action !== "string") {
+        if (action.type === "spotlight-detail") {
+          void openSpotlightDetail(action, player.playlist, player.current.track?.detail).catch(
+            (error) => Log.warn("Bus", "Spotlight 打开详情失败", error)
+          );
+          continue;
+        }
         if (action.type === "island-track") {
           const track = player.current.track;
           if (track?.id === action.trackID) {
@@ -383,17 +398,25 @@ const Bus: FC<object> = () => {
         if (change.type === "playTrack") {
           const { trackID } = change;
           if (player.current.track?.id === trackID) {
+            if (change.native && !playable(player.current.track.detail, userRef.current)) continue;
             player.audio.play();
             continue;
           }
 
           const existingIndex = player.playlist.locate(trackID);
           if (existingIndex !== -1) {
+            // jump 只验证下标。不能借用 next/last 的自动跳过逻辑，否则点击禁播项
+            // 会误播其他歌曲。以主窗口在执行这一刻持有的账号和曲目为准。
+            if (change.native) {
+              const target = player.playlist.listRaw().find((t) => t.id === trackID);
+              if (!target || !playable(target.detail, userRef.current)) continue;
+            }
             player.playlist.jump(existingIndex);
             continue;
           }
 
           const detail = await NeteaseServicesTrack.idEnsure(trackID);
+          if (change.native && !playable(detail, userRef.current)) continue;
           const track = new NeteaseTrackRecord({
             detail,
             sourceID: 0,
@@ -439,6 +462,12 @@ const Bus: FC<object> = () => {
           const { type, trackID, sourceID, sourceType } = change;
           if (player.current.track?.id === trackID) continue;
 
+          if (change.native) {
+            const record = player.playlist.listRaw().find((t) => t.id === trackID);
+            if (record && playable(record.detail, userRef.current))
+              player.playlist.add(record, "next");
+            continue;
+          }
           const track = new NeteaseTrackRecord({
             detail: await NeteaseServicesTrack.idEnsure(trackID),
             sourceName: sourceType,
@@ -483,7 +512,7 @@ const Bus: FC<object> = () => {
     }
 
     applyingChanges.current = false;
-  }, [fmModeRef, player, setIntelligenceMode]);
+  }, [fmModeRef, player, setIntelligenceMode, userRef]);
   useEffect(() => {
     const changes = playlistActionBus.data;
     if (changes.length === 0) return;
@@ -597,7 +626,7 @@ const Bus: FC<object> = () => {
   }, [modifiedBus.data, modifiedBus.type, navigate, userRef, locationRef]);
   // 7. 处理Agent工具请求
   useAgentToolHandle();
-  // 8. macOS 设置同步给主进程
+  // 8. 原生窗口与 macOS 设置同步给主进程
   useMacOSPreferencesBridge();
   //#endregion
 

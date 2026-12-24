@@ -1,6 +1,7 @@
 import { memo, type FC } from "react";
 import {
   Album,
+  Search,
   Monitor,
   Palette,
   BellRing,
@@ -11,6 +12,7 @@ import {
   AudioWaveform
 } from "lucide-react";
 import { RendererDevice } from "@/common/lib/device";
+import { useUINativeAvailable } from "@/common/hooks/use-ui-native-available";
 import { NeteaseSettings, type NeteaseSettingsModel } from "@/common/netease/models";
 import Card from "@/common/components/layout/card";
 
@@ -24,6 +26,7 @@ interface PreferenceSettings {
 }
 
 const Preference: FC<PreferenceSettings> = ({ data, patchSettings }) => {
+  const unavailable = useUINativeAvailable() === false;
   return (
     <Card title="偏好" Icon={Palette} subTitle="Preference">
       <ToggleRow
@@ -108,6 +111,38 @@ const Preference: FC<PreferenceSettings> = ({ data, patchSettings }) => {
               useMiniPlayerTrackStyleTag: !data.useMiniPlayerTrackStyleTag
             }
           })
+        }
+      />
+      <ToggleRow
+        icon={Search}
+        title="Aira Spotlight"
+        checked={data.nativeSpotlight !== false}
+        onClick={() =>
+          patchSettings({
+            preference: { ...data, nativeSpotlight: data.nativeSpotlight === false }
+          })
+        }
+        description={
+          unavailable
+            ? "原生窗口暂不可用，迷你播放器和灵动岛将打开原播放列表"
+            : "用全局快捷键快速搜索播放队列。关闭后，迷你播放器和灵动岛改用原播放列表"
+        }
+      />
+      <ToggleRow
+        title="切歌通知"
+        icon={BellRing}
+        checked={data.nativeNotifications}
+        onClick={() =>
+          patchSettings({ preference: { ...data, nativeNotifications: !data.nativeNotifications } })
+        }
+        description={
+          unavailable
+            ? isDarwin
+              ? "原生窗口暂不可用，当前使用 macOS 系统切歌通知"
+              : "原生窗口暂不可用，当前无法显示切歌通知"
+            : isDarwin
+              ? "关闭后使用 macOS 系统切歌通知"
+              : "关闭后不再显示切歌通知"
         }
       />
       {isDarwin && (

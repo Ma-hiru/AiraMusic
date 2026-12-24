@@ -27,8 +27,10 @@ import { useListenable } from "@/common/hooks/use-listenable";
 import { repeatModeControls } from "@/common/constants/repeat";
 import { useWindowTitle } from "@/common/hooks/use-window-title";
 import { useWindowVisible } from "@/common/hooks/use-window-visible";
+import { openPlayerQueue } from "@/common/lib/open-play-list-display";
 import { useUserTrackManager } from "@/common/hooks/use-user-track-manager";
 import { useShortcutForwarder } from "@/common/hooks/use-shortcut-forwarder";
+import { useUINativeAvailable } from "@/common/hooks/use-ui-native-available";
 import { useThemeInjectFromBus } from "@/common/hooks/use-theme-inject-from-bus";
 import { NeteaseURL, NeteaseArtist, NeteaseNetworkImage } from "@/common/netease/models";
 import RendererTheme from "@/common/player/ui";
@@ -58,7 +60,7 @@ const MiniPlayerPage: FC = () => {
   const { heartManager } = useUserTrackManager();
   const { checkLiked, likedChange } = useHeart(heartManager);
 
-  const useStyleTag = useSettings().preference.useMiniPlayerTrackStyleTag;
+  const { nativeSpotlight, useMiniPlayerTrackStyleTag: useStyleTag } = useSettings().preference;
   const track = meta?.track?.detail;
   const album = track?.al;
   const isPlaying = meta?.status === "playing";
@@ -119,10 +121,10 @@ const MiniPlayerPage: FC = () => {
       });
   }, [track?.id]);
 
-  const openList = useCallback(async () => {
-    await RendererWindow.display.reactReadyAwait();
-    RendererIPCMessageBus.display.deliver({ type: "play-list" });
-  }, []);
+  const available = useUINativeAvailable();
+  const display = useListenable(RendererWindow.display);
+  const listOpened = (nativeSpotlight === false || available === false) && display.opened;
+  const openList = useCallback(() => openPlayerQueue(nativeSpotlight !== false), [nativeSpotlight]);
 
   useEffect(() => {
     if (!visible) return;
@@ -302,10 +304,10 @@ const MiniPlayerPage: FC = () => {
               onClick={() => likedChange(track)}
             />
             <ControlButton
+              label="打开播放列表"
               icon={ListMusic}
-              filled={RendererWindow.display.opened}
-              pressed={RendererWindow.display.opened}
-              label={RendererWindow.display.opened ? "关闭列表" : "打开列表"}
+              filled={listOpened}
+              pressed={listOpened}
               onClick={openList}
             />
             <ControlButton

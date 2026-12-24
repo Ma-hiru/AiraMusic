@@ -213,40 +213,54 @@
   overflow-wrap: anywhere;
 }
 
-.lyric-flow__words[data-active][data-timed="true"] :is(.lyric-flow__word, rt > span) {
-  display: inline-block;
-  max-width: 100%;
-  color: var(--flow-unsung);
-}
+.lyric-flow__words[data-active][data-timed="true"] {
+  :is(.lyric-flow__word, rt > span) {
+    display: inline-block;
+    max-width: 100%;
+    color: var(--flow-unsung);
+  }
 
-// 保留相同的字框和注音尺寸，只有正在穿过字形的分界需要绘制渐变。
-.lyric-flow__words[data-active][data-timed="true"]
+  // 保留相同的字框和注音尺寸，只有正在穿过字形的分界需要绘制渐变。
   :is(
     .lyric-flow__word[data-fill="done"],
     [data-fill="done"] .lyric-flow__word,
     [data-fill="done"] rt > span
   ) {
-  color: var(--flow-accent);
-}
+    color: var(--flow-accent);
+  }
 
-.lyric-flow__words[data-active][data-timed="true"]
   :is(
     .lyric-flow__word[data-fill="moving"],
     [data-fill="moving"] .lyric-flow__word,
     [data-fill="moving"] rt > span
   ) {
-  background-image: linear-gradient(
-    to right,
-    var(--flow-accent) var(--flow-word-progress, 0%),
-    var(--flow-unsung) var(--flow-word-progress, 0%)
-  );
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+    background-image: linear-gradient(
+      to right,
+      var(--flow-accent) var(--flow-word-progress, 0%),
+      var(--flow-unsung) var(--flow-word-progress, 0%)
+    );
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
 }
 
-.lyric-flow__words[data-active],
-:is(.lyric-flow__word[data-singing], [data-singing] .lyric-flow__word) {
-  transform: translateY(var(--flow-word-rise, 0));
+// 在正文的字号下算出位移，注音继承同一像素值，避免两者在抬升时靠拢。
+@property --flow-singing-y {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+.lyric-flow[data-motion="full"] .lyric-flow__words[data-active] [data-singing] {
+  // 随涂色进度起落，长音叠加时钟给出的位移。暂停和跳转不另跑动画。
+  --flow-pulse: sin(calc(progress(var(--flow-word-progress, 0%), 0%, 100%) * 180deg));
+  --flow-singing-y: calc(-0.05em * var(--flow-pulse) + var(--flow-word-rise, 0px) * 0.5);
+
+  &.lyric-flow__word,
+  > .lyric-flow__word,
+  > rt > span {
+    transform: translateY(var(--flow-singing-y)) scale(calc(1 + 0.045 * var(--flow-pulse)));
+  }
 }
 
 .lyric-flow__words[data-active][data-timed="false"] rt {
@@ -262,6 +276,8 @@
   ruby-position: over;
 
   rt {
+    position: relative;
+    inset-block-start: min(0.6em, 10px);
     color: var(--flow-muted);
     font-size: clamp(9px, 0.3em, 20px);
     line-height: 1.05;
@@ -459,10 +475,11 @@
   }
 }
 
-.lyric-flow[data-motion="reduced"]
+.lyric-flow[data-motion="reduced"] {
   :is(.lyric-flow__word, .lyric-flow__line, .lyric-flow__list-row) {
-  transform: none !important;
-  transition: none !important;
+    transform: none !important;
+    transition: none !important;
+  }
 }
 
 @media (forced-colors: active) {
