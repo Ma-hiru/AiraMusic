@@ -1,4 +1,4 @@
-import { memo, type FC, useMemo, useCallback } from "react";
+import { memo, type FC, useMemo, useEffect, useCallback } from "react";
 import {
   Copy,
   Play,
@@ -38,6 +38,10 @@ type TrayAction = {
 const TrayPage: FC = () => {
   // 托盘窗聚焦时，命中的快捷键转发给主窗口执行
   useShortcutForwarder();
+  useEffect(() => {
+    RendererIPCMessageBus.updater.deliver("track-meta");
+    RendererIPCMessageBus.updater.deliver("track-progress");
+  }, []);
   const trackMetaBus = useListenable(RendererIPCMessageBus.trackMeta);
   const progressBus = useListenable(RendererIPCMessageBus.progress);
   const themeBus = useThemeInjectFromBus();

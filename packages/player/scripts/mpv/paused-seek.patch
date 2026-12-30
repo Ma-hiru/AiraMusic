@@ -1,0 +1,12 @@
+--- a/audio/out/buffer.c
++++ b/audio/out/buffer.c
+@@ -345,6 +345,9 @@
+     p->playing = false;
+     p->recover_pause = false;
+     p->hw_paused = false;
++    // A seek while paused discarded all device samples. get_dev_state()
++    // must not subtract the previous queue's delay from the new timestamp.
++    p->prepause_state = (struct mp_pcm_state){0};
+     p->end_time_ns = 0;
+ 
+     mp_mutex_unlock(&p->lock);

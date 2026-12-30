@@ -8,6 +8,10 @@ use std::collections::HashMap;
 pub enum WindowRole {
     Notify,
     Spotlight,
+    Radio,
+    Mini,
+    DesktopLyric,
+    Tray,
     Osd,
     #[default]
     None,

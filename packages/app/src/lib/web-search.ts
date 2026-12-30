@@ -5,10 +5,10 @@ import { MainScreenResolver } from "@/lib/screen-resolver";
 import { MainWebSearchPageConstants } from "@/constants/web";
 import { boundWebPageCache, paginateWebOutput } from "@/utils/web-page";
 
+import { parsePublicWebURL } from "./web-url-safety";
 import { WebBrowserError } from "./web-browser-error";
 import { WebBrowserSession } from "./web-browser-session";
 import { createWebPageSnapshotScript } from "./web-page-snapshot";
-import { parsePublicWebURL, assertPublicWebURL } from "./web-url-safety";
 import { createWebContentReadyScript, type WebContentReadyOptions } from "./web-page-ready";
 import {
   extractWebPage,
@@ -283,7 +283,6 @@ export class WebBrowser {
     await this.with_timeout(
       page,
       async () => {
-        await assertPublicWebURL(url);
         this.check_aborted(signal);
         if (contents.isDestroyed()) throw new DOMException("浏览器页面已关闭", "AbortError");
         return new Promise<void>((resolve, reject) => {
@@ -638,7 +637,11 @@ export class WebBrowser {
           engine,
           ...result,
           sourceTruncated: result.sourceTruncated || currentURL.length > 2_048,
-          ...(!ready ? { warnings: ["搜索结果等待已到期，当前页面可能仍在加载"] } : {})
+          ...(result.status === "blocked"
+            ? { warnings: ["搜索引擎要求人机验证，未取得搜索结果。请勿反复请求此页面。"] }
+            : !ready
+              ? { warnings: ["搜索结果等待已到期，当前页面可能仍在加载"] }
+              : {})
         };
       },
       signal

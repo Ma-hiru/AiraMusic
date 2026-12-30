@@ -42,9 +42,11 @@ export type AppUpdateState = { revision?: number } & (
 
 /** Invoke 事件类型以及参数 */
 export type InvokeEventMaps = {
+  invoke_open_radio: [undefined, Promise<boolean>];
   invoke_ui_native_available: [undefined, boolean];
   invoke_open_spotlight: [undefined, Promise<boolean>];
   invoke_app_update: ["get" | "check" | "install" | "download", Promise<AppUpdateState>];
+  invoke_native_panel: ["mini" | "lyric" | "close-lyric" | "lyric-visible", Promise<boolean>];
   invoke_spotlight_shortcut: [
     { key: string; modifiers?: ("alt" | "ctrl" | "meta" | "shift")[] },
     string

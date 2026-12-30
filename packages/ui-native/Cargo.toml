@@ -18,6 +18,7 @@ gpui = "0.3.0"
 # FreeBSD wayland, x11, or both	Required for visible windows.
 gpui_platform = { version = "0.3.0", features = ["font-kit", "wayland", "x11", "inspector"] }
 http-body-util = "0.1"
+image = { version = "0.25", default-features = false }
 raw-window-handle = "0.6"
 reqwest = "0.13.5"
 serde = "1.0.230"
@@ -35,7 +36,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["NSView
 windows-sys = { version = "0.61", features = ["Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
-x11rb = "0.13"
+x11rb = { version = "0.13", features = ["shape"] }
 
 [profile.release]
 opt-level = 3

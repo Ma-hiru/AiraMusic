@@ -56,6 +56,63 @@ function isNotify(value: unknown): value is NativeMessage {
       typeof reply["opened"] === "boolean"
     );
   }
+  const uint = (n: unknown): n is number =>
+    typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 0xffffffff;
+  const panel = value["Panel"];
+  if (isRecord(panel)) {
+    if (
+      !uint(panel["session"]) ||
+      !panel["session"] ||
+      !["mini", "lyric", "tray"].some((p) => panel["panel"] === p) ||
+      (panel["track_id"] !== null && !validId(panel["track_id"]))
+    )
+      return false;
+    const action = panel["action"];
+    const allowed = [
+      "Opened",
+      "Closed",
+      "Failed",
+      "ShowMain",
+      "Focus",
+      "Queue",
+      "Comments",
+      "Desktop",
+      "Restart",
+      "Quit",
+      "Roman",
+      "Translation"
+    ];
+    if (typeof action === "string") return allowed.includes(action);
+    if (!isRecord(action) || Object.keys(action).length !== 1) return false;
+    return (
+      uint(action["Jump"]) ||
+      uint(action["Shortcut"]) ||
+      (uint(action["Font"]) && action["Font"] >= 14 && action["Font"] <= 72) ||
+      action["Color"] === null ||
+      (uint(action["Color"]) && action["Color"] <= 0xffffff)
+    );
+  }
+  const radio = value["Radio"];
+  if (isRecord(radio)) {
+    if (
+      !uint(radio["session"]) ||
+      !radio["session"] ||
+      (radio["track_id"] !== null && !validId(radio["track_id"]))
+    )
+      return false;
+    const action = radio["action"];
+    if (typeof action === "string")
+      return ["Opened", "Failed", "Closed", "Comments", "Dislike", "EndIntelligence"].includes(
+        action
+      );
+    if (!isRecord(action) || Object.keys(action).length !== 1) return false;
+    const panel = action["Panel"];
+    return (
+      uint(action["Jump"]) ||
+      uint(action["Shortcut"]) ||
+      (isRecord(panel) && typeof panel["expanded"] === "boolean" && uint(panel["revision"]))
+    );
+  }
   const command = value["Player"];
   if (typeof command === "string")
     return ["Previous", "Toggle", "Next", "Shuffle", "CycleRepeat"].includes(command);

@@ -99,6 +99,8 @@ vi.mock("@/wins/main/hooks/use-agent-tool-handle", () => ({ useAgentToolHandle: 
 vi.mock("@/wins/main/hooks/use-island-player-action", () => ({
   useIslandPlayerAction: () => vi.fn()
 }));
+vi.mock("@/wins/main/hooks/use-native-panels", () => ({ useNativePanels: () => vi.fn() }));
+vi.mock("@/wins/main/hooks/use-native-radio", () => ({ useNativeRadio: () => vi.fn() }));
 vi.mock("@/wins/main/hooks/use-native-bridge", () => ({ useNativeBridge: vi.fn() }));
 vi.mock("@/wins/main/hooks/use-macos-preferences-bridge", () => ({
   useMacOSPreferencesBridge: vi.fn()

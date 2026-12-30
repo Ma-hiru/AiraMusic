@@ -34,10 +34,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function resize(container: HTMLElement) {
+function resize(container: HTMLElement, width = 100) {
   const inner = container.firstElementChild!;
-  Object.defineProperty(container, "clientWidth", { configurable: true, value: 100 });
-  Object.defineProperty(inner, "scrollWidth", { configurable: true, value: 300 });
+  const original = inner.firstElementChild!;
+  Object.defineProperty(container, "clientWidth", { configurable: true, value: width });
+  Object.defineProperty(original, "offsetWidth", { configurable: true, value: 300 });
   Object.defineProperty(inner, "animate", { configurable: true, value: animate });
   const observer = observers.at(-1)!;
   act(() => observer.callback([], observer as unknown as ResizeObserver));
@@ -62,7 +63,7 @@ it.each(["text", "children"] as const)(
     const observer = observers[0]!;
     const title = container.querySelector("h1")!;
     expect(observer.observe).toHaveBeenCalledWith(title);
-    expect(observer.observe).toHaveBeenCalledWith(title.firstElementChild);
+    expect(observer.observe).toHaveBeenCalledWith(title.firstElementChild!.firstElementChild);
     resize(title);
     expect(animate).toHaveBeenCalledTimes(1);
 
@@ -83,6 +84,32 @@ it.each(["text", "children"] as const)(
   }
 );
 
+it("长内容在两端都能点击，放宽后移除副本并保持原节点", () => {
+  const open = vi.fn();
+  const { container } = render(
+    <Marquee as="div">
+      <span>演唱者</span>
+      <button onClick={open}>
+        <b>歌手</b>
+      </button>
+    </Marquee>
+  );
+  const viewport = container.firstElementChild as HTMLElement;
+  const original = viewport.querySelector("button")!;
+  expect(viewport.querySelectorAll("button")).toHaveLength(1);
+  resize(viewport);
+  const copy = viewport.querySelector('[aria-hidden="true"]') as HTMLElement;
+  expect(copy.style.left).toBe("325px");
+  fireEvent.click(original);
+  fireEvent.click(copy.querySelector("b")!);
+  expect(open).toHaveBeenCalledTimes(2);
+  expect(copy.querySelector("button")!.tabIndex).toBe(-1);
+  resize(viewport, 350);
+  expect(viewport.querySelectorAll("button")).toHaveLength(1);
+  expect(viewport.querySelector("button")).toBe(original);
+  expect(animation.cancel).toHaveBeenCalledOnce();
+});
+
 it("keeps explicitly disabled content stopped until it is enabled", () => {
   const { rerender, container } = render(<Marquee options={{ disable: true }} />);
   rerender(<Marquee text="TV 动画《示例》片尾曲" options={{ disable: true }} />);
@@ -93,4 +120,27 @@ it("keeps explicitly disabled content stopped until it is enabled", () => {
   expect(observers).toHaveLength(1);
   resize(container.querySelector("h1")!);
   expect(animate).toHaveBeenCalledTimes(1);
+});
+
+it("禁用后重新开启时，测量前不复用上一次的长文本副本", () => {
+  const { rerender, container } = render(<Marquee text="较长的歌名" />);
+  const root = container.querySelector("h1")!;
+  resize(root);
+  expect(root.querySelector("[aria-hidden]")).not.toBeNull();
+  rerender(<Marquee text="短" options={{ disable: true }} />);
+  rerender(<Marquee text="短" />);
+  expect(root.querySelector("[aria-hidden]")).toBeNull();
+});
+
+it("副本更新后新增的链接仍然跳过键盘焦点，原件不受影响", async () => {
+  const { rerender, container } = render(<Marquee>歌手</Marquee>);
+  resize(container.querySelector("h1")!);
+  rerender(
+    <Marquee>
+      <a href="#artist">歌手</a>
+    </Marquee>
+  );
+  await act(async () => {});
+  const links = container.querySelectorAll("a");
+  expect([...links].map((link) => link.tabIndex)).toEqual([0, -1]);
 });

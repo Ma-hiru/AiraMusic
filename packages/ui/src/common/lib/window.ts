@@ -1,7 +1,14 @@
+import { Log } from "@/common/lib/log";
 import { delay } from "@/common/utils/time";
 import { RendererIPC } from "@mahiru/ipc/renderer";
 import { RendererRuntime } from "@/common/lib/runtime";
 import { Listenable } from "@/common/utils/listenable";
+import {
+  platform_when,
+  platform_field,
+  platform_getter,
+  platform_setter
+} from "@/common/utils/platform";
 import {
   type Message,
   type MessageData,
@@ -28,7 +35,7 @@ export const RendererWindowLabelMap = <Record<WindowType, string>>{
 export class RendererWindow extends Listenable<"react-ready" | RendererWindowEvent> {
   readonly type: WindowType;
   readonly label: string;
-  private readonly id: string;
+  private readonly disposers = new Set<NormalFunc>();
   private _opened: boolean;
   private _show: boolean;
   private _max: boolean;
@@ -37,6 +44,8 @@ export class RendererWindow extends Listenable<"react-ready" | RendererWindowEve
   private _focus: boolean;
   private _reactReady: boolean;
   private _pin: boolean;
+  @platform_field("darwin", false)
+  private _auto_hidden_traffic_light = RendererRuntime.currentWindowType === "main";
 
   get isMin() {
     return this._min;
@@ -127,6 +136,16 @@ export class RendererWindow extends Listenable<"react-ready" | RendererWindowEve
     this.executeListeners("react-ready");
   }
 
+  @platform_getter("darwin", false)
+  get auto_hidden_traffic_light() {
+    return this._auto_hidden_traffic_light;
+  }
+
+  @platform_setter("darwin")
+  set auto_hidden_traffic_light(hidden) {
+    this._auto_hidden_traffic_light = hidden;
+  }
+
   private constructor(type: WindowType) {
     super(`AppWindow(${type})`);
     this.type = type;
@@ -139,18 +158,32 @@ export class RendererWindow extends Listenable<"react-ready" | RendererWindowEve
     this._fullscreen = false;
     this._pin = false;
     this._reactReady = this.type === RendererRuntime.currentWindowType;
-    this.id = window.crypto.randomUUID();
     this.initStatus();
+    platform_when("darwin", () => {
+      if (this.type === RendererRuntime.currentWindowType) {
+        this.disposers.add(
+          this.addEventListener(
+            "focus",
+            () => this._auto_hidden_traffic_light && this.traffic_light(true)
+          )
+        );
+        this.disposers.add(
+          this.addEventListener(
+            "blur",
+            () => this._auto_hidden_traffic_light && this.traffic_light(false)
+          )
+        );
+      }
+    });
   }
 
   private initStatus() {
-    RendererIPC.MessageChannel.listen(
-      "bus_deliver_window_event",
-      "process",
-      this.updateStatus.bind(this),
-      {
-        id: this.id
-      }
+    this.disposers.add(
+      RendererIPC.MessageChannel.listen(
+        "bus_deliver_window_event",
+        "process",
+        this.updateStatus.bind(this)
+      )
     );
     RendererIPC.NormalChannel.send("invoke_window_opened", this.type).then(
       (opened) => (this.opened = opened)
@@ -172,14 +205,16 @@ export class RendererWindow extends Listenable<"react-ready" | RendererWindowEve
       this.type !== "all" &&
       this.type !== "process"
     ) {
-      RendererIPC.MessageChannel.listen(
-        "bus_deliver_react_ready",
-        "all" satisfies WindowTypeAll,
-        ({ data }) => {
-          if (data.type === "ready" && data.sender === this.type) {
-            this.reactReady = true;
+      this.disposers.add(
+        RendererIPC.MessageChannel.listen(
+          "bus_deliver_react_ready",
+          "all" satisfies WindowTypeAll,
+          ({ data }) => {
+            if (data.type === "ready" && data.sender === this.type) {
+              this.reactReady = true;
+            }
           }
-        }
+        )
       );
     }
   }
@@ -413,6 +448,10 @@ export class RendererWindow extends Listenable<"react-ready" | RendererWindowEve
     import.meta.env.DEV && RendererIPC.NormalChannel.send("event_window_debug", this.type);
   }
 
+  traffic_light(enabled = true) {
+    RendererIPC.NormalChannel.send("event_window_traffic_light", { type: this.type, enabled });
+  }
+
   close() {
     RendererIPC.NormalChannel.send("event_window_close", this.type);
   }
@@ -520,8 +559,14 @@ export class RendererWindow extends Listenable<"react-ready" | RendererWindowEve
   }
 
   override [Symbol.dispose]() {
+    for (const disposer of this.disposers) {
+      try {
+        disposer();
+      } catch (err) {
+        Log.error("RendererWindow[Symbol.dispose]", err);
+      }
+    }
     super[Symbol.dispose]();
-    RendererIPC.MessageChannel.remove(this.id);
   }
 
   private static winCache = new Map<WindowType, RendererWindow>();
@@ -592,6 +637,7 @@ export class RendererWindow extends Listenable<"react-ready" | RendererWindowEve
 
   static {
     queueMicrotask(() => {
+      // 广播自己的状态
       const sendStatus = () => {
         RendererIPC.MessageChannel.send("bus_deliver_react_ready", "all", {
           type: "ready",
@@ -599,6 +645,7 @@ export class RendererWindow extends Listenable<"react-ready" | RendererWindowEve
         });
       };
 
+      // 回答其他窗口的询问消息
       RendererIPC.MessageChannel.listen("bus_deliver_react_ready", "all", ({ data }) => {
         if (data.type !== "isReady") return;
         if (data.target !== RendererRuntime.currentWindowType) return;

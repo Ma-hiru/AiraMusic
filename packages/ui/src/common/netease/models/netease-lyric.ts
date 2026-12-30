@@ -123,6 +123,9 @@ export class NeteaseLyric implements NeteaseLyricModel {
   //endregion
 
   get key(): string {
+    // 占位歌词没有曲目 ID，行数和语言标志也相同。区分加载中、失败和无歌词，
+    // 避免辅助窗口把状态变更当作同一份歌词的重复广播。
+    if (this.placeholder) return `placeholder_${this.data[0]?.words[0]?.word ?? this.tips}`;
     return `${this.id || 0}_${this.tips}_${this.data?.length || 0}_${this.rmExisted}_${this.tlExisted}_${this.isLocalTTML}`;
   }
 

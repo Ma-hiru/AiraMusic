@@ -57,7 +57,6 @@ const useTrackTitle = (simple?: boolean) => {
         text={ts}
         options={{
           speed: 15,
-          pingPong: true,
           pauseOnHover: true,
           gapDuration: 2_500
         }}
@@ -73,7 +72,6 @@ const useTrackTitle = (simple?: boolean) => {
         text={title?.main}
         options={{
           speed: 10,
-          pingPong: true,
           pauseOnHover: true,
           gapDuration: 2_500
         }}
@@ -90,7 +88,6 @@ const useTrackTitle = (simple?: boolean) => {
         text={title.sub}
         options={{
           speed: 15,
-          pingPong: true,
           pauseOnHover: true,
           gapDuration: 2_500
         }}
@@ -107,7 +104,6 @@ const useTrackTitle = (simple?: boolean) => {
         text={simple ? [ts, alias, title?.sub].filter(Boolean).join(" / ") : alias}
         options={{
           speed: 15,
-          pingPong: true,
           pauseOnHover: true,
           gapDuration: 2_500
         }}

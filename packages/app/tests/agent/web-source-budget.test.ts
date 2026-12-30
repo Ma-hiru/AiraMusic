@@ -132,6 +132,13 @@ describe("网页源数据前置预算", () => {
     dom.window.close();
   });
 
+  it("将 DuckDuckGo 的人机验证识别为拦截，避免当成没有匹配的搜索结果", () => {
+    const dom = page('<form id="challenge-form">Please complete the following challenge</form>');
+    const result = dom.window.eval(createWebSearchExtractionScript("duckduckgo", 3));
+    expect(result).toMatchObject({ status: "blocked", returnedCount: 0 });
+    dom.window.close();
+  });
+
   it.each(["bing", "baidu", "duckduckgo"] as const)(
     "%s 搜索结果在页面内限制元数据总预算",
     (engine) => {

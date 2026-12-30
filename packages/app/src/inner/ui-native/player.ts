@@ -26,7 +26,7 @@ export function nativeTrack(track: NeteaseTrackModel): Track {
 }
 
 export function nativeLyrics(lyric: MessageData<"bus_deliver_track_meta">["lyric"]) {
-  // 仅跨进程传输逐行文本与秒数，完整逐字时间轴、注音等仍由原播放页持有。
+  // Spotlight 只需逐行文本与秒数。Radio 打开时单独同步完整逐字时间轴。
   return (lyric?.data ?? [])
     .filter((line) => !line.isBlank && !line.isBG && Number.isFinite(line.startTime))
     .map((line) => ({

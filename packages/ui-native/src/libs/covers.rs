@@ -6,18 +6,25 @@ use tokio::{runtime::Runtime, sync::Semaphore};
 
 // 与 RendererImageConstants.PlaylistPageTrackCoverSize 相同，同时用于 URL 和 store 文件键。
 const COVER_SIZE: u16 = 37;
-fn cache_id(id: i64) -> String {
-    format!("netease_image_track_{id}_{COVER_SIZE}__")
+pub const RADIO_COVER_SIZE: u16 = 388;
+fn cache_id(id: i64, size: u16) -> String {
+    format!("netease_image_track_{id}_{size}__")
 }
 
 /// 作为 GPUI 的资源标识，绝不把本地 store 的凭证放进缓存键、日志或歌曲模型。
 pub fn cover_uri(id: i64, raw: &str) -> Option<SharedUri> {
+    sized_cover_uri(id, raw, COVER_SIZE)
+}
+pub fn sized_cover_uri(id: i64, raw: &str, size: u16) -> Option<SharedUri> {
+    if !matches!(size, COVER_SIZE | RADIO_COVER_SIZE) {
+        return None;
+    }
     let mut source = Url::parse(raw).ok()?;
     if !matches!(source.scheme(), "http" | "https") || !is_cover(&source) {
         return None;
     }
     source.set_scheme("https").ok()?;
-    source.set_query(Some(&format!("param={COVER_SIZE}y{COVER_SIZE}&type=webp")));
+    source.set_query(Some(&format!("param={size}y{size}&type=webp")));
     source.set_fragment(None);
     let mut key = Url::parse(&format!("https://aira-cover.invalid/{id}")).ok()?;
     key.query_pairs_mut().append_pair("src", source.as_str());
@@ -67,11 +74,16 @@ impl Covers {
             .ok_or_else(|| anyhow::anyhow!("missing cover"))?;
         let src = Url::parse(&src)?;
         anyhow::ensure!(src.scheme() == "https" && is_cover(&src), "invalid cover");
+        let size = match src.query() {
+            Some("param=37y37&type=webp") => COVER_SIZE,
+            Some("param=388y388&type=webp") => RADIO_COVER_SIZE,
+            _ => anyhow::bail!("invalid cover size"),
+        };
         let Some((port, token, batch)) = &self.store else {
             let _permit = self.slots.acquire().await?;
             return Ok(fallback.get(src).send().await?.error_for_status()?);
         };
-        let cache_id = cache_id(id);
+        let cache_id = cache_id(id, size);
         // 先聚合整屏的检查，再限制图片读取并发，避免同一屏被信号量切成多次下载。
         batch.wait(cache_id.clone(), src).await?;
         let _permit = self.slots.acquire().await?;
@@ -90,11 +102,27 @@ fn canonical_cover() {
     let uri = cover_uri(32, "http://p1.music.126.net/img.jpg?param=300y300").unwrap();
     let key = Url::parse(&uri).unwrap();
     assert_eq!(key.path(), "/32");
-    assert_eq!(cache_id(32), "netease_image_track_32_37__");
+    assert_eq!(cache_id(32, COVER_SIZE), "netease_image_track_32_37__");
     assert_eq!(
         key.query_pairs().next().unwrap().1,
         "https://p1.music.126.net/img.jpg?param=37y37&type=webp"
     );
     assert!(cover_uri(32, "file:///etc/hosts").is_none());
     assert!(cover_uri(32, "https://music.126.net.example.net/1").is_none());
+}
+
+#[test]
+fn radio_uses_renderer_medium_cache_and_only_trusted_hosts() {
+    let url = sized_cover_uri(32, "https://p1.music.126.net/image.jpg", RADIO_COVER_SIZE).unwrap();
+    assert_eq!(
+        cache_id(32, RADIO_COVER_SIZE),
+        "netease_image_track_32_388__"
+    );
+    assert!(
+        Url::parse(&url)
+            .unwrap()
+            .query_pairs()
+            .any(|(_, v)| v.ends_with("?param=388y388&type=webp"))
+    );
+    assert!(sized_cover_uri(32, "https://music.126.net/user", 5000).is_none());
 }

@@ -1,12 +1,15 @@
+use super::icon::{Icon, icon};
 use crate::components::image_button::{ImageButton, ImageButtonBuilder};
 use gpui::{
     AbsoluteLength, AppContext, ClickEvent, Context, Entity, InteractiveElement, IntoElement,
-    ParentElement, Render, StatefulInteractiveElement, Styled, Window, div, rems, svg, white,
+    ParentElement, Render, StatefulInteractiveElement, Window, div, rems,
 };
+
+type OnClick = Box<dyn Fn(&ClickEvent, &mut Window, &Context<CloseButton>)>;
 
 pub struct CloseButton {
     icon: Entity<ImageButton>,
-    on_click: Option<Box<dyn Fn(&ClickEvent, &mut Window, &Context<Self>) + 'static>>,
+    on_click: Option<OnClick>,
 }
 impl CloseButton {
     pub fn new(cx: &mut Context<Self>, size: Option<AbsoluteLength>) -> Self {
@@ -14,18 +17,7 @@ impl CloseButton {
             icon: cx.new(|_| {
                 ImageButton::new(
                     "close",
-                    ImageButtonBuilder::svg(|| {
-                        svg().text_color(white()).data(
-                            br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
-    <path d="M3 3 L13 13 M13 3 L3 13"
-        stroke="currentColor"
-        stroke-width="1.5"
-        stroke-linecap="round"
-        fill="none"
-    />
-</svg>"#,
-                        )
-                    }),
+                    ImageButtonBuilder::svg(|| icon(Icon::Close, false)),
                     size.unwrap_or(rems(1.).into()),
                     size.unwrap_or(rems(1.).into()),
                 )

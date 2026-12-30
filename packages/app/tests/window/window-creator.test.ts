@@ -54,11 +54,21 @@ beforeEach(() => {
   mocks.create.mockImplementation(() => ({
     webContents: { setWindowOpenHandler: vi.fn() },
     unmaximize: vi.fn(),
+    once: vi.fn(),
+    isDestroyed: () => false,
     addListener: vi.fn(),
     center: vi.fn(),
     getBounds: () => mocks.memo,
     loadURL: mocks.loadURL
   }));
+});
+
+it("does not load a hidden web window destroyed before services resolve", async () => {
+  restore("miniplayer", {});
+  mocks.create.mock.results.at(-1)!.value.isDestroyed = () => true;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(mocks.loadURL).not.toHaveBeenCalled();
+  expect(mocks.setFrameURL).not.toHaveBeenCalled();
 });
 
 it("shrinks saved bounds to the work area while retaining usable minimum constraints", () => {

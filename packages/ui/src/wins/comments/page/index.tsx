@@ -4,6 +4,7 @@ import { CommentSort, CommentType } from "@/common/enum";
 import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useComments } from "@/common/hooks/use-comments";
 import { useListenable } from "@/common/hooks/use-listenable";
+import { useWindowVisible } from "@/common/hooks/use-window-visible";
 import { useAgentFocusCtx } from "@/common/hooks/use-agent-focus-ctx";
 import { useShortcutForwarder } from "@/common/hooks/use-shortcut-forwarder";
 import { useThemeInjectFromBus } from "@/common/hooks/use-theme-inject-from-bus";
@@ -60,8 +61,10 @@ const CommentsPage: FC<object> = () => {
     RendererIPCMessageBus.updater.deliver("track-meta");
   }, [dynamicContent]);
 
+  const visible = useWindowVisible();
   const lastTrackID = useRef(trackMetaBus.data?.track?.id);
   useEffect(() => {
+    if (!visible) return;
     const track = trackMetaBus.data?.track;
     const playing = trackMetaBus.data?.status === "playing";
     if (!track) return;
@@ -77,7 +80,7 @@ const CommentsPage: FC<object> = () => {
     } else {
       RendererCache.browser.setOne("comments-dynamic-content", "false");
     }
-  }, [dynamicContent, trackMetaBus.data?.status, trackMetaBus.data?.track]);
+  }, [visible, dynamicContent, trackMetaBus.data?.status, trackMetaBus.data?.track]);
 
   return (
     <div className="w-screen h-screen pt-10 overflow-hidden flex flex-col relative">

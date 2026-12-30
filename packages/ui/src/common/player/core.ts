@@ -290,7 +290,12 @@ export default class RendererPlayer extends Listenable<
     this.controller = controller;
     this.status = RendererPlayerStatus.loading;
 
+    // 切歌时一次性替换曲目快照。空闲任务可能晚于首轮通知，甚至晚于下一次切歌，
+    // 因此这里就清掉上一首的资源，避免界面和持久化拿到跨曲目的数据。
     this.current.track = current;
+    this.current.audio = null;
+    this.current.lyric = RendererLyricConstants.loadingLyric;
+    this.current.cover = null;
     this.session.next(current.id);
 
     const res: Promise<"ok" | "error" | "cancel"> = this.loadAudio(current.detail, controller)
@@ -319,6 +324,7 @@ export default class RendererPlayer extends Listenable<
       });
 
     RendererIdle.normal(() => {
+      if (controller.signal.aborted) return;
       this.loadLyric(current.detail, controller)
         .then((lyric) => {
           if (controller.signal.aborted) return;
@@ -326,19 +332,24 @@ export default class RendererPlayer extends Listenable<
           this.executeListeners();
         })
         .catch((err) => {
+          if (controller.signal.aborted) return;
           AppToast.show({ text: "加载歌词失败", type: "error" });
           Log.error(err);
+          this.current.lyric = RendererLyricConstants.loadErrorLyric;
+          this.executeListeners();
         });
     });
     RendererIdle.normal(() => {
+      if (controller.signal.aborted) return;
       this.loadCover(current.detail, controller)
         .then((cover) => {
           if (controller.signal.aborted) return;
+          cover.setAlt(current.detail.al.name || current.detail.name);
           this.current.cover = cover;
-          this.current.cover.setAlt(current.detail.al.name || current.detail.name);
           this.executeListeners();
         })
         .catch((err) => {
+          if (controller.signal.aborted) return;
           AppToast.show({ text: "加载封面失败", type: "error" });
           Log.error(err);
         });
@@ -430,6 +441,8 @@ export default class RendererPlayer extends Listenable<
       RendererImageConstants.PlayerCoverSize
     );
     if (local) return local;
+    // 旧查询返回时新曲目可能已经安排了封面缓存，不能取消新曲目的计时器。
+    controller.signal.throwIfAborted();
 
     const network = NeteaseServicesImage.notwork(track, RendererImageConstants.PlayerCoverSize);
     this.downloadCoverTimer && window.clearTimeout(this.downloadCoverTimer);

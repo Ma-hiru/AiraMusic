@@ -35,8 +35,6 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => vi.useRealTimers());
-
 async function request(runtime: WebBrowserSession, url: string) {
   const handler = mocks.sessions.find((ses) => ses === runtime.session).webRequest.onBeforeRequest
     .mock.calls[0][1];
@@ -63,7 +61,7 @@ describe("网页工具独立会话", () => {
     await Promise.all([first.close(), second.close()]);
   });
 
-  it("顶层、重定向后续请求和页面子请求使用同一公网校验", async () => {
+  it("顶层、重定向和子请求只校验 URL，不重复解析域名", async () => {
     const runtime = new WebBrowserSession();
     await runtime.ready;
     expect(await request(runtime, "https://example.com/start")).toEqual({ cancel: false });
@@ -77,75 +75,10 @@ describe("网页工具独立会话", () => {
       "ws://example.com/"
     ])
       expect(await request(runtime, url)).toEqual({ cancel: true });
-    mocks.lookup.mockResolvedValue([{ family: 4, address: "10.0.0.1" }]);
-    expect(await request(runtime, "https://redirect.example/next")).toEqual({ cancel: true });
+    expect(await request(runtime, "https://redirect.example/next")).toEqual({ cancel: false });
+    expect(await request(runtime, "https://user:password@example.com/")).toEqual({ cancel: true });
     expect(await request(runtime, "about:blank")).toEqual({ cancel: false });
-    await runtime.close();
-  });
-
-  it("同一 host 的并发子请求共享 DNS 预检，并跨路径、端口复用短缓存", async () => {
-    const lookup = Promise.withResolvers<Array<{ family: number; address: string }>>();
-    mocks.lookup.mockReturnValueOnce(lookup.promise);
-    const runtime = new WebBrowserSession();
-    await runtime.ready;
-    const first = request(runtime, "https://assets.example/one.js");
-    const second = request(runtime, "http://assets.example:8080/two.css");
-    expect(mocks.lookup).toHaveBeenCalledOnce();
-    lookup.resolve([{ family: 4, address: "93.184.216.34" }]);
-    expect(await Promise.all([first, second])).toEqual([{ cancel: false }, { cancel: false }]);
-    expect(await request(runtime, "https://assets.example/three.png")).toEqual({ cancel: false });
-    expect(mocks.lookup).toHaveBeenCalledOnce();
-    expect(mocks.networkInterfaces).toHaveBeenCalledOnce();
-    // 凭据与协议必须逐 URL 校验，不能借同 host 的缓存绕过。
-    expect(await request(runtime, "https://user:password@assets.example/private")).toEqual({
-      cancel: true
-    });
-    expect(await request(runtime, "ws://assets.example/socket")).toEqual({ cancel: true });
-    await runtime.close();
-    expect(await request(runtime, "https://assets.example/after-close")).toEqual({ cancel: true });
-    expect(mocks.lookup).toHaveBeenCalledOnce();
-  });
-
-  it("预检缓存三十秒过期，且不同 Session 不共享放行结果", async () => {
-    vi.useFakeTimers();
-    const first = new WebBrowserSession();
-    await first.ready;
-    expect(await request(first, "https://cache.example/start")).toEqual({ cancel: false });
-    mocks.lookup.mockResolvedValue([{ family: 4, address: "127.0.0.1" }]);
-    expect(await request(first, "https://cache.example/cached")).toEqual({ cancel: false });
-    const second = new WebBrowserSession();
-    await second.ready;
-    expect(await request(second, "https://cache.example/new-session")).toEqual({ cancel: true });
-    vi.setSystemTime(Date.now() + 30_000);
-    expect(await request(first, "https://cache.example/expired")).toEqual({ cancel: true });
-    expect(mocks.lookup).toHaveBeenCalledTimes(3);
-    await Promise.all([first.close(), second.close()]);
-  });
-
-  it("临时 DNS 失败仅缓存一秒，恢复后可重新校验", async () => {
-    vi.useFakeTimers();
-    mocks.lookup.mockRejectedValueOnce(new Error("EAI_AGAIN"));
-    const runtime = new WebBrowserSession();
-    await runtime.ready;
-    expect(await request(runtime, "https://retry.example/one")).toEqual({ cancel: true });
-    expect(await request(runtime, "https://retry.example/two")).toEqual({ cancel: true });
-    vi.setSystemTime(Date.now() + 1_000);
-    expect(await request(runtime, "https://retry.example/three")).toEqual({ cancel: false });
-    expect(mocks.lookup).toHaveBeenCalledTimes(2);
-    await runtime.close();
-  });
-
-  it("host 预检缓存有界，容量满时淘汰最近最少使用的结果", async () => {
-    const runtime = new WebBrowserSession();
-    await runtime.ready;
-    for (let i = 0; i < 128; i++) await request(runtime, `https://host${i}.example/`);
-    await request(runtime, "https://host0.example/touch");
-    await request(runtime, "https://extra.example/");
-    expect(mocks.lookup).toHaveBeenCalledTimes(129);
-    await request(runtime, "https://host0.example/still-cached");
-    expect(mocks.lookup).toHaveBeenCalledTimes(129);
-    await request(runtime, "https://host1.example/evicted");
-    expect(mocks.lookup).toHaveBeenCalledTimes(130);
+    expect(mocks.lookup).not.toHaveBeenCalled();
     await runtime.close();
   });
 

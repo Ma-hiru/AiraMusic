@@ -5718,6 +5718,7 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "http-body-util",
+ "image",
  "objc2-app-kit 0.3.2",
  "raw-window-handle",
  "reqwest",

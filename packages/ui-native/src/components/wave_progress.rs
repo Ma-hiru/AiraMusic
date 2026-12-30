@@ -1,4 +1,4 @@
-//! Spotlight 使用与 Mini、灵动岛相同的 wave-progress 曲线，绘制和计时全部在 GPUI 侧完成。
+//! Spotlight 与 Radio 使用与 Mini、灵动岛相同的 wave-progress 曲线，绘制和计时全部在 GPUI 侧完成。
 //! Timing and geometry adapted from AxionOS WaveformSeekBar.kt (Apache-2.0).
 //! Copyright (C) 2025 AxionOS. See NOTICE and LICENSE-APACHE-2.0.
 
@@ -85,7 +85,16 @@ impl Motion {
     }
 }
 
+#[derive(PartialEq, Eq)]
+enum Layout {
+    Regular,
+    Mini,
+    Compact,
+}
+
 pub struct WaveProgress {
+    layout: Layout,
+    pub wave: bool,
     motion: Motion,
     track_id: i64,
     duration: f64,
@@ -128,8 +137,23 @@ impl WaveProgress {
         )
     }
 
+    pub fn mini(win: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self {
+            layout: Layout::Mini,
+            ..Self::new(win, cx)
+        }
+    }
+    pub fn compact(win: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self {
+            layout: Layout::Compact,
+            ..Self::new(win, cx)
+        }
+    }
+
     fn with_state(playing: bool, p: &Progress, now: Instant) -> Self {
         let mut bar = Self {
+            layout: Layout::Regular,
+            wave: true,
             motion: Motion::new(playing, now),
             track_id: 0,
             duration: 0.,
@@ -230,14 +254,21 @@ impl Render for WaveProgress {
         } else {
             self.buffer.to
         };
-        let amplitude = if animate { amplitude } else { 0. };
+        let amplitude = if animate && self.wave { amplitude } else { 0. };
         if animate
             && (ratio > 0. || self.position.to > 0.)
-            && (self.motion.playing || amplitude > 0.01)
+            && ((self.wave && self.motion.playing)
+                || amplitude > 0.01
+                || ratio != self.position.to && self.drag.is_none())
         {
             win.request_animation_frame();
         }
         let colors = GlobalState::colors(cx);
+        let foreground = if self.layout == Layout::Regular {
+            colors.fill
+        } else {
+            colors.text
+        };
         let view = cx.weak_entity();
         let seconds = self
             .drag
@@ -247,10 +278,19 @@ impl Render for WaveProgress {
             .items_center()
             .gap(px(9.))
             .w_full()
-            .h(px(20.))
+            .h(px(match self.layout {
+                Layout::Compact => 16.,
+                Layout::Mini => 12.,
+                Layout::Regular => 20.,
+            }))
             .text_size(px(11.))
+            .when(self.layout == Layout::Mini, |d| {
+                d.text_size(px(10.)).line_height(px(12.))
+            })
             .text_color(colors.muted)
-            .child(div().min_w(px(28.)).child(time(seconds)))
+            .when(self.layout != Layout::Compact, |d| {
+                d.child(div().min_w(px(28.)).child(time(seconds)))
+            })
             .child(
                 canvas(
                     |bounds, win, _| win.insert_hitbox(bounds, HitboxBehavior::Normal),
@@ -261,7 +301,7 @@ impl Render for WaveProgress {
                         paint(
                             win,
                             bounds,
-                            colors.fill,
+                            foreground,
                             enabled.then_some(ratio),
                             buffer,
                             phase,
@@ -275,7 +315,9 @@ impl Render for WaveProgress {
                 .flex_1()
                 .h_full(),
             )
-            .child(div().min_w(px(28.)).text_right().child(time(self.duration)))
+            .when(self.layout != Layout::Compact, |d| {
+                d.child(div().min_w(px(28.)).text_right().child(time(self.duration)))
+            })
     }
 }
 

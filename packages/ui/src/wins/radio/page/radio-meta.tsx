@@ -175,23 +175,8 @@ const RadioMeta: FC<RadioMetaProps> = ({ className }) => {
         <Marquee
           className="opacity-50 text-[9.5px] text-center"
           text={title?.translate ?? title?.alias ?? title?.sub}
-          options={{
-            speed: 15,
-            pingPong: true,
-            pauseOnHover: true,
-            gapDuration: 2000
-          }}
         />
-        <Marquee
-          className="font-bold text-center text-[11.5px]"
-          text={title?.main}
-          options={{
-            speed: 10,
-            pingPong: true,
-            pauseOnHover: true,
-            gapDuration: 2000
-          }}
-        />
+        <Marquee className="font-bold text-center text-[11.5px]" text={title?.main} />
       </section>
       {/* Cover */}
       <NoDrag
@@ -260,14 +245,7 @@ const RadioMeta: FC<RadioMetaProps> = ({ className }) => {
         />
       </NoDrag>
       <NoDrag className="flex mt-1 w-35 text-[10px] shrink-0 gap-2 justify-between items-center">
-        <Marquee
-          className="flex-1 flex gap-1 items-center"
-          options={{
-            speed: 20,
-            pingPong: true,
-            pauseOnHover: true,
-            gapDuration: 2000
-          }}>
+        <Marquee className="flex-1 flex gap-1 items-center">
           {track?.ar?.map((a, index) => {
             return (
               <Fragment key={NeteaseArtist.computedKey(a, index)}>

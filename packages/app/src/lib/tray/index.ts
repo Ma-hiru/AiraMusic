@@ -56,6 +56,10 @@ export class MainTray {
     this.darwinTray?.applyCapsuleConfig(config);
   }
 
+  static refreshPanelMenu() {
+    if (this.menu instanceof LinuxTray) this.menu.refresh();
+  }
+
   private static createIcon() {
     const base = nativeImage.createFromPath(MainPathResolver.appLogoPath);
     if (process.platform !== "darwin") return base;

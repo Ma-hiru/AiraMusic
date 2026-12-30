@@ -1,3 +1,7 @@
+use crate::components::{
+    feedback::Feedback,
+    icon::{Icon, icon},
+};
 use crate::{
     ipc::{
         model::{IPCTransport, IPCTransportNotifyData},
@@ -15,17 +19,13 @@ pub fn dispatch(command: PlayerCommand, cx: &mut App) {
         tracing::warn!("player IPC: {e}");
     }
 }
-pub fn icon(path: &str, filled: bool) -> Svg {
-    let fill = if filled { "currentColor" } else { "none" };
-    svg().text_color(white()).size(px(18.)).data(format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="{fill}"><path d="{path}"/></svg>"#).as_bytes())
-}
-pub const HEART: &str = "M12 21 3 12C-3 4 7 0 12 7 17 0 27 4 21 12Z";
 pub fn button(id: &'static str) -> Stateful<Div> {
-    button_base(id).hover(|s| s.bg(white().opacity(0.14)))
+    button_base(id).child(Feedback::overlay(white().opacity(0.14), 32.))
 }
 fn button_base(id: &'static str) -> Stateful<Div> {
     div()
         .id(id)
+        .relative()
         .size(px(32.))
         .rounded_full()
         .flex()
@@ -46,11 +46,12 @@ fn control_row(cx: &App, compact: bool) -> Div {
     let playing = state.playing;
     let id = GlobalState::id(cx);
     let enabled = state.like_enabled && id.is_some();
-    let mut heart = button("heart").child(icon(HEART, state.liked).text_color(if state.liked {
-        colors.heart
-    } else {
-        colors.text
-    }));
+    let mut heart =
+        button("heart").child(icon(Icon::Heart, state.liked).text_color(if state.liked {
+            colors.heart
+        } else {
+            colors.text
+        }));
     if let Some(id) = id.filter(|_| enabled) {
         heart = heart.on_click(move |_, _, cx| dispatch(PlayerCommand::Heart(id), cx));
     } else {
@@ -63,31 +64,25 @@ fn control_row(cx: &App, compact: bool) -> Div {
         .text_color(white())
         .child(
             button("prev")
-                .child(icon("M5 5v14M19 5 8 12l11 7Z", true))
+                .child(icon(Icon::Previous, true))
                 .on_click(|_, _, cx| dispatch(PlayerCommand::Previous, cx)),
         )
         .child(
             button_base("toggle")
                 .when(compact, |b| b.size(px(26.)))
-                .bg(colors.fill)
-                .hover(move |s| s.bg(colors.fill_hover))
-                .active(move |s| s.bg(colors.fill_active))
+                .child(Feedback::new(
+                    [colors.fill, colors.fill_hover, colors.fill_active],
+                    32.,
+                ))
                 .child(
-                    icon(
-                        if playing {
-                            "M6 5h3v14H6zM15 5h3v14h-3z"
-                        } else {
-                            "M6 4l13 8-13 8Z"
-                        },
-                        true,
-                    )
-                    .text_color(colors.ink),
+                    icon(if playing { Icon::Pause } else { Icon::Play }, true)
+                        .text_color(colors.ink),
                 )
                 .on_click(|_, _, cx| dispatch(PlayerCommand::Toggle, cx)),
         )
         .child(
             button("next")
-                .child(icon("M19 5v14M5 5l11 7-11 7Z", true))
+                .child(icon(Icon::Next, true))
                 .on_click(|_, _, cx| dispatch(PlayerCommand::Next, cx)),
         )
         .child(heart)
@@ -102,10 +97,10 @@ pub fn cover(track: &Track, side: f32) -> Div {
                 .rounded_md()
                 .size_full()
                 .object_fit(ObjectFit::Cover)
-                .with_fallback(|| div().child("♫").into_any_element()),
+                .with_fallback(|| icon(Icon::Music, false).into_any_element()),
         );
     } else {
-        base = base.child("♫");
+        base = base.child(icon(Icon::Music, false));
     }
     base
 }

@@ -46,6 +46,7 @@ export function usePlayerFullscreen() {
 
   return {
     playerFullscreen: playerFullscreen && playerModal,
+    playerModal,
     containerRef
   };
 }

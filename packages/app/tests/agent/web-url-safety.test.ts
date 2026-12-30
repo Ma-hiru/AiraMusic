@@ -1,8 +1,7 @@
 import {
-  assertPublicWebURL,
+  parsePublicWebURL,
   type WebHostLookup,
   isBlockedWebAddress,
-  isPublicWebHostname,
   canRequestPublicWebURL,
   resolvePublicWebHostname
 } from "@mahiru/app/lib/web-url-safety";
@@ -63,8 +62,8 @@ describe("agent web URL safety", () => {
     };
     const empty: WebHostLookup = async () => [];
 
-    await expect(isPublicWebHostname("example.com", rejects)).resolves.toBe(false);
-    await expect(isPublicWebHostname("example.com", empty)).resolves.toBe(false);
+    await expect(resolvePublicWebHostname("example.com", rejects)).rejects.toThrow();
+    await expect(resolvePublicWebHostname("example.com", empty)).rejects.toThrow();
   });
 
   it("rejects a hostname when any DNS answer is private", async () => {
@@ -72,7 +71,6 @@ describe("agent web URL safety", () => {
       { address: "93.184.216.34", family: 4 },
       { address: "127.0.0.1", family: 4 }
     ];
-    await expect(isPublicWebHostname("example.com", mixed)).resolves.toBe(false);
     await expect(resolvePublicWebHostname("example.com", mixed)).resolves.toEqual([]);
   });
 
@@ -88,25 +86,14 @@ describe("agent web URL safety", () => {
     ]);
   });
 
-  it("revalidates redirect targets with the same fail-closed policy", async () => {
-    const publicLookup: WebHostLookup = async () => [{ address: "93.184.216.34", family: 4 }];
-    const privateLookup: WebHostLookup = async () => [{ address: "10.0.0.8", family: 4 }];
-
-    await expect(
-      assertPublicWebURL("https://example.com/start", publicLookup)
-    ).resolves.toBeInstanceOf(URL);
-    mocks.lookup.mockImplementation(privateLookup);
-    await expect(canRequestPublicWebURL("https://redirect.example/next")).resolves.toBe(false);
-  });
-
   it.each([
     "file:///etc/passwd",
     "http://user:pass@example.com",
     "http://localhost/",
     "http://0x7f000001/",
     "http://2130706433/"
-  ])("rejects unsafe URL form %s", async (url) => {
-    await expect(canRequestPublicWebURL(url)).resolves.toBe(false);
+  ])("rejects unsafe URL form %s", (url) => {
+    expect(canRequestPublicWebURL(url)).toBe(false);
   });
 });
 
@@ -126,14 +113,14 @@ describe("本机地址和请求协议", () => {
     async (address) => {
       expect(isBlockedWebAddress(address)).toBe(true);
       mocks.lookup.mockResolvedValue([{ family: address.includes(":") ? 6 : 4, address }]);
-      await expect(assertPublicWebURL("https://self.example/")).rejects.toThrow("不允许访问");
+      await expect(resolvePublicWebHostname("self.example")).resolves.toEqual([]);
     }
   );
 
-  it("每次读取当前网卡地址而不是缓存启动时快照", async () => {
-    await expect(assertPublicWebURL("https://93.184.216.34/")).resolves.toBeInstanceOf(URL);
+  it("每次读取当前网卡地址而不是缓存启动时快照", () => {
+    expect(parsePublicWebURL("https://93.184.216.34/")).toBeInstanceOf(URL);
     mocks.networkInterfaces.mockReturnValue({ en0: [{ address: "93.184.216.34" }] });
-    await expect(assertPublicWebURL("https://93.184.216.34/")).rejects.toThrow("不允许访问");
+    expect(() => parsePublicWebURL("https://93.184.216.34/")).toThrow("不允许访问");
   });
 
   it("DNS 的任一结果为本机公网地址时拒绝整个目标", async () => {
@@ -141,22 +128,20 @@ describe("本机地址和请求协议", () => {
       { family: 4, address: "93.184.216.34" },
       { family: 4, address: "8.8.4.4" }
     ]);
-    await expect(canRequestPublicWebURL("https://self.example/")).resolves.toBe(false);
+    await expect(resolvePublicWebHostname("self.example")).resolves.toEqual([]);
     expect(mocks.lookup).toHaveBeenCalledWith("self.example", { all: true, verbatim: true });
   });
 
-  it("只有显式允许时才能加载精确的 about:blank", async () => {
-    await expect(canRequestPublicWebURL("about:blank")).resolves.toBe(false);
-    await expect(canRequestPublicWebURL("about:blank", { allowAboutBlank: true })).resolves.toBe(
-      true
-    );
+  it("只允许会话内部使用精确的 about:blank，不作为用户导航地址", () => {
+    expect(() => parsePublicWebURL("about:blank")).toThrow();
+    expect(canRequestPublicWebURL("about:blank")).toBe(true);
     for (const url of [
       "about:blank#x",
       "data:text/html,hello",
       "file:///tmp/test",
       "ws://example.com/"
     ])
-      await expect(canRequestPublicWebURL(url, { allowAboutBlank: true })).resolves.toBe(false);
+      expect(canRequestPublicWebURL(url)).toBe(false);
     expect(mocks.lookup).not.toHaveBeenCalled();
   });
 
@@ -166,7 +151,36 @@ describe("本机地址和请求协议", () => {
       { family: 6, address: "invalid" }
     ]) {
       mocks.lookup.mockResolvedValue([result]);
-      await expect(canRequestPublicWebURL("https://example.com/")).resolves.toBe(false);
+      await expect(resolvePublicWebHostname("example.com")).resolves.toEqual([]);
     }
+  });
+});
+
+describe("VPN 解析", () => {
+  beforeEach(() => mocks.networkInterfaces.mockReturnValue({}));
+  const fake = { family: 4, address: "198.18.0.42" };
+  it("直接使用系统返回的占位地址，兼容混合 IPv6 记录", async () => {
+    const ipv6 = { family: 6, address: "2606:4700:4700::1111" };
+    for (const answers of [[fake], [fake, ipv6], [ipv6]]) {
+      const lookup = vi.fn().mockResolvedValue(answers);
+      await expect(resolvePublicWebHostname("www.example.com", lookup)).resolves.toEqual(answers);
+      expect(lookup).toHaveBeenCalledOnce();
+    }
+  });
+  it("例外只适用于 DNS 返回的代理网段，不包含字面量、本机网卡和相邻保留地址", async () => {
+    const host = "vpn.example.com";
+    const last = { family: 4, address: "198.19.255.255" };
+    await expect(resolvePublicWebHostname(host, async () => [last])).resolves.toEqual([last]);
+    await expect(resolvePublicWebHostname(fake.address)).resolves.toEqual([]);
+    await expect(
+      resolvePublicWebHostname(host, async () => [{ family: 4, address: "198.51.100.1" }])
+    ).resolves.toEqual([]);
+    mocks.networkInterfaces.mockReturnValue({ tun0: [fake] });
+    await expect(resolvePublicWebHostname(host, async () => [fake])).resolves.toEqual([]);
+  });
+  it("混合记录包含回环地址时仍然拒绝", async () => {
+    await expect(
+      resolvePublicWebHostname("www.example.com", async () => [fake, { family: 6, address: "::1" }])
+    ).resolves.toEqual([]);
   });
 });

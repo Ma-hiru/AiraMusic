@@ -66,7 +66,6 @@ const Progress: FC<{ serif?: boolean }> = ({ serif }) => {
           className="flex-1 flex gap-1 items-center"
           options={{
             speed: 20,
-            pingPong: true,
             pauseOnHover: true,
             gapDuration: 2000
           }}>

@@ -73,8 +73,13 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-agent-
 
-      - name: Lint
-        run: yarn lint:check
+      - name: Cache Cargo (ui-native)
+        uses: actions/cache@v5
+        with:
+          path: packages/ui-native/target/release
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-ui-native-${{ hashFiles('packages/ui-native/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-cargo-ui-native-
 
       - name: Install GPUI build dependencies
         run: |
@@ -82,6 +87,9 @@ jobs:
           sudo apt-get install --no-install-recommends -y \
             build-essential cmake pkg-config libfontconfig-dev libwayland-dev \
             libxkbcommon-x11-dev libx11-xcb-dev libvulkan1
+
+      - name: Lint
+        run: yarn lint:check
 
       - name: Install wasm-pack
         run: |

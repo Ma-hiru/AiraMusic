@@ -3,6 +3,7 @@ import { MainTray } from "@/lib/tray";
 import { MainHandle } from "@/lib/handle";
 import { MainDockCover } from "@/lib/dock-cover";
 import { Log, runWithLogContext } from "@/lib/log";
+import { relayRadio } from "@/inner/ui-native/radio";
 import { MainWindowPreset } from "@/lib/window-preset";
 import { MainWindowConstants } from "@/constants/window";
 import { MainDynamicIsland } from "@/lib/dynamic-island";
@@ -11,6 +12,7 @@ import { MainWindowManager } from "@/lib/window-manager";
 import { MainScreenResolver } from "@/lib/screen-resolver";
 import { MainExitCodeConstants } from "@/constants/exit-code";
 import { setNativeNotifications } from "@/inner/ui-native/notifications";
+import { relayPanel, focusAppWindow, setNativeWindows } from "@/inner/ui-native/panels";
 import { showNativeOSD, syncAutoPopups, setSpotlightEnabled } from "@/inner/ui-native/driver";
 import type { EventHandlers } from "@mahiru/ipc/types";
 
@@ -33,6 +35,10 @@ function nativeFlag(apply: (value: boolean) => void): EventHandlers["event_nativ
 
 export const eventHandlers: EventHandlers = {
   event_native_spotlight: nativeFlag(setSpotlightEnabled),
+  event_native_windows: nativeFlag((enabled) => {
+    setNativeWindows(enabled);
+    MainTray.refreshPanelMenu();
+  }),
   event_native_notifications: nativeFlag(setNativeNotifications),
   event_native_auto_popups: nativeFlag(syncAutoPopups),
   event_native_osd: (e, data) => {
@@ -96,6 +102,18 @@ export const eventHandlers: EventHandlers = {
     }
     return MainWindowCreator.create(MainWindowPreset.get(type));
   },
+  event_window_traffic_light: (e, data) => {
+    if (
+      process.platform !== "darwin" ||
+      e.senderFrame !== e.sender.mainFrame ||
+      typeof data?.enabled !== "boolean"
+    )
+      return;
+    // 红绿灯只跟随当前窗口的焦点与全屏状态，不允许通过 IPC 操作其他窗口。
+    const sender = BrowserWindow.fromWebContents(e.sender);
+    if (!sender || (data.type && MainWindowManager.getId(sender) !== data.type)) return;
+    sender.setWindowButtonVisibility(data.enabled);
+  },
   event_window_check_and_show: (e, type) => {
     const sender = BrowserWindow.fromWebContents(e.sender);
     if (!sender || !type) return;
@@ -116,9 +134,27 @@ export const eventHandlers: EventHandlers = {
   event_miniplayer_focus_window: (e) => {
     const sender = BrowserWindow.fromWebContents(e.sender);
     if (!sender || MainWindowManager.getId(sender) !== "miniplayer") return;
-    for (const target of ["display", "comments", "image", "main"] as const) {
-      if (MainWindowManager.checkAndShow(target)) return;
-    }
+    focusAppWindow();
+  },
+  event_native_panel_data: (e, payload) => {
+    const sender = BrowserWindow.fromWebContents(e.sender);
+    if (
+      sender &&
+      e.senderFrame === e.sender.mainFrame &&
+      MainWindowManager.getId(sender) === "main" &&
+      payload
+    )
+      relayPanel(payload);
+  },
+  event_native_radio_data: (e, payload) => {
+    const sender = BrowserWindow.fromWebContents(e.sender);
+    if (
+      sender &&
+      e.senderFrame === e.sender.mainFrame &&
+      MainWindowManager.getId(sender) === "main" &&
+      payload
+    )
+      relayRadio(payload);
   },
   event_radio_comment_panel: (e, expanded) => {
     const win = BrowserWindow.fromWebContents(e.sender);

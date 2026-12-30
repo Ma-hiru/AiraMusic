@@ -67,23 +67,13 @@ export class MainPortResolver {
     const { gap, host, count, preferred } = props;
     return {
       host,
-      [Symbol.iterator]() {
-        let i = 0;
-        return {
-          next() {
-            if (i++ === 0) {
-              return {
-                value: preferred,
-                done: !MainPortResolver.valid(preferred)
-              };
-            }
-            const value = preferred + gap * i;
-            return {
-              value,
-              done: i === count || MainPortResolver.valid(value)
-            };
-          }
-        };
+      *[Symbol.iterator]() {
+        // count 包含首选端口。遇到越界端口就停止，不能让无效值进入 listen。
+        for (let i = 0; i < count; i++) {
+          const port = preferred + gap * i;
+          if (!MainPortResolver.valid(port)) return;
+          yield port;
+        }
       }
     };
   }

@@ -54,8 +54,10 @@ export interface NeteaseSettingsModel {
     trayCapsuleEnabled: boolean;
     /** macOS 菜单栏胶囊：歌词视口宽度（pt） */
     trayCapsuleWidth: number;
-    /** macOS Dock 图标：播放时显示专辑封面 */
+    /** 使用 GPUI 渲染托盘、桌面歌词、迷你播放器和 Radio */
+    nativeWindows: boolean;
     nativeSpotlight: boolean;
+    /** macOS Dock 图标：播放时显示专辑封面 */
     dockCoverEnabled: boolean;
     nativeNotifications: boolean;
     /** macOS 灵动岛 */
@@ -106,12 +108,13 @@ export const defaultSettings: NeteaseSettingsModel = {
   },
   preference: {
     defaultUseDisplayWindow: false,
-    useWavePlayerProgress: false,
+    useWavePlayerProgress: true,
     useWaveMiniPlayerProgress: true,
     useExtraTTML: false,
     trayCapsuleEnabled: true,
     trayCapsuleWidth: 150,
     dockCoverEnabled: true,
+    nativeWindows: true,
     nativeSpotlight: true,
     nativeNotifications: true,
     dynamicIslandEnabled: true,

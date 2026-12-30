@@ -23,7 +23,6 @@ const BarCover: FC<object> = () => {
 
   const marqueeOpts = {
     speed: 20,
-    pingPong: true,
     pauseOnHover: true,
     gapDuration: 2000
   };

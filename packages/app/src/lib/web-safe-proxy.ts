@@ -7,6 +7,7 @@ import {
   request as createHTTPRequest
 } from "node:http";
 
+import { WebBrowserError } from "./web-browser-error";
 import { resolvePublicWebHostname } from "./web-url-safety";
 
 const ProxyHost = "127.0.0.1";
@@ -34,7 +35,9 @@ export async function createPublicWebProxy(): Promise<{
   server.on("clientError", (_error, socket) => socket.destroy());
 
   async function endpoint(hostname: string) {
-    const addresses = await resolvePublicWebHostname(hostname);
+    const addresses = await resolvePublicWebHostname(hostname).catch(() => {
+      throw new WebBrowserError("service", "域名解析失败");
+    });
     if (closing) throw new Error("网页代理已关闭");
     const address = addresses.find((item) => item.family === 4) ?? addresses[0];
     if (!address) throw new Error("目标不是可安全解析的公网地址");
@@ -78,9 +81,10 @@ export async function createPublicWebProxy(): Promise<{
       request.once("aborted", () => upstream.destroy());
       response.once("close", () => upstream.destroy());
       request.pipe(upstream);
-    } catch {
-      if (!response.headersSent) response.writeHead(403);
-      response.end("Forbidden");
+    } catch (error) {
+      const status = error instanceof WebBrowserError ? 502 : 403;
+      if (!response.headersSent) response.writeHead(status);
+      response.end();
     }
   }
 
@@ -107,8 +111,9 @@ export async function createPublicWebProxy(): Promise<{
       upstream.once("close", () => client.destroy());
       client.once("error", () => upstream.destroy());
       client.once("close", () => upstream.destroy());
-    } catch {
-      if (!client.destroyed) client.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+    } catch (error) {
+      const status = error instanceof WebBrowserError ? "502 Bad Gateway" : "403 Forbidden";
+      if (!client.destroyed) client.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
     }
   }
 

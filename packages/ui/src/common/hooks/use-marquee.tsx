@@ -1,22 +1,35 @@
-import { useRef, useEffect, type RefObject } from "react";
+import { useRef, useState, useEffect, type RefObject } from "react";
 import { useUpdate } from "@/common/hooks/use-update";
 import { useLatestRef } from "@/common/hooks/use-latest-ref";
 import { useWindowVisible } from "@/common/hooks/use-window-visible";
 
 export type MarqueeOpts = {
-  /** 像素/秒 单位，默认 30 */
+  /** 像素/秒，默认 28 */
   speed?: number;
-  /** 如果为 true，用 ping-pong（往返）模式；否则到末尾后瞬回起点并继续 */
-  pingPong?: boolean;
   /** 悬停时是否暂停 */
   pauseOnHover?: boolean;
-  /** 到达端点后的停留时长（ms） */
+  /** 初次开始前的停留时长（ms） */
   gapDuration?: number;
   /** 是否暂停 */
   pause?: boolean;
   /** 是否禁用 */
   disable?: boolean;
 };
+
+/** 与 GPUI 的 period 对齐。第二份内容到达原点时复位，两帧的画面相同。 */
+export function marqueeCycle(length: number, width: number, speed: number, hold: number) {
+  if (width <= 0 || length <= width + 2 || !Number.isFinite(speed) || speed <= 0) return;
+  const distance = length + Math.min(28, width / 4);
+  return {
+    distance,
+    delay: Math.max(0, hold),
+    duration: (distance * 1000) / speed,
+    frames: [
+      { transform: "translate3d(0,0,0)" },
+      { transform: "translate3d(-" + distance + "px,0,0)" }
+    ]
+  };
+}
 
 /**
  * 跑马灯：对容器内第一个子元素做 translateX 动画。
@@ -26,14 +39,10 @@ export type MarqueeOpts = {
  * 尺寸或内容变化由 ResizeObserver 触发重建（observe 时会立即回调一次，无需手动初始化）。
  */
 export function useMarquee(containerRef: RefObject<Nullable<HTMLElement>>, opts: MarqueeOpts = {}) {
-  const {
-    pause,
-    disable,
-    speed = 30,
-    pingPong = true,
-    gapDuration = 1000,
-    pauseOnHover = true
-  } = opts;
+  const { pause, disable, speed = 28, gapDuration = 2000, pauseOnHover = true } = opts;
+  const [distance, setDistance] = useState(0);
+  // 停用会销毁测量器。清掉上一次宽度，重新启用后要等原件重新测量才挂副本。
+  if (disable && distance !== 0) setDistance(0);
   const animationRef = useRef<Nullable<Animation>>(null);
   const hoveringRef = useRef(false);
   const visible = useWindowVisible();
@@ -45,47 +54,45 @@ export function useMarquee(containerRef: RefObject<Nullable<HTMLElement>>, opts:
 
     const container = containerRef.current;
     const inner = container?.firstElementChild;
-    if (!container || !(inner instanceof HTMLElement)) return;
+    const content = inner?.firstElementChild;
+    if (!container || !(inner instanceof HTMLElement) || !(content instanceof HTMLElement)) return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 
-    const observer = new ResizeObserver(() => {
+    const rebuild = () => {
       animationRef.current?.cancel();
       animationRef.current = null;
-      const distance = inner.scrollWidth - container.clientWidth;
-      if (distance <= 2) return; // 极小的距离不启动
-
-      const travel = (distance / speed) * 1000;
-      const total = pingPong ? (travel + gapDuration) * 2 : travel + gapDuration;
-      // 关键帧内的 easing 作用于该帧到下一帧的区间，端点间用 ease-in-out 平滑起停。
-      const keyframes: Keyframe[] = pingPong
-        ? [
-            { transform: "translateX(0)", offset: 0, easing: "ease-in-out" },
-            { transform: `translateX(${-distance}px)`, offset: travel / total },
-            {
-              transform: `translateX(${-distance}px)`,
-              offset: (travel + gapDuration) / total,
-              easing: "ease-in-out"
-            },
-            { transform: "translateX(0)", offset: (travel * 2 + gapDuration) / total },
-            { transform: "translateX(0)", offset: 1 }
-          ]
-        : [
-            { transform: "translateX(0)", offset: 0, easing: "ease-in-out" },
-            { transform: `translateX(${-distance}px)`, offset: travel / total },
-            { transform: `translateX(${-distance}px)`, offset: 1 }
-          ];
-
-      animationRef.current = inner.animate(keyframes, { duration: total, iterations: Infinity });
+      // 只量原件。副本使用绝对定位，不能把它计入下一轮的宽度。
+      const cycle =
+        !reduce?.matches &&
+        marqueeCycle(content.offsetWidth, container.clientWidth, speed, gapDuration);
+      if (!cycle) {
+        setDistance(0);
+        return;
+      }
+      setDistance(cycle.distance);
+      animationRef.current = inner.animate(cycle.frames, {
+        duration: cycle.duration,
+        delay: cycle.delay,
+        iterations: Infinity,
+        easing: "linear"
+      });
       if (hoveringRef.current || pauseRef.current) animationRef.current.pause();
-    });
+    };
+    const observer = new ResizeObserver(rebuild);
+    const changes = new MutationObserver(rebuild);
+    changes.observe(content, { childList: true, characterData: true, subtree: true });
     observer.observe(container);
-    observer.observe(inner);
+    observer.observe(content);
+    reduce?.addEventListener?.("change", rebuild);
 
     return () => {
+      reduce?.removeEventListener?.("change", rebuild);
+      changes.disconnect();
       observer.disconnect();
       animationRef.current?.cancel();
       animationRef.current = null;
     };
-  }, [containerRef, speed, pingPong, pauseOnHover, gapDuration, update.count, disable, pauseRef]);
+  }, [containerRef, speed, pauseOnHover, gapDuration, update.count, disable, pauseRef]);
 
   useEffect(() => {
     if (disable || !pauseOnHover) return;
@@ -119,6 +126,7 @@ export function useMarquee(containerRef: RefObject<Nullable<HTMLElement>>, opts:
   }, [disable, pause, visible]);
 
   return {
+    distance: disable ? 0 : distance,
     update
   };
 }

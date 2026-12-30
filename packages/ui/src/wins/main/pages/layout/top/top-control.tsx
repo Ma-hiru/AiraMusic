@@ -2,9 +2,10 @@ import { Bot, BoomBox, Settings, PictureInPicture } from "lucide-react";
 import { memo, useRef, type FC, useState, useEffect, useCallback } from "react";
 import { Log } from "@/common/lib/log";
 import { RendererCache } from "@/common/lib/cache";
+import { platform } from "@/common/utils/platform";
 import { RendererIPC } from "@mahiru/ipc/renderer";
-import { RendererDevice } from "@/common/lib/device";
 import { RendererWindow } from "@/common/lib/window";
+import { useSettings } from "@/common/store/settings";
 import { RendererIPCMessageBus } from "@/common/lib/bus";
 import AppToast from "@/common/components/display/toast";
 import RendererPlayerHandle from "@/wins/main/lib/handle";
@@ -30,7 +31,7 @@ const TopControl: FC = () => {
       };
 
       if (quiting) return exit();
-      if ((await RendererDevice.platform) === "darwin") return hidden();
+      if (platform("darwin")) return hidden();
 
       const behavior = RendererCache.browser.getOne<Behavior>("main-exit-behavior");
       if (behavior === "exit") {
@@ -66,38 +67,68 @@ const TopControl: FC = () => {
     [create]
   );
 
-  const openMini = useCallback(() => {
-    RendererWindow.current.hide();
-    RendererWindow.mini
-      .reactReadyAwait()
-      .then(() => {
-        RendererWindow.mini.show();
-        RendererWindow.mini.focus();
-      })
-      .catch((err) => {
-        Log.error("top-control", err);
-        RendererWindow.current.show();
-        RendererWindow.current.focus();
-        AppToast.show({ type: "error", text: "窗口启动超时，请检查配置或重启应用" });
-      });
-  }, []);
+  const nativeWindows = useSettings().preference.nativeWindows;
+  const openingMini = useRef(false);
+  const openMini = useCallback(async () => {
+    if (openingMini.current) return;
+    openingMini.current = true;
+    try {
+      if (
+        nativeWindows &&
+        (await RendererIPC.NormalChannel.send("invoke_native_panel", "mini").catch(() => false))
+      )
+        return;
+      RendererWindow.current.hide();
+      await RendererWindow.mini
+        .reactReadyAwait()
+        .then(() => {
+          RendererWindow.mini.show();
+          RendererWindow.mini.focus();
+        })
+        .catch((err) => {
+          Log.error("top-control", err);
+          RendererWindow.current.show();
+          RendererWindow.current.focus();
+          AppToast.show({ type: "error", text: "窗口启动超时，请检查配置或重启应用" });
+        });
+    } finally {
+      openingMini.current = false;
+    }
+  }, [nativeWindows]);
 
-  const openRadio = useCallback(() => {
-    RendererWindow.current.hide();
-    RendererWindow.radio
-      .reactReadyAwait()
-      .then(() => {
+  const openingRadio = useRef(false);
+  const openRadio = useCallback(async () => {
+    if (openingRadio.current) return;
+    openingRadio.current = true;
+    try {
+      if (
+        nativeWindows &&
+        (await RendererIPC.NormalChannel.send("invoke_open_radio", undefined).catch(() => false))
+      ) {
         RendererWindow.lyric.close();
-        RendererWindow.radio.show();
-        RendererWindow.radio.focus();
-      })
-      .catch((err) => {
-        Log.error("top-control", err);
-        RendererWindow.current.show();
-        RendererWindow.current.focus();
-        AppToast.show({ type: "error", text: "窗口启动超时，请检查配置或重启应用" });
-      });
-  }, []);
+        return;
+      }
+      await RendererWindow.radio
+        .reactReadyAwait()
+        .then(() => {
+          if (nativeWindows)
+            void RendererIPC.NormalChannel.send("invoke_native_panel", "close-lyric").catch(
+              () => false
+            );
+          RendererWindow.lyric.close();
+          RendererWindow.radio.show();
+          RendererWindow.radio.focus();
+        })
+        .catch((err) => {
+          Log.error("top-control", err);
+          RendererWindow.current.show();
+          RendererWindow.current.focus();
+          AppToast.show({ type: "error", text: "窗口启动超时，请检查配置或重启应用" });
+        });
+    } finally {
+      openingRadio.current = false;
+    }
+  }, [nativeWindows]);
 
   const openAgent = useCallback(async () => {
     if (openingAgent) return;

@@ -1,3 +1,4 @@
+mod lyric;
 mod playback;
 mod playlist;
 mod theme;
@@ -58,6 +59,7 @@ impl GlobalState {
         cx.set_global(RecentState::default());
         cx.set_global(PlaylistState::default());
         cx.set_global(LyricsState::default());
+        cx.set_global(lyric::TimedLyricsState::default());
         cx.set_global(ThemeState::from(Theme {
             main_color: 0xffcfb5,
             palette: Default::default(),
@@ -164,6 +166,7 @@ impl GlobalState {
         if Self::id(cx) != track.as_ref().map(|t| t.id) {
             cx.set_global(ProgressState::default());
             cx.set_global(LyricsState::default());
+            cx.set_global(lyric::TimedLyricsState::default());
             cx.set_global(PlaybackState::default());
         }
         if Self::track(cx) != track.as_ref() {

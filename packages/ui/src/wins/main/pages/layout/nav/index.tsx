@@ -3,8 +3,8 @@ import { useAtomValue } from "jotai";
 import { memo, useRef, type FC, useState, useCallback } from "react";
 import { Stage } from "@/common/enum";
 import { useUser } from "@/common/store/user";
+import { platform } from "@/common/utils/platform";
 import { useStage } from "@/common/hooks/use-stage";
-import { RendererDevice } from "@/common/lib/device";
 import { sidebarAtom } from "@/wins/main/atoms/layout";
 import { RendererIPCMessageBus } from "@/common/lib/bus";
 import Divider from "@/common/components/layout/divider";
@@ -14,7 +14,7 @@ import NavFloat from "./float";
 import NavMenu from "./nav-menu";
 import NavPlayList, { type NavPlaylistRef } from "./nav-playlist";
 
-const isDarwin = (await RendererDevice.platform) === "darwin";
+const isDarwin = platform("darwin");
 
 const Nav: FC<object> = () => {
   const { stage } = useStage();

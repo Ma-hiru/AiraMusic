@@ -1,10 +1,10 @@
-use super::{
-    Spotlight,
-    queue::{album_link, art, artists},
-};
+use super::Spotlight;
+use crate::components::icon::{Icon, icon};
+use crate::components::track_links::{album_link, art, artists};
 use crate::model::player::{PlayerCommand, Repeat};
 use crate::{components::player::*, state::GlobalState};
 use gpui::{prelude::*, *};
+
 impl Spotlight {
     pub(super) fn footer(&self, cx: &mut Context<Self>) -> Div {
         let colors = GlobalState::colors(cx);
@@ -43,25 +43,32 @@ impl Spotlight {
             .pt(px(6.))
             .child(
                 footer
-              .child(mode_button("shuffle", "M3 6h3c6 0 6 12 12 12h3l-3-3m3 3-3 3M3 18h3c6 0 6-12 12-12h3l-3-3m3 3-3 3",state.shuffle,PlayerCommand::Shuffle,cx))
-              .child(controls(cx))
-              .child(mode_button("repeat", if state.repeat == Repeat::One {
-                "M3 11V9a3 3 0 0 1 3-3h14l-3-3m3 3-3 3M21 13v2a3 3 0 0 1-3 3H4l3 3m-3-3 3-3M10 11l2-2v6"
-              }else{"M3 11V9a3 3 0 0 1 3-3h14l-3-3m3 3-3 3M21 13v2a3 3 0 0 1-3 3H4l3 3m-3-3 3-3"},state.repeat != Repeat::Off,PlayerCommand::CycleRepeat,cx))
-              .child(
-                    button("lyrics")
-                        .child(icon(
-                            if self.expanded {
-                                "M5 15l7-7 7 7"
-                            } else {
-                                "M5 9l7 7 7-7"
-                            },
-                            false,
-                        ))
-                        .on_click(cx.listener(|this, _, win, cx| {
-                            this.toggle_lyrics(win,cx);
-                        })),
-                ),
+                    .child(controls(cx))
+                    .child(mode_button(
+                        "shuffle",
+                        Icon::Shuffle,
+                        state.shuffle,
+                        PlayerCommand::Shuffle,
+                        cx,
+                    ))
+                    .child(mode_button(
+                        "repeat",
+                        if state.repeat == Repeat::One {
+                            Icon::RepeatOne
+                        } else {
+                            Icon::Repeat
+                        },
+                        state.repeat != Repeat::Off,
+                        PlayerCommand::CycleRepeat,
+                        cx,
+                    ))
+                    .child(
+                        button("lyrics")
+                            .child(Icon::ChevronDown.turn(self.expanded, 18.))
+                            .on_click(cx.listener(|this, _, win, cx| {
+                                this.toggle_lyrics(win, cx);
+                            })),
+                    ),
             )
             .child(self.progress.clone())
     }
@@ -69,14 +76,14 @@ impl Spotlight {
 
 fn mode_button(
     id: &'static str,
-    path: &str,
+    glyph: Icon,
     active: bool,
     command: PlayerCommand,
     cx: &App,
 ) -> Stateful<Div> {
     let colors = GlobalState::colors(cx);
     let b = button(id)
-        .child(icon(path, false).text_color(if active { colors.accent } else { colors.muted }))
+        .child(icon(glyph, false).text_color(if active { colors.accent } else { colors.muted }))
         .when(active, |d| d.bg(colors.selection));
     if GlobalState::playback(cx).mode_enabled {
         b.on_click(move |_, _, cx| dispatch(command.clone(), cx))

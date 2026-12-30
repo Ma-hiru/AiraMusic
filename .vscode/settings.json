@@ -2,6 +2,10 @@
   "rust-analyzer.linkedProjects": [
     "packages/agent/Cargo.toml",
     "packages/native/Cargo.toml",
-    "packages/wasm/Cargo.toml"
+    "packages/wasm/Cargo.toml",
+    "packages/player/Cargo.toml",
+    "packages/ui-native/Cargo.toml",
+    "packages/player/crates/mpv/Cargo.toml",
+    "packages/player/crates/service/Cargo.toml"
   ]
 }

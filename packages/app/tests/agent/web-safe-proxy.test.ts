@@ -1,5 +1,5 @@
 import { PassThrough } from "node:stream";
-import { assertPublicWebURL } from "@mahiru/app/lib/web-url-safety";
+import { parsePublicWebURL } from "@mahiru/app/lib/web-url-safety";
 import { createPublicWebProxy } from "@mahiru/app/lib/web-safe-proxy";
 
 const mocks = vi.hoisted(() => ({
@@ -118,6 +118,15 @@ describe("公开网页代理", () => {
     req.end();
   });
 
+  it("CONNECT 将系统 DNS 的占位地址原样交给 VPN 路由", async () => {
+    mocks.lookup.mockResolvedValue([{ family: 4, address: "198.18.1.2" }]);
+    const { server } = await start();
+    server.emit("connect", request("vpn.example.com:443"), socket(), Buffer.alloc(0));
+    await vi.waitFor(() => expect(mocks.connect).toHaveBeenCalledOnce());
+    expect(mocks.connect).toHaveBeenCalledWith({ host: "198.18.1.2", family: 4, port: 443 });
+    expect(mocks.lookup).toHaveBeenCalledOnce();
+  });
+
   it("CONNECT 连接绑定已验证的公网 IPv6，不再向传输层传域名", async () => {
     mocks.lookup.mockResolvedValue([{ family: 6, address: "2606:4700:4700::1111" }]);
     const { server } = await start();
@@ -143,8 +152,9 @@ describe("公开网页代理", () => {
     expect(mocks.request).not.toHaveBeenCalled();
   });
 
-  it.each(["http", "connect"])("URL 预检之后 DNS 变为私网时，%s 转发再次拒绝", async (mode) => {
-    await expect(assertPublicWebURL("https://rebind.example/")).resolves.toBeInstanceOf(URL);
+  it.each(["http", "connect"])("%s 只在实际连接时解析一次并拒绝回环地址", async (mode) => {
+    expect(parsePublicWebURL("https://rebind.example/")).toBeInstanceOf(URL);
+    expect(mocks.lookup).not.toHaveBeenCalled();
     mocks.lookup.mockResolvedValue([{ family: 4, address: "127.0.0.1" }]);
     const { server } = await start();
     const res = response();
@@ -157,10 +167,22 @@ describe("公开网页代理", () => {
     });
     expect(mocks.request).not.toHaveBeenCalled();
     expect(mocks.connect).not.toHaveBeenCalled();
+    expect(mocks.lookup).toHaveBeenCalledOnce();
+  });
+
+  it("临时解析失败返回 502，下一次实际连接可以立即恢复", async () => {
+    mocks.lookup.mockRejectedValueOnce(new Error("EAI_AGAIN"));
+    const { server } = await start();
+    const res = response();
+    server.emit("request", request("http://retry.example/"), res);
+    await vi.waitFor(() => expect(res.statusCode).toBe(502));
+    expect(mocks.request).not.toHaveBeenCalled();
+    server.emit("request", request("http://retry.example/"), response());
+    await vi.waitFor(() => expect(mocks.request).toHaveBeenCalledOnce());
     expect(mocks.lookup).toHaveBeenCalledTimes(2);
   });
 
-  it("同 host 的第二次实际连接仍重新校验 DNS，不使用 Session 预检缓存", async () => {
+  it("同 host 的第二次实际连接仍重新校验 DNS", async () => {
     const { server } = await start();
     server.emit("request", request("http://same-host.example/first"), response());
     await vi.waitFor(() => expect(mocks.request).toHaveBeenCalledOnce());

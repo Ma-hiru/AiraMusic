@@ -1,0 +1,115 @@
+--- a/player/core.h
++++ b/player/core.h
+@@ -252,6 +252,10 @@
+     struct m_config *mconfig;
+     struct input_ctx *input;
+     struct mp_client_api *clients;
++
++    // Only accessed under the playback core lock. Buffers are borrowed.
++    void (*aira_pcm)(void *, int64_t, double, int, int, const float *, int);
++    void *aira_pcm_ctx;
+     struct mp_dispatch_queue *dispatch;
+     struct mp_cancel *playback_abort;
+     // Number of asynchronous tasks that still need to finish until MPContext
+--- a/player/client.c
++++ b/player/client.c
+@@ -392,6 +392,17 @@
+ static void unlock_core(mpv_handle *ctx)
+ {
+     mp_dispatch_unlock(ctx->mpctx->dispatch);
++}
++
++// Unregistering waits for the current producer to return before the caller
++// releases its context. The producer must never call back into libmpv.
++MPV_EXPORT void mpv_aira_set_pcm_callback(mpv_handle *ctx,
++    void (*cb)(void *, int64_t, double, int, int, const float *, int), void *data)
++{
++    lock_core(ctx);
++    ctx->mpctx->aira_pcm = cb;
++    ctx->mpctx->aira_pcm_ctx = data;
++    unlock_core(ctx);
+ }
+ 
+ void mpv_wait_async_requests(mpv_handle *ctx)
+--- a/player/audio.c
++++ b/player/audio.c
+@@ -26,6 +26,7 @@
+ 
+ #include "common/msg.h"
+ #include "common/encode.h"
++#include "common/playlist.h"
+ #include "options/options.h"
+ #include "common/common.h"
+ #include "osdep/timer.h"
+@@ -681,6 +682,47 @@
+     }
+ }
+ 
++// Copy only complete, clipped PCM frames. Keep the device's format and
++// channel layout untouched. No allocation or user code on the playback core.
++static void aira_pcm_tap(struct MPContext *mpctx, struct mp_aframe *af)
++{
++    int fmt = mp_aframe_get_format(af);
++    int channels = mp_aframe_get_channels(af);
++    int frames = mp_aframe_get_size(af);
++    uint8_t **data = mp_aframe_get_data_ro(af);
++    bool planar = af_fmt_is_planar(fmt);
++    int packed = af_fmt_from_planar(fmt);
++    int rate = mp_aframe_get_rate(af);
++    double pts = mp_aframe_get_pts(af);
++    double effective = mp_aframe_get_effective_rate(af);
++    float block[2048];
++
++    if (!data || !mpctx->playing || channels < 1 || channels > 2048 ||
++        rate <= 0 || effective <= 0 || !af_fmt_is_pcm(fmt))
++        return;
++
++    for (int start = 0; start < frames; ) {
++        int count = MPMIN(frames - start, 2048 / channels);
++        for (int i = 0; i < count * channels; i++) {
++            const void *p = data[planar ? i % channels : 0];
++            size_t n = planar ? start + i / channels : (size_t)start * channels + i;
++            switch (packed) {
++            case AF_FORMAT_U8: block[i] = (((const uint8_t *)p)[n] - 128) / 128.f; break;
++            case AF_FORMAT_S16: block[i] = ((const int16_t *)p)[n] / 0x1p15f; break;
++            case AF_FORMAT_S32: block[i] = ((const int32_t *)p)[n] / 0x1p31f; break;
++            case AF_FORMAT_S64: block[i] = ((const int64_t *)p)[n] / 0x1p63f; break;
++            case AF_FORMAT_FLOAT: block[i] = ((const float *)p)[n]; break;
++            case AF_FORMAT_DOUBLE: block[i] = ((const double *)p)[n]; break;
++            default: return;
++            }
++        }
++        double time = pts == MP_NOPTS_VALUE ? pts : pts + start / effective;
++        mpctx->aira_pcm(mpctx->aira_pcm_ctx, mpctx->playing->id, time, rate,
++                        channels, block, count * channels);
++        start += count;
++    }
++}
++
+ static void ao_process(struct mp_filter *f)
+ {
+     struct ao_chain *ao_c = f->priv;
+@@ -752,6 +794,8 @@
+             return;
+         }
+ 
++        if (mpctx->aira_pcm)
++            aira_pcm_tap(mpctx, af);
+         mpctx->shown_aframes += samples;
+         double real_samplerate = mp_aframe_get_rate(af) / mpctx->audio_speed;
+         if (mpctx->video_status != STATUS_EOF)
+--- a/include/mpv/client.h
++++ b/include/mpv/client.h
+@@ -1771,6 +1771,12 @@
+  * @param d arbitrary userdata passed to cb
+  */
+ MPV_EXPORT void mpv_set_wakeup_callback(mpv_handle *ctx, void (*cb)(void *d), void *d);
++
++// AiraMusic extension. Borrowed, interleaved float samples, valid only during
++// cb(data, entry_id, pts, sample_rate, channels, samples, sample_count).
++// Pass NULL to unregister synchronously. Never reenter mpv from cb.
++MPV_EXPORT void mpv_aira_set_pcm_callback(mpv_handle *ctx,
++    void (*cb)(void *, int64_t, double, int, int, const float *, int), void *data);
+ 
+ /**
+  * Block until all asynchronous requests are done. This affects functions like

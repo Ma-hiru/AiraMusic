@@ -26,6 +26,7 @@ import { useTrackWiki } from "@/common/hooks/use-track-wiki";
 import { useListenable } from "@/common/hooks/use-listenable";
 import { repeatModeControls } from "@/common/constants/repeat";
 import { useWindowTitle } from "@/common/hooks/use-window-title";
+import { useDesktopLyrics } from "@/common/hooks/use-desktop-lyrics";
 import { useWindowVisible } from "@/common/hooks/use-window-visible";
 import { openPlayerQueue } from "@/common/lib/open-play-list-display";
 import { useUserTrackManager } from "@/common/hooks/use-user-track-manager";
@@ -43,19 +44,12 @@ import type { ReactNode } from "react";
 
 import MiniProgress from "./mini-progress";
 
-const marqueeOpts = {
-  speed: 10,
-  pingPong: true,
-  pauseOnHover: true,
-  gapDuration: 2000
-};
-
 const MiniPlayerPage: FC = () => {
   // 迷你播放器聚焦时，命中的快捷键转发给主窗口执行
   useShortcutForwarder();
   const visible = useWindowVisible();
   const themeBus = useThemeInjectFromBus();
-  const lyricWindow = useListenable(RendererWindow.lyric);
+  const { toggle: toggleLyrics, active: lyricsVisible } = useDesktopLyrics();
   const { data: meta } = useListenable(RendererIPCMessageBus.trackMeta, !visible);
   const { heartManager } = useUserTrackManager();
   const { checkLiked, likedChange } = useHeart(heartManager);
@@ -92,16 +86,8 @@ const MiniPlayerPage: FC = () => {
   }, []);
 
   const toggleLyric = useCallback(() => {
-    if (lyricWindow.isShow) {
-      lyricWindow.close();
-    } else if (lyricWindow.opened) {
-      lyricWindow.show();
-    } else {
-      void lyricWindow
-        .reactReadyAwait()
-        .catch((error) => Log.error("MiniPlayer", "打开桌面歌词失败", error));
-    }
-  }, [lyricWindow]);
+    void toggleLyrics().catch((error) => Log.error("MiniPlayer", "打开桌面歌词失败", error));
+  }, [toggleLyrics]);
 
   const commentOpenPadding = useRef(false);
   const toggleComment = useCallback(() => {
@@ -196,15 +182,13 @@ const MiniPlayerPage: FC = () => {
           <div className="min-w-0">
             <Marquee
               className="text-[13px] font-semibold leading-4"
-              options={marqueeOpts}
               text={meta?.track?.name || "暂无播放"}
             />
             <Marquee
               className="text-[10px] font-semibold opacity-85 leading-3 mb-px"
               text={alias}
-              options={marqueeOpts}
             />
-            <Marquee className="text-[10px] font-medium leading-4 opacity-75" options={marqueeOpts}>
+            <Marquee className="text-[10px] font-medium leading-4 opacity-75">
               <span>
                 {track?.ar.map((artist, index) => (
                   <Fragment key={NeteaseArtist.computedKey(artist, index)}>
@@ -318,8 +302,8 @@ const MiniPlayerPage: FC = () => {
               onClick={toggleComment}
             />
             <ControlButton
-              pressed={lyricWindow.isShow}
-              label={lyricWindow.isShow ? "关闭桌面歌词" : "打开桌面歌词"}
+              pressed={lyricsVisible}
+              label={lyricsVisible ? "关闭桌面歌词" : "打开桌面歌词"}
               onClick={toggleLyric}>
               <span className="text-xs font-semibold">词</span>
             </ControlButton>

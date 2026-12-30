@@ -657,9 +657,50 @@ async fn truncated_tool_calls_are_not_executed_and_have_matching_failure_results
 }
 
 #[tokio::test]
-async fn stops_after_three_all_failed_steps_and_preserves_every_tool_result() {
+async fn failed_research_yields_one_tool_free_final_reply() {
+    // 检索换了参数时允许继续尝试，原样重复则提前收尾。两种情况都只允许一次总结。
+    for (limit, repeated) in [(6, false), (3, true)] {
+        let mut steps: Vec<_> = (0..limit)
+            .map(|step| {
+                let call = if repeated {
+                    (
+                        "aira-music__agent-tool-web-snapshot",
+                        json!({"query":"same"}),
+                    )
+                } else if step == 0 {
+                    ("aira-music__agent-tool-bangumi", json!({}))
+                } else {
+                    ("aira-music__agent-tool-web-snapshot", json!({"query":step}))
+                };
+                tool_step(vec![call], step)
+            })
+            .collect();
+        steps.push(final_step());
+        let fixture = LoopFixture::new(steps);
+        fixture.run().await;
+        let requests = fixture.requests.lock().unwrap();
+        assert_eq!(requests.len(), limit + 1);
+        assert!(requests[..limit].iter().all(|r| !r.tools.is_empty()));
+        assert!(requests[limit].tools.is_empty());
+        assert!(
+            requests[limit]
+                .system
+                .iter()
+                .any(|s| s.contains("工具已关闭"))
+        );
+        assert_eq!(fixture.results.lock().unwrap().len(), limit);
+        assert!(fixture.errors.lock().unwrap().is_empty());
+        assert_eq!(
+            fixture.ends.lock().unwrap()[0].cause.phase,
+            LoopPhase::Success
+        );
+    }
+}
+
+#[tokio::test]
+async fn stops_after_six_all_failed_steps_and_preserves_every_tool_result() {
     let fixture = LoopFixture::new(
-        (0..4)
+        (0..7)
             .map(|step| {
                 tool_step(
                     vec![
@@ -673,9 +714,9 @@ async fn stops_after_three_all_failed_steps_and_preserves_every_tool_result() {
     );
     fixture.run().await;
 
-    assert_eq!(fixture.requests.lock().unwrap().len(), 3);
+    assert_eq!(fixture.requests.lock().unwrap().len(), 6);
     let results = fixture.results.lock().unwrap();
-    assert_eq!(results.len(), 6);
+    assert_eq!(results.len(), 12);
     assert!(results[0].result.contains("不存在"));
     assert!(results[1].result.contains("validation"));
     let messages = fixture.messages();
@@ -688,13 +729,13 @@ async fn stops_after_three_all_failed_steps_and_preserves_every_tool_result() {
     }
     let errors = fixture.errors.lock().unwrap();
     assert_eq!(errors.len(), 1);
-    assert!(errors[0].error.contains("连续 3 步全部失败"));
+    assert!(errors[0].error.contains("连续 6 步全部失败"));
     let ends = fixture.ends.lock().unwrap();
     assert_eq!(ends.len(), 1);
     assert_eq!(ends[0].cause.phase, LoopPhase::Error);
-    assert_eq!(ends[0].step, 3);
+    assert_eq!(ends[0].step, 6);
     let mut expected_usage = ChatTurnUsage::tracked();
-    for step in 1..=3 {
+    for step in 1..=6 {
         expected_usage.request_started(step);
         expected_usage.add((
             step,
@@ -719,18 +760,18 @@ async fn stops_after_three_all_failed_steps_and_preserves_every_tool_result() {
 
 #[tokio::test]
 async fn a_successful_tool_resets_failed_steps_and_allows_correction_to_finish() {
-    let steps = vec![
-        tool_step(vec![("query", json!({"fail": true}))], 0),
-        tool_step(vec![("query", json!({"fail": true}))], 1),
-        tool_step(vec![("missing", json!({})), ("query", json!({"id": 1}))], 2),
-        tool_step(vec![("query", json!({"fail": true}))], 3),
-        tool_step(vec![("query", json!({"fail": true}))], 4),
-        final_step(),
-    ];
+    let failure = |step| tool_step(vec![("query", json!({"fail": true, "id":step}))], step);
+    let mut steps: Vec<_> = (0..5).map(failure).collect();
+    steps.push(tool_step(
+        vec![("missing", json!({})), ("query", json!({"id": 1}))],
+        5,
+    ));
+    steps.push(failure(6));
+    steps.push(final_step());
     let fixture = LoopFixture::new(steps);
     fixture.run().await;
 
-    assert_eq!(fixture.requests.lock().unwrap().len(), 6);
+    assert_eq!(fixture.requests.lock().unwrap().len(), 8);
     assert!(fixture.errors.lock().unwrap().is_empty());
     assert_eq!(
         fixture.ends.lock().unwrap()[0].cause.phase,

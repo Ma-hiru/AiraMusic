@@ -1,4 +1,6 @@
+mod placement;
 use gpui::{App, Div, Hsla, MouseDownEvent, Styled, Window, WindowBackgroundAppearance, div, px};
+pub use placement::{fit_origin, keep_visible, place};
 
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 mod x11;
@@ -76,11 +78,11 @@ fn request_round_corners(window: &Window) -> bool {
     result >= 0
 }
 
-pub fn activate_spotlight(window: &mut Window, cx: &mut App) {
+pub fn activate_panel(window: &mut Window, cx: &mut App) {
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     if let Some(id) = x11::window_id(window) {
         if let Err(err) = x11::activate(id, window) {
-            tracing::warn!("focus Spotlight: {err}");
+            tracing::warn!("focus panel: {err}");
         } else {
             return;
         }
