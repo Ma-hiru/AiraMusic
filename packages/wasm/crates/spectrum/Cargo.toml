@@ -1,0 +1,15 @@
+[package]
+name = "aira-spectrum"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# 与现有 WASM 模块共用频段映射、平滑和 FFT 实现，原生服务不需要引入 JS 运行时。
+[lib]
+path = "../../src/spectrum/mod.rs"
+
+[dependencies]
+rustfft = "6"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"

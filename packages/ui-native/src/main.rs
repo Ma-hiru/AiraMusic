@@ -65,9 +65,11 @@ fn init_state(cx: &mut App) -> anyhow::Result<()> {
 }
 
 fn init_ipc(cx: &mut App) -> async_channel::Receiver<IPCTransportReceiveData> {
-    let (sender, receiver) = async_channel::unbounded::<IPCTransportReceiveData>();
+    // 回调只在专用 stdin 线程运行。开窗期间让读管道的一侧等待，限制已反序列化的
+    // 歌单和歌词占用；不能用 try_send 丢弃切歌、开关窗口或跳转等有顺序的消息。
+    let (sender, receiver) = async_channel::bounded::<IPCTransportReceiveData>(64);
     let _ = IPCWithStdIO::from_global(cx).receive(Box::new(move |data| {
-        let _ = sender.try_send(data);
+        let _ = sender.send_blocking(data);
     }));
     receiver
 }

@@ -1,0 +1,46 @@
+{
+  "mpv": {
+    "url": "https://github.com/mpv-player/mpv.git",
+    "revision": "b0841e8c4d156b8403dc1876c4cbd9011eb583f3",
+    "version": "v0.42.0"
+  },
+  "mesonOptions": [
+    "--libdir=lib",
+    "-Dlibmpv=true",
+    "-Dcplayer=false",
+    "-Ddefault_library=shared",
+    "-Dbuild-date=false"
+  ],
+  "linux": {
+    "helper": {
+      "url": "https://github.com/mpv-player/mpv-build.git",
+      "revision": "9443097290e82008f26f1597590926c63e7ae053"
+    },
+    "ffmpeg": {
+      "url": "https://github.com/FFmpeg/FFmpeg.git",
+      "revision": "946fcce07b6dcd0331c8cc609192aeff5e1924f8"
+    }
+  },
+  "libass": {
+    "url": "https://github.com/libass/libass.git",
+    "revision": "4a05d8127f525943ebf45fdc6497c9e665947f0d"
+  },
+  "libplacebo": {
+    "url": "https://github.com/haasn/libplacebo.git",
+    "revision": "275f7dea27924cdd34ab2e6c20e448b6bc4fab65"
+  },
+  "windows": {
+    "ffmpeg": {
+      "url": "https://gitlab.freedesktop.org/gstreamer/meson-ports/ffmpeg.git",
+      "revision": "7bf528d53d51e54ffa1682d5e0655b53cceea8f5"
+    },
+    "wraps": {
+      "freetype2": "2.15.0-1",
+      "fribidi": "1.0.18-1",
+      "harfbuzz": "13.0.1-1",
+      "libpng": "1.6.59-1",
+      "zlib": "1.3.2-1",
+      "expat": "2.8.5-1"
+    }
+  }
+}

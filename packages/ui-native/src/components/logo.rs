@@ -1,30 +1,25 @@
 use crate::components::image_button::{ImageButton, ImageButtonBuilder};
 use gpui::{
-    AppContext, Context, Entity, Image, ImageFormat, InteractiveElement, IntoElement,
-    ParentElement, Render, StatefulInteractiveElement, Styled, Window, div, img, rems,
+    AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement, Render,
+    StatefulInteractiveElement, Styled, Window, div, img, rems,
 };
-use std::sync::Arc;
 
 pub struct Logo {
     logo: Entity<ImageButton>,
     on_click: Option<Box<dyn Fn() + 'static>>,
 }
 impl Logo {
-    pub fn new(cx: &mut Context<Self>) -> Self {
+    pub fn new(scale: f32, cx: &mut Context<Self>) -> Self {
         Self {
             on_click: None,
-            logo: cx.new(|_| {
-                let logo = Arc::new(Image::from_bytes(
-                    ImageFormat::Png,
-                    include_bytes!("../../../app/assets/logo.png").to_vec(),
-                ));
+            logo: cx.new(|cx| {
+                let logo = super::icon::brand(cx, scale);
                 ImageButton::new(
                     "logo",
                     ImageButtonBuilder::img(move || img(logo.clone())),
                     rems(1.).into(),
                     rems(1.).into(),
                 )
-                .with_styled(|img| img.rounded_full())
                 .with_hovered_opacity(0.5)
                 .with_activated_scale(0.95)
             }),

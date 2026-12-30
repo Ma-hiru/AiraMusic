@@ -194,7 +194,7 @@ it("defaults the two waveform preferences independently and saves each setting o
     ...defaultSettings,
     preference: oldPreference as NeteaseSettings["preference"]
   });
-  expect(useWavePlayerProgress).toBe(false);
+  expect(useWavePlayerProgress).toBe(true);
   expect(useWaveMiniPlayerProgress).toBe(true);
   const patchSettings = vi.fn();
   const view = render(<Preference data={settings.preference} patchSettings={patchSettings} />);
@@ -202,11 +202,11 @@ it("defaults the two waveform preferences independently and saves each setting o
     view.getByText(title).closest("section")!.querySelector("button")!;
   const playerToggle = toggle("播放页波形进度条");
   const miniToggle = toggle("迷你播放器波形进度条");
-  expect(playerToggle).toHaveAttribute("aria-pressed", "false");
+  expect(playerToggle).toHaveAttribute("aria-pressed", "true");
   expect(miniToggle).toHaveAttribute("aria-pressed", "true");
   fireEvent.click(playerToggle);
   expect(patchSettings).toHaveBeenNthCalledWith(1, {
-    preference: { ...settings.preference, useWavePlayerProgress: true }
+    preference: { ...settings.preference, useWavePlayerProgress: false }
   });
   fireEvent.click(miniToggle);
   expect(patchSettings).toHaveBeenNthCalledWith(2, {

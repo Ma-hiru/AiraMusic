@@ -45,7 +45,7 @@ export class MainServices extends MainServicesBase {
       "ncm",
       MainPortResolver.candidates({
         preferred: MainPortResolver.parse(process.env.NCM_SERVER_PORT),
-        gap: 5,
+        gap: 10,
         count: 5
       })
     );
@@ -53,7 +53,7 @@ export class MainServices extends MainServicesBase {
       "proxy",
       MainPortResolver.candidates({
         preferred: MainPortResolver.parse(process.env.EXPRESS_SERVER_PORT),
-        gap: 5,
+        gap: 10,
         count: 5
       })
     );
@@ -61,7 +61,7 @@ export class MainServices extends MainServicesBase {
       "store",
       MainPortResolver.candidates({
         preferred: MainPortResolver.parse(process.env.GO_SERVER_PORT),
-        gap: 5,
+        gap: 10,
         count: 5
       })
     );

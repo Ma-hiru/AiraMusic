@@ -87,7 +87,6 @@ const Title: FC<TitleProps> = ({ className, commentBus }) => {
 
   const marqueeOpts = {
     speed: 10,
-    pingPong: true,
     pauseOnHover: true,
     gapDuration: 2000
   };

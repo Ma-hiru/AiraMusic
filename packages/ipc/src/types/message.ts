@@ -232,15 +232,16 @@ type MessageBus = {
     requestID?: string;
   } & (
     | {
-        type: "fmModeDislike";
-      }
-    | {
         timeMS: number;
         type: "lyricJump";
       }
     | {
         value: boolean;
         type: "shuffleMode";
+      }
+    | {
+        trackID?: number;
+        type: "fmModeDislike";
       }
     | {
         value: boolean;
@@ -299,6 +300,23 @@ type MessageSingle = {
   message_dispatch_agent_tool_request: AgentToolRequest;
   message_deliver_agent_tool_response: AgentToolResponse;
   message_deliver_agent_feature_settings: AgentFeatureSettingsState;
+  message_deliver_native_radio:
+    | { index: number; type: "shortcut" }
+    | { type: "jump"; timeMS: number; trackID: number }
+    | { type: "state"; session: number; revision: number; expanded: boolean }
+    | { type: "action"; trackID: number; action: "dislike" | "comments" | "endIntelligence" };
+  message_deliver_native_panel:
+    | { size: number; type: "font" }
+    | { index: number; type: "shortcut" }
+    | { type: "color"; value: null | number }
+    | { type: "jump"; timeMS: number; trackID: number }
+    | { mini: number; tray: number; lyric: number; type: "state" }
+    | { type: "action"; action: "Queue" | "Desktop" | "RestoreLyrics" }
+    | {
+        type: "track";
+        trackID: number;
+        action: "Roman" | "Comments" | "Translation" | "ToggleComments";
+      };
 };
 
 type MessageEventValue = MessageBus & MessageSingle;

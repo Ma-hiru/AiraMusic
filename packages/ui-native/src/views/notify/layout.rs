@@ -25,7 +25,7 @@ impl NotifyLayout {
         Self {
             surface,
             notify_page,
-            logo: cx.new(Logo::new),
+            logo: cx.new(|cx| Logo::new(window.scale_factor(), cx)),
             close: cx.new(|cx| {
                 CloseButton::new(cx, Some(rems(0.9).into()))
                     .with_on_click(|_e, win, _cx| win.remove_window())

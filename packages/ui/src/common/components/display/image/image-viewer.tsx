@@ -483,7 +483,6 @@ const ImageViewer: FC<ImageViewerProps> = ({ onIndexChange, onToolBarChange, ind
             options={{
               speed: 10,
               pauseOnHover: true,
-              pingPong: true,
               gapDuration: 2000
             }}
           />

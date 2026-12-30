@@ -1,5 +1,6 @@
 use super::slide::{Slide, resize_panel};
 use super::{DETAILS_HEIGHT, HEADER_HEIGHT};
+use crate::components::icon::{Icon, icon};
 use crate::libs::{WindowCreator, WindowRole, panel};
 use crate::state::GlobalState;
 use crate::views::notify::notify_cover::NotifyCover;
@@ -365,9 +366,7 @@ impl NotifyView {
             })
             .child(cover(track, 31.))
             .child(info(track, cx))
-            .when(!disabled, |s| {
-                s.child(icon("M7 5l11 7-11 7Z", true).size(px(13.)))
-            })
+            .when(!disabled, |s| s.child(icon(Icon::Play, true).size(px(13.))))
     }
     fn details(&self, cx: &App) -> Div {
         let history = GlobalState::recent(cx);
@@ -471,14 +470,7 @@ impl Render for NotifyView {
                         .child(
                             button("expand")
                                 .size(px(26.))
-                                .child(icon(
-                                    if self.expanded != self.below {
-                                        "M5 9l7 7 7-7"
-                                    } else {
-                                        "M5 15l7-7 7 7"
-                                    },
-                                    false,
-                                ))
+                                .child(Icon::ChevronDown.turn(self.expanded == self.below, 18.))
                                 .on_click(cx.listener(|this, _, w, cx| this.expand(w, cx))),
                         ),
                 )

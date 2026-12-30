@@ -45,7 +45,8 @@ it("挂载时注册系统键，只有实际音量变化时推送 OSD，卸载后
   change();
   expect(send).toHaveBeenCalledWith("event_native_notifications", true);
   expect(send).toHaveBeenCalledWith("event_native_spotlight", true);
-  expect(send).toHaveBeenCalledTimes(4);
+  expect(send).toHaveBeenCalledWith("event_native_windows", false);
+  expect(send).toHaveBeenCalledTimes(5);
   audio.volume = 0.5;
   change();
   change();
@@ -62,7 +63,7 @@ it("挂载时注册系统键，只有实际音量变化时推送 OSD，卸载后
   hook.unmount();
   audio.muted = false;
   change();
-  expect(send).toHaveBeenCalledTimes(6);
+  expect(send).toHaveBeenCalledTimes(7);
 });
 
 it.each([200, 500])("红心请求完成后才反馈实际结果 %s", async (code) => {

@@ -1,7 +1,8 @@
+use crate::components::icon::{Icon, icon};
 use crate::components::skeleton::Skeleton;
 use gpui::{
     Context, IntoElement, ObjectFit, ParentElement, Render, SharedUri, Styled, StyledImage, Window,
-    div, img, px, svg, white,
+    div, img, px, white,
 };
 
 const COVER_SIZE: f32 = 54.;
@@ -21,9 +22,9 @@ impl NotifyCover {
             .items_center()
             .justify_center()
             .child(
-                svg().size(px(24.)).text_color(white().opacity(0.65)).data(
-                    br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/></svg>"#,
-                ),
+                icon(Icon::Music, false)
+                    .size(px(24.))
+                    .text_color(white().opacity(0.65)),
             )
             .into_any_element()
     }

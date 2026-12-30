@@ -1,3 +1,5 @@
+use crate::model::panel::{PanelAction, PanelData, PanelKind, TrayAnchor};
+use crate::model::radio::{RadioAction, RadioData};
 use crate::model::{player::*, theme::Theme, track::Track};
 use gpui::{App, Global};
 use serde::{Deserialize, Serialize};
@@ -21,6 +23,28 @@ pub enum IPCTransportReceiveData {
     Global(ReceiveGlobalData),
     OpenSpotlight(u32),
     ToggleSpotlight,
+    OpenPanel {
+        panel: PanelKind,
+        session: u32,
+        anchor: Option<TrayAnchor>,
+    },
+    ClosePanel {
+        panel: PanelKind,
+        session: u32,
+    },
+    Panel {
+        panel: PanelKind,
+        session: u32,
+        track_id: Option<i64>,
+        data: PanelData,
+    },
+    OpenRadio(u32),
+    CloseRadio(u32),
+    Radio {
+        session: u32,
+        track_id: Option<i64>,
+        data: RadioData,
+    },
     Osd(Osd),
 }
 
@@ -58,9 +82,23 @@ pub enum ReceiveGlobalData {
 #[derive(Debug, Clone, Deserialize, Serialize, TS)]
 #[ts(export)]
 pub enum IPCTransportNotifyData {
-    SpotlightOpened { request_id: u32, opened: bool },
+    SpotlightOpened {
+        request_id: u32,
+        opened: bool,
+    },
     Detail(NotifyDetailData),
     Player(PlayerCommand),
+    Panel {
+        panel: PanelKind,
+        session: u32,
+        track_id: Option<i64>,
+        action: PanelAction,
+    },
+    Radio {
+        session: u32,
+        track_id: Option<i64>,
+        action: RadioAction,
+    },
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, TS)]

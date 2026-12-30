@@ -9,6 +9,8 @@
     "build": "cargo build --release --locked && cargo test --release --locked --bin ui-native export_bindings && yarn run -T tsgo -b && yarn run -T tsx scripts/copy.ts",
     "clean:dist": "yarn run -T rimraf dist",
     "clean:cargo": "cargo clean",
+    "lint": "cargo fmt && cargo clippy --release --locked --all-targets -- -D warnings",
+    "lint:check": "cargo fmt --check && cargo clippy --release --locked --all-targets -- -D warnings",
     "test": "cargo test --release --locked"
   }
 }

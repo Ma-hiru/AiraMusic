@@ -19,6 +19,6 @@
     "test": "cargo test"
   },
   "devDependencies": {
-    "tsx": "^4.22.3"
+    "tsx": "^4.23.16"
   }
 }

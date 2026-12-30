@@ -2,7 +2,7 @@ import { cx } from "@emotion/css";
 import { useAtomValue } from "jotai";
 import { memo, type FC, useCallback } from "react";
 import { useUser } from "@/common/store/user";
-import { RendererDevice } from "@/common/lib/device";
+import { platform } from "@/common/utils/platform";
 import { RendererWindow } from "@/common/lib/window";
 import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useListenable } from "@/common/hooks/use-listenable";
@@ -17,7 +17,7 @@ import TopAvatar from "./top-avatar";
 import TopSearch from "./top-search";
 import TopControl from "./top-control";
 
-const isDarwin = (await RendererDevice.platform) === "darwin";
+const isDarwin = platform("darwin");
 
 const Top: FC<{ className?: string }> = ({ className }) => {
   const playModal = useAtomValue(playModalAtom);

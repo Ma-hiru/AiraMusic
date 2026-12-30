@@ -181,14 +181,7 @@ const Control: FC<ControlProps> = ({
         </div>
         <div className="flex items-center gap-2">
           <NeteaseImage className="rounded-full size-5 shrink-0" image={image} cache />
-          <Marquee
-            className="text-[14px] font-semibold whitespace-nowrap max-w-[35vw]!"
-            options={{
-              speed: 15,
-              pingPong: true,
-              pauseOnHover: true,
-              gapDuration: 2000
-            }}>
+          <Marquee className="text-[14px] font-semibold whitespace-nowrap max-w-[35vw]!">
             <span>{track?.name}</span>
             {track?.name && <span> - </span>}
             <span>{track?.ar.map((a) => a.name).join("/")}</span>

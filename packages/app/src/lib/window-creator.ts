@@ -91,6 +91,7 @@ export class MainWindowCreator {
 
     if (memoPos) {
       const saver = debounce(() => MainStoreForWindow.set(id, win.getBounds()), 500);
+      win.once("closed", () => saver.cancel());
       if (process.platform === "linux") {
         win.addListener("move", saver);
         win.addListener("resize", saver);
@@ -113,6 +114,7 @@ export class MainWindowCreator {
 
     services.ready().then(() => {
       services.ports().then(({ proxy }) => {
+        if (win.isDestroyed()) return;
         const port = MainRuntime.isDev ? process.env.VITE_SERVER_PORT! : proxy;
         const url = resolver(Number(port));
         // 保存首次解析出的应用页面地址，供敏感 IPC 校验主框架来源。

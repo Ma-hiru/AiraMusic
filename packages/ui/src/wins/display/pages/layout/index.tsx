@@ -2,7 +2,7 @@ import { cx } from "@emotion/css";
 import { useLocation, useNavigate } from "react-router-dom";
 import { memo, useRef, type FC, useMemo, useState, useEffect, useLayoutEffect } from "react";
 import { BackCtx } from "@/wins/display/ctx/back";
-import { RendererDevice } from "@/common/lib/device";
+import { platform } from "@/common/utils/platform";
 import { RendererWindow } from "@/common/lib/window";
 import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { RendererModified } from "@/common/lib/modified";
@@ -32,7 +32,7 @@ import SettingsControl from "./settings-control";
 import PlayListControl from "./play-list-control";
 import ListeningFootprintControl from "./listening-footprint-control";
 
-const isDarwin = (await RendererDevice.platform) === "darwin";
+const isDarwin = platform("darwin");
 
 const LayoutDisplay: FC<object> = () => {
   const navigate = useNavigate();

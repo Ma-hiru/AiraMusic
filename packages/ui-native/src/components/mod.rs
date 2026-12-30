@@ -1,10 +1,16 @@
+pub mod acrylic_background;
 pub mod close_button;
+pub mod feedback;
+pub mod icon;
 pub mod image_button;
 pub mod logo;
 pub mod lyric;
+pub mod marquee;
 pub mod player;
 pub mod scrollbar;
 pub mod search;
 pub mod skeleton;
+pub mod smooth_scroll;
 pub mod text_button;
+pub mod track_links;
 pub mod wave_progress;

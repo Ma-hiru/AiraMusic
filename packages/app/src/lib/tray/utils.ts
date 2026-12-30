@@ -15,7 +15,23 @@ import { MainWindowConstants } from "@/constants/window";
 import { MainWindowCreator } from "@/lib/window-creator";
 import { MainWindowManager } from "@/lib/window-manager";
 import { MainExitCodeConstants } from "@/constants/exit-code";
+import {
+  openPanel,
+  closePanel,
+  panelPending,
+  nativeWindowsEnabled
+} from "@/inner/ui-native/panels";
 import type { MessageData } from "@mahiru/ipc/types";
+
+function panelDisplayCenter({ bounds, scaleFactor }: Electron.Display) {
+  const x = bounds.x + bounds.width / 2;
+  const y = bounds.y + bounds.height / 2;
+  if (process.platform !== "win32") return { display_x: x, display_y: y };
+  // 混合 DPI 下，Electron 的屏幕排列使用桌面 DIP，而 GPUI Win32 会把物理
+  // 屏幕原点和尺寸一起除以该屏缩放。仅转换选屏坐标，菜单位置仍相对工作区。
+  const point = screen.dipToScreenPoint({ x: Math.round(x), y: Math.round(y) });
+  return { display_x: point.x / scaleFactor, display_y: point.y / scaleFactor };
+}
 
 export class TrayUtils {
   /** darwin 的胶囊由原生承载，没有 Electron Tray 实例 */
@@ -30,13 +46,64 @@ export class TrayUtils {
     });
   }
 
-  protected customMenuVisible = false;
+  private webVisible = false;
+  private request = 0;
+  protected get customMenuVisible() {
+    return this.webVisible || panelPending("tray");
+  }
+  private fallback() {
+    const win = MainWindowCreator.create(
+      process.platform === "darwin" ? MainWindowPreset.trayOnDarwin : MainWindowPreset.trayOnWindows
+    );
+    win.on("blur", () => {
+      if (!win.webContents.isDevToolsOpened() && this.webVisible) this.hideCustomMenu(win);
+    });
+    win.webContents.on("before-input-event", (_, input) => {
+      if (input.key === "Escape") this.hideCustomMenu(win);
+    });
+    win.once("closed", () => {
+      this.webVisible = false;
+    });
+    return win;
+  }
+
+  protected showNativeMenu(anchor: Parameters<typeof openPanel>[1], fallback: () => void) {
+    const request = ++this.request;
+    void openPanel("tray", anchor).then((opened) => {
+      if (!opened && request === this.request && nativeWindowsEnabled()) fallback();
+    });
+  }
+
   protected showCustomMenu(
     tray: Nullable<Tray>,
-    trayWin: BrowserWindow,
+    existing: Nullable<BrowserWindow>,
     /** native 歌词条传来的是 AppKit 屏幕坐标（左下原点）+ 该屏的 CGDirectDisplayID */
     anchor?: MenuBarAnchor
   ) {
+    if (nativeWindowsEnabled()) {
+      const bounds = anchor ?? tray?.getBounds();
+      const hasBounds = bounds && bounds.width > 0 && bounds.height > 0;
+      const rect = hasBounds ? bounds : { ...screen.getCursorScreenPoint(), width: 0, height: 0 };
+      const display = anchor
+        ? resolveDisplay(anchor)
+        : screen.getDisplayNearestPoint({ x: Math.round(rect.x), y: Math.round(rect.y) });
+      const area = display.workArea;
+      const above = !anchor && rect.y > area.y + area.height / 2;
+      const edge = above ? rect.y - 4 : rect.y + rect.height + 4;
+      this.showNativeMenu(
+        {
+          x: (rect.x + rect.width / 2 - area.x) / area.width,
+          y: anchor ? 0 : (edge - area.y) / area.height,
+          above,
+          ...panelDisplayCenter(display)
+        },
+        () => this.showWebMenu(tray, MainWindowManager.get("tray") ?? this.fallback(), anchor)
+      );
+      return;
+    }
+    this.showWebMenu(tray, existing ?? this.fallback(), anchor);
+  }
+  private showWebMenu(tray: Nullable<Tray>, trayWin: BrowserWindow, anchor?: MenuBarAnchor) {
     const winBounds = trayWin.getBounds();
     let x: number;
     let y: number;
@@ -75,20 +142,22 @@ export class TrayUtils {
       if (y < workArea.y) y = trayBounds.y + trayBounds.height + 4;
     }
 
-    if (!this.customMenuVisible) trayWin.setOpacity(0);
+    if (!this.webVisible) trayWin.setOpacity(0);
     trayWin.setIgnoreMouseEvents(false);
     trayWin.setPosition(x, y, false);
     if (!trayWin.isVisible()) trayWin.show();
     trayWin.focus();
     trayWin.setOpacity(1);
-    this.customMenuVisible = true;
+    this.webVisible = true;
 
     MainWindowManager.deliverIPCEvent(trayWin, "show");
   }
-  protected hideCustomMenu(trayWin: BrowserWindow) {
-    if (!this.customMenuVisible) return;
+  protected hideCustomMenu(trayWin: Nullable<BrowserWindow>) {
+    ++this.request;
+    closePanel("tray");
+    if (!this.webVisible || !trayWin) return;
 
-    this.customMenuVisible = false;
+    this.webVisible = false;
     trayWin.setIgnoreMouseEvents(true);
     trayWin.setOpacity(0);
     trayWin.setPosition(

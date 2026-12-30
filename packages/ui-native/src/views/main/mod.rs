@@ -159,6 +159,62 @@ impl MainView {
                 })?;
                 result?
             }
+            Message::OpenPanel {
+                panel,
+                session,
+                anchor,
+            } => {
+                let result = cx
+                    .update(|cx| WindowCreator::auxiliary(cx, panel, session, anchor))
+                    .await;
+                use crate::model::panel::PanelAction;
+                let action = if result.is_ok() {
+                    PanelAction::Opened
+                } else {
+                    PanelAction::Failed
+                };
+                cx.update(|cx| crate::views::panels::notify(panel, session, None, action, cx));
+                result?;
+                return Ok(());
+            }
+            Message::ClosePanel { panel, session } => {
+                cx.update(|cx| crate::views::panels::receive(panel, session, None, None, cx));
+                return Ok(());
+            }
+            Message::Panel {
+                panel,
+                session,
+                track_id,
+                data,
+            } => {
+                cx.update(|cx| {
+                    crate::views::panels::receive(panel, session, track_id, Some(data), cx)
+                });
+                return Ok(());
+            }
+            Message::OpenRadio(session) => {
+                let result = cx.update(|cx| WindowCreator::radio(cx, session)).await;
+                let action = if result.is_ok() {
+                    crate::model::radio::RadioAction::Opened
+                } else {
+                    crate::model::radio::RadioAction::Failed
+                };
+                cx.update(|cx| crate::views::radio::notify(session, None, action, cx));
+                result?;
+                return Ok(());
+            }
+            Message::CloseRadio(session) => {
+                cx.update(|cx| crate::views::radio::receive(session, None, None, cx));
+                return Ok(());
+            }
+            Message::Radio {
+                session,
+                track_id,
+                data,
+            } => {
+                cx.update(|cx| crate::views::radio::receive(session, track_id, Some(data), cx));
+                return Ok(());
+            }
             Message::ToggleSpotlight => Self::spotlight(true, cx).await?,
             Message::Osd(data) => return Self::osd(data, cx).await,
         };
@@ -196,7 +252,7 @@ impl MainView {
                         if toggle {
                             w.remove_window();
                         } else {
-                            crate::libs::panel::activate_spotlight(w, cx);
+                            crate::libs::panel::activate_panel(w, cx);
                         }
                     })
                     .is_ok()

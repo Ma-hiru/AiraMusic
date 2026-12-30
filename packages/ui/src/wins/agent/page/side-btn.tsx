@@ -1,11 +1,11 @@
 import { cx } from "@emotion/css";
 import { Bot, PanelLeftOpen, PanelRightClose } from "lucide-react";
 import { memo, type FC, type Dispatch, type SetStateAction } from "react";
-import { RendererDevice } from "@/common/lib/device";
+import { platform } from "@/common/utils/platform";
 import NoDrag from "@/common/components/layout/drag/no-drag";
 import IconButton from "@/common/components/data-input/icon-button";
 
-const isDarwin = (await RendererDevice.platform) === "darwin";
+const isDarwin = platform("darwin");
 
 interface SideBtnProps {
   statusText: string;

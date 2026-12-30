@@ -1,5 +1,6 @@
+use crate::components::icon::{Icon, icon};
 use crate::{
-    components::player::{HEART, icon, meter},
+    components::player::meter,
     libs::panel::PanelSurface,
     model::player::{Osd, OsdIcon},
     state::GlobalState,
@@ -123,17 +124,13 @@ impl OsdView {
     fn card(data: &Osd, cx: &App) -> Div {
         let colors = GlobalState::colors(cx);
         let (title, detail) = data.text.split_once('\n').unwrap_or((&data.text, ""));
-        let path = match data.icon {
-            OsdIcon::Heart | OsdIcon::Unheart => HEART,
-            OsdIcon::Volume => "M3 9h4l5-5v16l-5-5H3ZM16 8q4 4 0 8M19 5q7 7 0 14",
-            OsdIcon::Muted => "M3 9h4l5-5v16l-5-5H3ZM16 9l6 6m0-6-6 6",
-            OsdIcon::Repeat => {
-                "M3 11V9a3 3 0 0 1 3-3h14l-3-3m3 3-3 3M21 13v2a3 3 0 0 1-3 3H4l3 3m-3-3 3-3"
-            }
-            OsdIcon::Shuffle => {
-                "M3 6h3c6 0 6 12 12 12h3l-3-3m3 3-3 3M3 18h3c6 0 6-12 12-12h3l-3-3m3 3-3 3"
-            }
-            OsdIcon::Info => "M12 11v6M12 7v1M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0",
+        let glyph = match data.icon {
+            OsdIcon::Heart | OsdIcon::Unheart => Icon::Heart,
+            OsdIcon::Volume => Icon::Volume,
+            OsdIcon::Muted => Icon::Muted,
+            OsdIcon::Repeat => Icon::Repeat,
+            OsdIcon::Shuffle => Icon::Shuffle,
+            OsdIcon::Info => Icon::Info,
         };
         div()
             .w_full()
@@ -145,7 +142,7 @@ impl OsdView {
             .gap(px(15.))
             .text_color(colors.text)
             .child(
-                icon(path, matches!(data.icon, OsdIcon::Heart))
+                icon(glyph, matches!(data.icon, OsdIcon::Heart))
                     .size(px(23.))
                     .text_color(if matches!(data.icon, OsdIcon::Heart) {
                         colors.heart

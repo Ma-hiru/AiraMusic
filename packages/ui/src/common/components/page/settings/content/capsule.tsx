@@ -1,6 +1,6 @@
 import { memo, type FC } from "react";
 import { MoveHorizontal, RectangleHorizontal } from "lucide-react";
-import { RendererDevice } from "@/common/lib/device";
+import { platform } from "@/common/utils/platform";
 import { NeteaseSettings, type NeteaseSettingsModel } from "@/common/netease/models";
 import Card from "@/common/components/layout/card";
 
@@ -8,7 +8,7 @@ import RangeRow from "./range-row";
 import ToggleRow from "./toggle-row";
 
 /** 顶栏胶囊是 macOS 独占能力 */
-const isDarwin = (await RendererDevice.platform) === "darwin";
+const isDarwin = platform("darwin");
 
 interface CapsuleSettings {
   data: NeteaseSettings["preference"];

@@ -409,6 +409,7 @@ impl LoopService {
         let mut cause = LoopCause::max_step();
         let mut step = 0;
         let mut tool_progress = ToolProgress::default();
+        let mut summarize_lookups = false;
         'steps: for step_index in 0..self.max_steps_per_turn {
             step = step_index as u32 + 1;
 
@@ -430,8 +431,13 @@ impl LoopService {
                 request: {
                     mcp_service.refresh_all().await;
 
-                    let system = prompt_registry.sections();
-                    let tools = tool_registry.list();
+                    let mut system = prompt_registry.sections();
+                    let tools = if summarize_lookups {
+                        system.push("本轮资料查询已连续失败，工具已关闭。请直接用已有可靠信息回答，说明哪些来源不可用、哪些内容尚无法确认，不要编造检索结果。".to_owned());
+                        Vec::new()
+                    } else {
+                        tool_registry.list()
+                    };
                     let reserved_tokens = ChatRequest::instruction_tokens(&system, &tools);
 
                     let compaction = llm_compactor
@@ -734,6 +740,9 @@ impl LoopService {
                 reply_tool_calls.retain(|call| !call.id.is_empty() && !call.name.is_empty());
             }
 
+            if summarize_lookups && !reply_tool_calls.is_empty() {
+                response_error.get_or_insert_with(|| "资料查询已停止，未继续执行工具".to_string());
+            }
             let reply = ChatAssistantReply {
                 text: reply_text.clone(),
                 reasoning: reasoning_text.clone(),
@@ -974,7 +983,15 @@ impl LoopService {
             // 如果没有解决问题，则继续下一步
             if !after_reply_payload.is_resolved {
                 if let Some(reason) = tool_progress.observe(tool_outcomes) {
-                    cause = LoopCause::error(reason.to_string());
+                    // 连续失败或重复无进展后，只为失败的只读检索保留一次不带工具的最终答复。
+                    if !summarize_lookups
+                        && tool_progress.lookup_limit_reached()
+                        && step_index + 1 < self.max_steps_per_turn
+                    {
+                        summarize_lookups = true;
+                        continue;
+                    }
+                    cause = LoopCause::error(reason);
                     break 'steps;
                 }
                 continue;

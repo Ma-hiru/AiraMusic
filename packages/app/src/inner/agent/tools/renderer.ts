@@ -5,7 +5,7 @@ import { McpToolRisk, type McpTool } from "@/types/tool";
 export const AgentToolTrackDetail = MainAgentTool.createRendererTool({
   name: "agent-tool-track-detail",
   description:
-    "获取指定 ID 的歌曲详情，尽可能一次性放入所有id，单独请求效率比一次性请求低，频繁请求可能网络错误",
+    "批量获取网易云歌曲详情。将需要查询的歌曲 ID 去重后一次传入 ids，最多 100 首。已有足够信息时跳过，不逐首调用。",
   risk: McpToolRisk.Read,
   timeoutMs: 20000,
   inputSchema: z.object({
@@ -139,7 +139,8 @@ export const AgentToolChangeSettings = MainAgentTool.createRendererTool({
 
 export const AgentToolSearch = MainAgentTool.createRendererTool({
   name: "agent-search",
-  description: "搜索指定类型和关键字的资源",
+  description:
+    "按一个关键词搜索网易云站内资源，用于取得 ID 或区分版本。优先用歌名加艺人精准搜索，不并发或逐首扫列表。公开资料优先查网页。遇到操作频繁、405 或 429 时，本轮停止请求网易云。",
   risk: McpToolRisk.Read,
   timeoutMs: 20000,
   inputSchema: z.object({

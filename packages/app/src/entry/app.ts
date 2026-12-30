@@ -18,6 +18,7 @@ import { MainUpdater, type InstallUpdate } from "@/lib/updater";
 import { ipcInit, broadcastAgentFeatureSettings } from "@/inner/ipc";
 import { MainNowPlayingNotification } from "@/lib/now-playing-notification";
 import {
+  panelVisible,
   handleUINativeNotify,
   registerUINativeIPCSync,
   disconnectUINativeIPCSync
@@ -135,7 +136,7 @@ export class MainApp {
           const commentVisible = MainWindowManager.get("comments")?.isVisible();
           const miniMode =
             MainWindowManager.get("main")?.isVisible() === false &&
-            MainWindowManager.get("miniplayer")?.isVisible() === true;
+            (MainWindowManager.get("miniplayer")?.isVisible() === true || panelVisible("mini"));
 
           displayVisible === false && MainWindowManager.checkAndShow("display");
           imageVisible === false && MainWindowManager.checkAndShow("image");
@@ -401,7 +402,7 @@ export class MainApp {
     runWithLogContext({ traceId: "exiting" }, () => {
       if (this._status === "exiting") return;
       this._status = "exiting";
-      disconnectUINativeIPCSync();
+      disconnectUINativeIPCSync(true);
       releaseSpotlight();
       MainDynamicIsland.dispose();
       MainDockCover.dispose();

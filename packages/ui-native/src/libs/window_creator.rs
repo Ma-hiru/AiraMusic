@@ -15,36 +15,36 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 #[derive(Clone, Serialize, Deserialize, Debug)]
-pub struct WindowPositon {
+pub struct WindowPosition {
     x: f32,
     y: f32,
     width: f32,
     height: f32,
 }
-impl Into<WindowPositon> for Bounds<Pixels> {
-    fn into(self) -> WindowPositon {
-        WindowPositon {
-            x: self.origin.x.as_f32(),
-            y: self.origin.y.as_f32(),
-            width: self.size.width.as_f32(),
-            height: self.size.height.as_f32(),
+impl From<Bounds<Pixels>> for WindowPosition {
+    fn from(bounds: Bounds<Pixels>) -> Self {
+        WindowPosition {
+            x: bounds.origin.x.as_f32(),
+            y: bounds.origin.y.as_f32(),
+            width: bounds.size.width.as_f32(),
+            height: bounds.size.height.as_f32(),
         }
     }
 }
-impl Into<Bounds<Pixels>> for WindowPositon {
-    fn into(self) -> Bounds<Pixels> {
+impl From<WindowPosition> for Bounds<Pixels> {
+    fn from(position: WindowPosition) -> Self {
         Bounds::new(
-            Point::new(self.x.into(), self.y.into()),
-            Size::new(self.width.into(), self.height.into()),
+            Point::new(position.x.into(), position.y.into()),
+            Size::new(position.width.into(), position.height.into()),
         )
     }
 }
 
 #[derive(Clone, Serialize, Deserialize, Default, Debug)]
-pub struct WindowPositons {
-    records: HashMap<WindowRole, WindowPositon>,
+pub struct WindowPositions {
+    records: HashMap<WindowRole, WindowPosition>,
 }
-impl StoreItem for WindowPositons {
+impl StoreItem for WindowPositions {
     fn key() -> &'static str {
         "window_position"
     }
@@ -55,7 +55,7 @@ impl WindowCreator {
     pub fn record_pos(cx: &mut App, role: WindowRole, bounds: Bounds<Pixels>) {
         let store = PersistStore::from_global(cx);
 
-        let mut positions = store.get::<WindowPositons>().unwrap_or_default();
+        let mut positions = store.get::<WindowPositions>().unwrap_or_default();
         positions.records.insert(role, bounds.into());
         if store.set(positions)
             && let Err(err) = store.sync()
@@ -64,7 +64,14 @@ impl WindowCreator {
         }
     }
 
-    fn panel() -> WindowOptions {
+    pub(crate) fn saved_position(cx: &mut App, role: WindowRole) -> Option<Bounds<Pixels>> {
+        PersistStore::from_global(cx)
+            .get::<WindowPositions>()
+            .and_then(|pos| pos.records.get(&role).cloned())
+            .map(Into::into)
+    }
+
+    pub(crate) fn panel() -> WindowOptions {
         WindowOptions {
             titlebar: None,
             app_id: Some("com.mahiru.airamusic".into()),
@@ -128,7 +135,7 @@ impl WindowCreator {
             WindowRole::Spotlight,
             Self::popup(cx, 640., 520., true),
             |win, cx| {
-                super::panel::activate_spotlight(win, cx);
+                super::panel::activate_panel(win, cx);
                 cx.new(|cx| Spotlight::new(win, cx))
             },
         )
@@ -143,10 +150,7 @@ impl WindowCreator {
     }
 
     pub fn notify(cx: &mut App) -> Task<anyhow::Result<WindowHandle<NotifyLayout>>> {
-        let saved = PersistStore::from_global(cx)
-            .get::<WindowPositons>()
-            .and_then(|pos| pos.records.get(&WindowRole::Notify).cloned())
-            .map(Into::<Bounds<Pixels>>::into);
+        let saved = Self::saved_position(cx, WindowRole::Notify);
         let size = Self::notify_size();
         let bounds = match cx.primary_display() {
             Some(display) => Self::notify_bounds(display.visible_bounds(), size, saved),

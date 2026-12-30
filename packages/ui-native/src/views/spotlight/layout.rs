@@ -1,5 +1,9 @@
 use super::Spotlight;
-use crate::{components::player::*, state::GlobalState};
+use crate::components::icon::{Icon, icon};
+use crate::{
+    components::{player::*, smooth_scroll::wheel_layer},
+    state::GlobalState,
+};
 use gpui::{prelude::*, *};
 
 fn drag_area() -> Div {
@@ -36,7 +40,7 @@ impl Render for Spotlight {
                     .border_b_1()
                     .border_color(colors.outline.opacity(0.32))
                     .child(
-                        icon("M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0", false)
+                        icon(Icon::Search, false)
                             .size(px(21.))
                             .text_color(GlobalState::accent(cx)),
                     )
@@ -58,10 +62,7 @@ impl Render for Spotlight {
                             } else {
                                 colors.muted
                             })
-                            .child(
-                                icon("M15 3l6 6-3 1-5 5-1 4-7-7 4-1 5-5zM9 15l-6 6", self.pinned)
-                                    .size(px(16.)),
-                            )
+                            .child(icon(Icon::Pin, self.pinned).size(px(16.)))
                             .on_click(cx.listener(|this, _, win, cx| {
                                 this.pinned = !this.pinned;
                                 super::window::pin(win, this.pinned);
@@ -108,7 +109,7 @@ impl Render for Spotlight {
                             .size(px(14.))
                             .cursor(CursorStyle::ResizeUpLeftDownRight)
                             .child(
-                                icon("M6 20 20 6M14 20l6-6", false)
+                                icon(Icon::Resize, false)
                                     .size(px(12.))
                                     .text_color(colors.outline),
                             )
@@ -141,15 +142,20 @@ impl QueueView {
 }
 
 impl Render for QueueView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, win: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.0
-            .update(cx, |owner, cx| owner.queue_panel(cx))
+            .update(cx, |owner, cx| owner.queue_panel(win, cx))
             .unwrap_or_else(|_| div())
     }
 }
 
 impl Spotlight {
-    fn queue_panel(&self, cx: &Context<Self>) -> Div {
+    fn queue_panel(&mut self, win: &Window, cx: &Context<Self>) -> Div {
+        let handle = self.scroll.0.borrow().base_handle.clone();
+        if self.scrollbar.dragging() {
+            self.wheel.reset();
+        }
+        self.wheel.advance(&handle, win, cx);
         let colors = GlobalState::colors(cx);
         let count = self.results.len();
         div()
@@ -168,7 +174,7 @@ impl Spotlight {
                                     range.clone(),
                                     this.results.len(),
                                     offset,
-                                    this.scrollbar.dragging(),
+                                    this.scrollbar.dragging() || this.wheel.moving(),
                                     cx,
                                 );
                                 range.map(|i| this.row(i, cx)).collect::<Vec<_>>()
@@ -178,10 +184,13 @@ impl Spotlight {
                         .size_full(),
                     ),
                 )
-                .child(
-                    self.scrollbar
-                        .render(self.scroll.0.borrow().base_handle.clone(), colors.secondary),
-                )
+                .child(self.scrollbar.render(handle.clone(), colors.secondary))
+                .child(wheel_layer(cx.listener(move |this, e, _, cx| {
+                    if !this.scrollbar.dragging() {
+                        this.wheel.scroll(&handle, e, 22., cx);
+                        cx.notify();
+                    }
+                })))
             })
             .when(count == 0, |d| {
                 d.flex()

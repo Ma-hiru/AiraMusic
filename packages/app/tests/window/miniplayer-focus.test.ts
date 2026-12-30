@@ -110,3 +110,22 @@ it("拒绝其他窗口或子 frame 发出的打开请求", async () => {
   );
   expect(mocks.openSpotlight).not.toHaveBeenCalled();
 });
+
+it("macOS 红绿灯仅允许窗口自己的顶层页面控制", () => {
+  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  Object.defineProperty(process, "platform", { value: "darwin" });
+  try {
+    const setWindowButtonVisibility = vi.fn();
+    mocks.fromWebContents.mockReturnValue({ setWindowButtonVisibility });
+    const send = eventHandlers.event_window_traffic_light;
+    const data = { type: "main", enabled: false } as const;
+    send(request("miniplayer"), data);
+    send({ sender: { mainFrame: {} }, senderFrame: {} } as never, data);
+    send(request("main"), { ...data, enabled: "false" } as never);
+    expect(setWindowButtonVisibility).not.toHaveBeenCalled();
+    send(request("main"), data);
+    expect(setWindowButtonVisibility).toHaveBeenCalledExactlyOnceWith(false);
+  } finally {
+    Object.defineProperty(process, "platform", platform);
+  }
+});

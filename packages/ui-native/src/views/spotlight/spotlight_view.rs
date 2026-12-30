@@ -1,7 +1,7 @@
 use crate::{
     components::{
         lyric::Lyric, player::dispatch, scrollbar::VerticalScrollbar, search::Search,
-        wave_progress::WaveProgress,
+        smooth_scroll::SmoothScroll, wave_progress::WaveProgress,
     },
     libs::panel::PanelSurface,
     model::player::PlayerCommand,
@@ -26,6 +26,7 @@ pub struct Spotlight {
     pub(super) covers: super::covers::VisibleCovers,
     pub(super) scrollbar: VerticalScrollbar,
     pub(super) scroll: UniformListScrollHandle,
+    pub(super) wheel: SmoothScroll,
 }
 impl Spotlight {
     pub fn new(win: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -87,6 +88,7 @@ impl Spotlight {
             covers: Default::default(),
             scrollbar: VerticalScrollbar::default(),
             scroll: UniformListScrollHandle::new(),
+            wheel: SmoothScroll::default(),
         };
         view.refresh(cx);
         view
@@ -105,7 +107,8 @@ impl Spotlight {
         self.reveal();
         cx.notify();
     }
-    fn reveal(&self) {
+    fn reveal(&mut self) {
+        self.wheel.reset();
         if !self.results.is_empty() {
             self.scroll
                 .scroll_to_item(self.selected, ScrollStrategy::Center);
@@ -142,6 +145,7 @@ impl Spotlight {
             "escape" => win.remove_window(),
             "up" | "down" if count > 0 => {
                 self.advance(e.keystroke.key == "down", cx);
+                self.wheel.reset();
                 self.scroll
                     .scroll_to_item(self.selected, ScrollStrategy::Nearest);
                 cx.notify();

@@ -1,3 +1,5 @@
+import { NeteaseLyric } from "@/common/netease/models";
+
 export class RendererLyricConstants {
   static getPreset(tips: string) {
     return <NeteaseLyricModel>{
@@ -35,6 +37,18 @@ export class RendererLyricConstants {
 
   static get loadErrorLyricPreset() {
     return this.getPreset("歌词加载失败");
+  }
+
+  static get loadErrorLyric() {
+    return new NeteaseLyric(RendererLyricConstants.loadErrorLyricPreset);
+  }
+
+  static get loadingLyricPreset() {
+    return this.getPreset("歌词加载中...");
+  }
+
+  static get loadingLyric() {
+    return new NeteaseLyric(RendererLyricConstants.loadingLyricPreset);
   }
 
   // 判断历史旧数据

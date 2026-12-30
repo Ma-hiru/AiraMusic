@@ -334,11 +334,16 @@ impl Render for Search {
     }
 }
 
-#[::core::prelude::v1::test]
-fn utf16_keeps_character_boundaries() {
-    let s = "海🎵空";
-    assert_eq!(
-        [0, 1, 2, 3, 4, 99].map(|n| byte_at(s, n)),
-        [0, 3, 3, 7, 10, 10]
-    );
+#[cfg(test)]
+mod tests {
+    use super::byte_at;
+
+    #[test]
+    fn utf16_keeps_character_boundaries() {
+        let s = "海🎵空";
+        assert_eq!(
+            [0, 1, 2, 3, 4, 99].map(|n| byte_at(s, n)),
+            [0, 3, 3, 7, 10, 10]
+        );
+    }
 }

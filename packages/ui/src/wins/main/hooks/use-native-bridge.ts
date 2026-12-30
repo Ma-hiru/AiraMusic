@@ -11,6 +11,10 @@ export function useNativeBridge(
 ) {
   const { shortcuts, preference } = useSettings();
   const available = useUINativeAvailable();
+  const nativeWindows = preference.nativeWindows === true;
+  useEffect(() => {
+    RendererIPC.NormalChannel.send("event_native_windows", nativeWindows);
+  }, [nativeWindows]);
   const notifications = preference.nativeNotifications !== false;
   const spotlight = preference.nativeSpotlight !== false;
   useEffect(() => {

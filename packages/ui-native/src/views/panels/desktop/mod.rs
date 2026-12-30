@@ -1,0 +1,318 @@
+mod input;
+mod toolbar;
+use super::{Body, Panel, notify, window::drag};
+use crate::{
+    components::{lyric::ClassicLyric, marquee::Marquee},
+    model::panel::{LyricVersions, PanelAction, PanelKind, PanelSettings},
+    state::GlobalState,
+};
+use gpui::{prelude::*, *};
+use std::time::{Duration, Instant};
+
+const MIN_FONT: u32 = 14;
+const MAX_FONT: u32 = 72;
+
+pub(super) struct Desktop {
+    lyrics: Entity<ClassicLyric>,
+    title: Marquee,
+    pub versions: LyricVersions,
+    pub locked: bool,
+    show_unlock: bool,
+    controls: bool,
+    palette: bool,
+    color: Option<u32>,
+    font: u32,
+    deadline: Instant,
+    hide: Option<Task<()>>,
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    watch: Option<Task<()>>,
+}
+
+fn bottom(win: &Window, cx: &App) -> bool {
+    win.display(cx)
+        .is_some_and(|d| win.bounds().center().y >= d.visible_bounds().center().y)
+}
+fn unlock(win: &Window, cx: &App) -> Bounds<Pixels> {
+    let size = win.viewport_size();
+    Bounds::new(
+        point(
+            size.width - px(36.),
+            if bottom(win, cx) {
+                size.height - px(30.)
+            } else {
+                px(0.)
+            },
+        ),
+        gpui::size(px(36.), px(30.)),
+    )
+}
+impl Desktop {
+    pub fn new(session: u32, win: &mut Window, cx: &mut Context<Panel>) -> Self {
+        input::transparent_frame(win);
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        cx.observe_window_visibility(win, |panel, _, win, cx| {
+            if let Body::Lyric(d) = &mut panel.body
+                && d.locked
+            {
+                d.sync_watch(win, cx);
+            }
+        })
+        .detach();
+        let lyrics = cx.new(|cx| {
+            ClassicLyric::new(win, cx, move |id, time, cx| {
+                notify(
+                    PanelKind::Lyric,
+                    session,
+                    Some(id),
+                    PanelAction::Jump(time),
+                    cx,
+                )
+            })
+        });
+        GlobalState::observe_progress(cx, |this, cx| {
+            if let Body::Lyric(d) = &this.body
+                && d.controls
+            {
+                cx.notify();
+            }
+        })
+        .detach();
+        let mut view = Self {
+            lyrics,
+            title: Marquee::new("lyric-title", 14., true).fitted(),
+            versions: Default::default(),
+            locked: false,
+            show_unlock: false,
+            controls: true,
+            palette: false,
+            color: None,
+            font: 16,
+            deadline: Instant::now(),
+            hide: None,
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            watch: None,
+        };
+        view.show(cx);
+        view
+    }
+    pub fn configure(&mut self, settings: &PanelSettings) {
+        self.color = settings.color;
+        self.font = settings.font_size.clamp(MIN_FONT, MAX_FONT);
+    }
+    fn show(&mut self, cx: &mut Context<Panel>) {
+        if self.locked {
+            return;
+        }
+        if !self.controls {
+            self.controls = true;
+            cx.notify();
+        }
+        if self.palette {
+            self.hide = None;
+            return;
+        }
+        // 连续移动时只续期，不要在每次鼠标事件中创建任务。
+        self.deadline = Instant::now() + Duration::from_millis(2500);
+        if self.hide.is_some() {
+            return;
+        }
+        let mut until = self.deadline;
+        self.hide = Some(cx.spawn(async move |weak, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(until.saturating_duration_since(Instant::now()))
+                    .await;
+                let Ok(Some(next)) = weak.update(cx, |this, cx| {
+                    let Body::Lyric(d) = &mut this.body else {
+                        return None;
+                    };
+                    if d.deadline > Instant::now() {
+                        return Some(d.deadline);
+                    }
+                    d.controls = false;
+                    d.hide = None;
+                    cx.notify();
+                    None
+                }) else {
+                    break;
+                };
+                until = next;
+            }
+        }));
+    }
+    fn set_palette(&mut self, visible: bool, cx: &mut Context<Panel>) {
+        self.palette = visible;
+        self.show(cx);
+        cx.notify();
+    }
+    fn toggle(&mut self, win: &mut Window, cx: &mut Context<Panel>) {
+        self.locked = !self.locked;
+        self.show_unlock = false;
+        self.palette = false;
+        self.controls = false;
+        self.hide = None;
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        self.sync_watch(win, cx);
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        input::apply(win, self.locked.then(|| unlock(win, cx)));
+        if !self.locked {
+            self.show(cx);
+        }
+        cx.notify();
+    }
+
+    // 穿透窗口收不到鼠标移动。仅在可见且锁定时读取系统指针，失焦后仍需允许解锁。
+    // GPUI 的 Task 由窗口持有，隐藏或解锁时丢弃任务即可取消下一次唤醒。
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    fn sync_watch(&mut self, win: &mut Window, cx: &mut Context<Panel>) {
+        self.watch = None;
+        self.show_unlock = false;
+        if !self.locked {
+            input::apply(win, None);
+            return;
+        }
+        if !win.is_visible() {
+            return;
+        }
+        self.show_unlock = input::apply(win, Some(unlock(win, cx)));
+        cx.notify();
+        self.watch = Some(cx.spawn_in(win, async move |weak, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(Duration::from_millis(55))
+                    .await;
+                let Ok(inside) = cx.update(|win, cx| input::apply(win, Some(unlock(win, cx))))
+                else {
+                    break;
+                };
+                if weak
+                    .update(cx, |this, cx| {
+                        if let Body::Lyric(d) = &mut this.body
+                            && d.show_unlock != inside
+                        {
+                            d.show_unlock = inside;
+                            cx.notify();
+                        }
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        }));
+    }
+    pub fn layout(
+        &mut self,
+        session: u32,
+        resizing: bool,
+        win: &mut Window,
+        cx: &mut Context<Panel>,
+    ) -> Div {
+        let sz = win.viewport_size();
+        let below = bottom(win, cx);
+        let tint = self
+            .color
+            .map_or(GlobalState::accent(cx), |v| rgb(v).into());
+        let w = sz.width.as_f32();
+        let h = (sz.height.as_f32() - 28.).max(1.);
+        // 拖动手柄时只移动裁剪区里的旧排版。松手后 Panel::resize_end 会通知重绘，
+        // 届时按最终宽高重新折行并缩放。系统直接调整窗口大小仍立即生效。
+        let (layout_w, layout_h) = self.lyrics.update(cx, |l, cx| {
+            if !resizing && (l.width != w || l.height != h) {
+                l.resize(w, h, cx);
+            }
+            l.set_interactive(!self.locked && !self.palette && !resizing, cx);
+            l.desktop_style(self.font as f32, tint, cx);
+            (l.width, l.height)
+        });
+        let mut root = div()
+            .relative()
+            .size_full()
+            .rounded_md()
+            .overflow_hidden()
+            // AppKit 会把完全透明的像素当成窗外，空白处也要能唤出工具栏。
+            .when(!self.locked, |d| {
+                d.bg(black().opacity(if self.controls { 0.26 } else { 0.004 }))
+            })
+            .on_mouse_move(cx.listener(|this, _, _, cx| {
+                if let Body::Lyric(d) = &mut this.body {
+                    d.show(cx)
+                }
+            }))
+            .child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .top(px(if below { 0. } else { 28. }))
+                    .w_full()
+                    .h(px(h))
+                    .overflow_hidden()
+                    .child(
+                        self.lyrics.clone().cached(
+                            StyleRefinement::default()
+                                .absolute()
+                                .left(px((w - layout_w) * 0.5))
+                                .top(px((h - layout_h) * 0.5))
+                                .w(px(layout_w))
+                                .h(px(layout_h)),
+                        ),
+                    ),
+            );
+        if self.locked {
+            let area = unlock(win, cx);
+            let zone = div()
+                .id("unlock-zone")
+                .absolute()
+                .left(area.left())
+                .top(area.top())
+                .size(area.size.width)
+                .h(area.size.height)
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(black().opacity(0.004));
+            // Linux 的穿透区域不派发移动，保留角落里可命中的透明解锁区域。
+            #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+            let zone = zone.on_hover(cx.listener(|this, inside: &bool, _, cx| {
+                if let Body::Lyric(d) = &mut this.body {
+                    d.show_unlock = *inside;
+                    cx.notify();
+                }
+            }));
+            root = root.child(zone.when(self.show_unlock, |zone| {
+                zone.child(self.lock(cx).bg(black().opacity(0.38)))
+            }));
+        } else if self.controls {
+            if self.palette {
+                // 选色时冻结自动隐藏。点面板外只收起色板，不能同时触发歌词跳转。
+                root = root.child(
+                    div()
+                        .id("dismiss-palette")
+                        .absolute()
+                        .top(px(if below { 0. } else { 28. }))
+                        .w_full()
+                        .h(px(h))
+                        .occlude()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            cx.stop_propagation();
+                            if let Body::Lyric(d) = &mut this.body {
+                                d.set_palette(false, cx)
+                            }
+                        })),
+                );
+            }
+            root = root.child(
+                div()
+                    .absolute()
+                    .w_full()
+                    .when(below, |d| d.bottom_0())
+                    .when(!below, |d| d.top_0())
+                    .child(self.toolbar(session, win, cx)),
+            );
+            if self.palette {
+                root = root.child(self.palette(session, below, cx));
+            }
+        }
+        root
+    }
+}

@@ -2,6 +2,7 @@ import { memo, type FC } from "react";
 import {
   Album,
   Search,
+  BoomBox,
   Monitor,
   Palette,
   BellRing,
@@ -11,14 +12,14 @@ import {
   FlaskConical,
   AudioWaveform
 } from "lucide-react";
-import { RendererDevice } from "@/common/lib/device";
+import { platform } from "@/common/utils/platform";
 import { useUINativeAvailable } from "@/common/hooks/use-ui-native-available";
 import { NeteaseSettings, type NeteaseSettingsModel } from "@/common/netease/models";
 import Card from "@/common/components/layout/card";
 
 import ToggleRow from "./toggle-row";
 
-const isDarwin = (await RendererDevice.platform) === "darwin";
+const isDarwin = platform("darwin");
 
 interface PreferenceSettings {
   data: NeteaseSettings["preference"];
@@ -126,6 +127,19 @@ const Preference: FC<PreferenceSettings> = ({ data, patchSettings }) => {
           unavailable
             ? "原生窗口暂不可用，迷你播放器和灵动岛将打开原播放列表"
             : "用全局快捷键快速搜索播放队列。关闭后，迷你播放器和灵动岛改用原播放列表"
+        }
+      />
+      <ToggleRow
+        icon={BoomBox}
+        title="使用 GPUI 渲染辅助窗口（实验性）"
+        checked={data.nativeWindows}
+        onClick={() =>
+          patchSettings({ preference: { ...data, nativeWindows: !data.nativeWindows } })
+        }
+        description={
+          unavailable
+            ? "原生服务暂不可用，托盘、桌面歌词、迷你播放器和 Radio 将使用原有界面"
+            : "下次打开托盘、桌面歌词、迷你播放器和 Radio 时使用 GPUI，减少独立网页窗口的内存占用"
         }
       />
       <ToggleRow

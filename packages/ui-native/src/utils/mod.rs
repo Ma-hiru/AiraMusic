@@ -1,2 +1,2 @@
-pub mod text;
 pub mod size;
+pub mod text;

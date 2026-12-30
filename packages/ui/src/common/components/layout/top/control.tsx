@@ -9,15 +9,15 @@ import {
   isValidElement,
   type ReactElement
 } from "react";
-import { RendererDevice } from "@/common/lib/device";
 import { RendererWindow } from "@/common/lib/window";
 import { useListenable } from "@/common/hooks/use-listenable";
+import { platform, platform_when } from "@/common/utils/platform";
 import AppToast from "@/common/components/display/toast";
 import IconButton, { type IconButtonProps } from "@/common/components/data-input/icon-button";
 
 import NoDrag from "../drag/no-drag";
 
-const isDarwin = (await RendererDevice.platform) === "darwin";
+const isDarwin = platform("darwin");
 
 interface TopControlProps {
   dev?: boolean;
@@ -58,13 +58,12 @@ const Control: FC<TopControlProps> = ({
         type: "success",
         text: "已置顶"
       });
-      const platform = await RendererDevice.platform;
-      if (platform === "linux") {
+      platform_when("linux", () => {
         AppToast.show({
           type: "warn",
           text: "当前平台可能不支持"
         });
-      }
+      });
     }
   }, [currentWindow]);
 

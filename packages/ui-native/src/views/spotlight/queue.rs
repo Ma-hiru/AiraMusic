@@ -1,79 +1,12 @@
 use super::Spotlight;
+use crate::components::icon::{Icon, icon};
 use crate::{
     components::player::*,
-    ipc::{
-        model::{IPCTransport, IPCTransportNotifyData, NotifyDetailData as Detail},
-        std_io::IPCWithStdIO,
-    },
-    model::{player::PlayerCommand, track::Track},
+    components::track_links::{album_link, art, artists},
+    model::player::PlayerCommand,
     state::GlobalState,
 };
 use gpui::{prelude::*, *};
-
-fn open(detail: Detail, cx: &mut App) {
-    // 导航和点歌是互斥操作。详情仍可从灰掉的条目进入，永远不冒泡到整行播放。
-    cx.stop_propagation();
-    if let Err(e) = IPCWithStdIO::from_global(cx).notify(IPCTransportNotifyData::Detail(detail)) {
-        tracing::warn!("Spotlight detail IPC: {e}");
-    }
-}
-pub(super) fn artists(track: &Track, accent: Hsla) -> Div {
-    let mut row = div().flex().items_center().min_w_0().overflow_hidden();
-    for (i, artist) in track
-        .artists
-        .iter()
-        .filter(|a| !a.name.trim().is_empty())
-        .enumerate()
-    {
-        let id = artist.id;
-        if i > 0 {
-            row = row.child(div().flex_shrink_0().opacity(0.55).px(px(3.)).child("/"));
-        }
-        row = row.child(
-            div()
-                .id(("artist", i))
-                .min_w_0()
-                .truncate()
-                .when(id > 0, |d| {
-                    d.cursor_pointer()
-                        .hover(move |s| s.text_color(accent).underline())
-                        .on_click(move |_, _, cx| open(Detail::Artist(id), cx))
-                })
-                .child(artist.name.clone()),
-        );
-    }
-    row
-}
-
-pub(super) fn art(track: &Track, side: f32, load: bool) -> Stateful<Div> {
-    let id = track.id;
-    let tile = if load {
-        cover(track, side)
-    } else {
-        cover_frame(side).child("♫")
-    };
-    tile.id("art-detail")
-        .when(!track.album.pic_url.is_empty() && id > 0, |d| {
-            d.cursor_pointer()
-                .hover(|s| s.opacity(0.8))
-                .on_click(move |_, _, cx| open(Detail::Cover(id), cx))
-        })
-}
-pub(super) fn album_link(track: &Track, cx: &App) -> Stateful<Div> {
-    let album = track.album.id;
-    let colors = GlobalState::colors(cx);
-    div()
-        .id("album")
-        .truncate()
-        .text_size(px(12.))
-        .text_color(colors.muted)
-        .when(album > 0, |d| {
-            d.cursor_pointer()
-                .hover(move |s| s.text_color(colors.accent).underline())
-                .on_click(move |_, _, cx| open(Detail::Album(album), cx))
-        })
-        .child(track.album.name.clone())
-}
 
 impl Spotlight {
     pub(super) fn row(&self, i: usize, cx: &App) -> Div {
@@ -144,7 +77,7 @@ impl Spotlight {
                     .flex()
                     .justify_center()
                     .when_some(liked, |d, liked| {
-                        d.child(icon(HEART, liked).size(px(15.)).text_color(if liked {
+                        d.child(icon(Icon::Heart, liked).size(px(15.)).text_color(if liked {
                             colors.heart
                         } else {
                             colors.muted.opacity(0.6)

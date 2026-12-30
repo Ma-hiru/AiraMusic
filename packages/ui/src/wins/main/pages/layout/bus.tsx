@@ -16,7 +16,9 @@ import { NeteaseTrackRecord } from "@/common/netease/models";
 import { useListenable } from "@/common/hooks/use-listenable";
 import { repeatModeControls } from "@/common/constants/repeat";
 import { useAudioOutput } from "@/common/hooks/use-audio-output";
+import { useNativeRadio } from "@/wins/main/hooks/use-native-radio";
 import { useNativeBridge } from "@/wins/main/hooks/use-native-bridge";
+import { useNativePanels } from "@/wins/main/hooks/use-native-panels";
 import { isDisplayResource } from "@/wins/main/hooks/use-display-action";
 import { fmModeAtom, intelligenceModeAtom } from "@/wins/main/atoms/track";
 import { openSpotlightDetail } from "@/wins/main/lib/open-spotlight-detail";
@@ -46,6 +48,8 @@ const Bus: FC<object> = () => {
   const player = RendererPlayerHandle.usePlayer();
   // 在首个曲目快照之前同步通知偏好，避免关闭后冷启动仍出现一次通知。
   useNativeBridge(player.audio);
+  const syncRadio = useNativeRadio();
+  const syncPanels = useNativePanels();
   const scheduleAvailability = useNativeAvailability(player.playlist, user, playListSenderId);
   const { setDevice, views, selected } = useAudioOutput(player.audio.outputTarget);
 
@@ -69,7 +73,7 @@ const Bus: FC<object> = () => {
   const intelligenceMode = useAtomValue(intelligenceModeAtom);
   const updateMetaBus = useCallback(() => {
     const track = player.current.track;
-    RendererIPCMessageBus.trackMeta.deliver({
+    const meta: MessageData<"bus_deliver_track_meta"> = {
       playlistMarkId: player.playlist.mark_id,
       track,
       nextTrackID: player.playlist.peek(false)?.id,
@@ -85,8 +89,11 @@ const Bus: FC<object> = () => {
       quality: player.current.audio?.quality,
       status: player.statusText,
       mode: fmMode ? "fm" : intelligenceMode ? "intelligence" : "normal"
-    });
-  }, [fmMode, intelligenceMode, likes, player]);
+    };
+    RendererIPCMessageBus.trackMeta.deliver(meta);
+    syncRadio(meta);
+    syncPanels(meta);
+  }, [fmMode, intelligenceMode, likes, player, syncRadio, syncPanels]);
   const updateThemeBus = useCallback(() => {
     RendererIPCMessageBus.theme.deliver(theme);
   }, [theme]);
@@ -480,7 +487,12 @@ const Bus: FC<object> = () => {
           if (typeof change.value === "boolean") player.playlist.shuffle = change.value;
         } else if (change.type === "fmModeDislike") {
           const current = player.current.track;
-          if (!current || !fmModeRef.current) return;
+          if (
+            !current ||
+            !fmModeRef.current ||
+            (change.trackID != null && current.id !== change.trackID)
+          )
+            continue;
           void NeteaseAPITrack.personalFMTrash(current.id);
           player.playlist.remove(current);
         } else if (change.type === "intelligenceMode") {

@@ -1,0 +1,15 @@
+[package]
+name = "mpv"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+rsmpv = "0.2.1"
+cpal = "0.18.2"
+tokio = { version = "1.54.1", features = ["sync"] }
+tracing = "0.1.44"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1.54.1", features = ["macros", "rt", "time"] }
+anyhow = "1.0.105"

@@ -1,10 +1,8 @@
-import { Menu, BrowserWindow } from "electron";
+import { Menu } from "electron";
 import { Log } from "@/lib/log";
 import { MainIPC } from "@mahiru/ipc/main";
 import { MainNativeAddon } from "@/lib/native-addon";
 import { MainPathResolver } from "@/lib/path-resolver";
-import { MainWindowPreset } from "@/lib/window-preset";
-import { MainWindowCreator } from "@/lib/window-creator";
 import { MainWindowManager } from "@/lib/window-manager";
 import type { MessageData, TrayCapsuleConfig } from "@mahiru/ipc/types";
 import type { MenuLyricEvent, MenuBarLyricWord, DarwinNativeAddon } from "@mahiru/native";
@@ -18,7 +16,6 @@ import { type MenuLyricLine, resolveMenuLyricLine } from "./menu-lyric";
  */
 export class DarwinTray extends TrayUtils {
   private playerBus: Nullable<MessageData<"bus_deliver_track_meta">> = null;
-  private readonly trayWin: BrowserWindow;
   private readonly native: Nullable<DarwinNativeAddon>;
   /** 当前已应用的行；null = 尚未应用或已回到空闲标题 */
   private appliedLine: Nullable<MenuLyricLine> = null;
@@ -31,20 +28,8 @@ export class DarwinTray extends TrayUtils {
   constructor() {
     super(null);
     this.native = MainNativeAddon.darwin;
-    this.trayWin =
-      MainWindowManager.get("tray") || MainWindowCreator.create(MainWindowPreset.trayOnDarwin)!;
-
     // 菜单栏用模板图标：透明镂空 + 系统着色
     this.native?.initMenuBar(MainPathResolver.menuBarIconPath, process.env.APP_NAME);
-
-    this.trayWin.addListener("blur", () => {
-      if (!this.trayWin.webContents.isDevToolsOpened()) {
-        this.hideCustomMenu(this.trayWin);
-      }
-    });
-    this.trayWin.webContents.addListener("before-input-event", (_, input) => {
-      if (input.key === "Escape") this.hideCustomMenu(this.trayWin);
-    });
 
     const showAppMenu = (playerBus: Nullable<MessageData<"bus_deliver_track_meta">>) => {
       this.showRawMenu({
@@ -105,12 +90,12 @@ export class DarwinTray extends TrayUtils {
       Log.debug("tray", "lyric", event.kind);
       if (event.kind === "click" || event.kind === "right-click") {
         this.customMenuVisible
-          ? this.hideCustomMenu(this.trayWin)
-          : this.showCustomMenu(null, this.trayWin, event);
+          ? this.hideCustomMenu(MainWindowManager.get("tray"))
+          : this.showCustomMenu(null, MainWindowManager.get("tray"), event);
         return;
       }
       if (event.kind === "double-click") {
-        this.hideCustomMenu(this.trayWin);
+        this.hideCustomMenu(MainWindowManager.get("tray"));
         MainWindowManager.checkAndShow("main");
       }
     } catch (handlerError) {

@@ -1,0 +1,8 @@
+{
+  "name": "@mahiru/player",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build:mpv": "yarn run -T tsx scripts/mpv/prepare.ts"
+  }
+}

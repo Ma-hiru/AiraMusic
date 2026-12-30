@@ -4,6 +4,7 @@ import { MainRuntime } from "@/lib/runtime";
 import { getDeviceName } from "@/utils/device";
 import { fetchFromNode } from "@/lib/net-fetch";
 import { MainAgentGuard } from "@/lib/agent/guard";
+import { openRadio } from "@/inner/ui-native/radio";
 import { mergeCacheStoreConfig } from "@/utils/merge";
 import { MainAgentContext } from "@/lib/agent/context";
 import { getNetworkStatus } from "@/lib/network-status";
@@ -13,6 +14,12 @@ import { MainCacheStoreConstants } from "@/constants/store";
 import { MainStoreForConfig, MainStoreForRenderer } from "@/lib/key-value-store";
 import { Log, exportLogFiles, getLogFileNames, runWithLogContext } from "@/lib/log";
 import { bindSpotlight, openSpotlight, uiNativeAvailable } from "@/inner/ui-native/driver";
+import {
+  openPanel,
+  closePanel,
+  panelVisible,
+  nativeWindowsEnabled
+} from "@/inner/ui-native/panels";
 import Fs from "node:fs/promises";
 import type { InvokeHandlers } from "@mahiru/ipc/types";
 
@@ -20,6 +27,23 @@ export const invokeHandlers: InvokeHandlers = {
   invoke_ui_native_available: (event) =>
     (MainAgentGuard.isAppShell(event) || MainAgentGuard.isWindow(event, "miniplayer")) &&
     uiNativeAvailable(),
+  invoke_open_radio: async (event) => {
+    if (!MainAgentGuard.isWindow(event, "main") || !nativeWindowsEnabled()) return false;
+    const opened = await openRadio();
+    if (opened) closePanel("lyric");
+    return opened;
+  },
+  invoke_native_panel: async (event, kind) => {
+    const main = MainAgentGuard.isWindow(event, "main");
+    if (!main && !MainAgentGuard.isWindow(event, "miniplayer")) return false;
+    if (kind === "lyric-visible") return panelVisible("lyric");
+    if (kind === "close-lyric") {
+      closePanel("lyric");
+      return true;
+    }
+    if (kind === "lyric" || (main && kind === "mini")) return openPanel(kind);
+    return false;
+  },
   invoke_open_spotlight: async (event) => {
     if (!MainAgentGuard.isWindow(event, "main") && !MainAgentGuard.isWindow(event, "miniplayer"))
       return false;

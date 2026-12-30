@@ -420,7 +420,10 @@ export function extractWebSearch(
     sourceTruncated,
     status: results.length
       ? "ok"
-      : /captcha|验证|人机|robot/i.test(boundedText(document.body, 2_000))
+      : document.querySelector("#challenge-form, .anomaly-modal") ||
+          /captcha|验证|人机|robot|complete the following challenge/i.test(
+            boundedText(document.body, 2_000)
+          )
         ? "blocked"
         : "empty"
   };

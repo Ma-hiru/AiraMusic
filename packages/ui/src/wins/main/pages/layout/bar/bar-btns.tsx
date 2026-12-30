@@ -2,13 +2,12 @@ import { cx } from "@emotion/css";
 import { useAtom, useSetAtom, useAtomValue } from "jotai";
 import { Trash2, ListMusic, HeartPulse } from "lucide-react";
 import { memo, type FC, useEffect, useCallback, startTransition, type WheelEvent } from "react";
-import { RendererWindow } from "@/common/lib/window";
 import { useUpdate } from "@/common/hooks/use-update";
 import { NeteaseAPITrack } from "@/common/netease/api";
 import { playModalAtom } from "@/wins/main/atoms/layout";
 import { useLatestRef } from "@/common/hooks/use-latest-ref";
-import { useListenable } from "@/common/hooks/use-listenable";
 import { usePageJump } from "@/wins/main/hooks/use-page-jump";
+import { useDesktopLyrics } from "@/common/hooks/use-desktop-lyrics";
 import { openPlayListDisplay } from "@/common/lib/open-play-list-display";
 import { usePlayerActionInList } from "@/wins/main/hooks/use-player-action-in-list";
 import { fmModeAtom, intelligenceModeAtom, intelligenceSessionAtom } from "@/wins/main/atoms/track";
@@ -46,7 +45,7 @@ const onWheel = (e: WheelEvent<HTMLElement>) => {
 
 const BarBtns: FC<object> = () => {
   const { create } = AppDrawer.useDrawer();
-  const lyricWindow = useListenable(RendererWindow.get("lyric"));
+  const { active: lyricsVisible, toggle: openLyricWindow } = useDesktopLyrics();
   const player = RendererPlayerHandle.usePlayer();
   const muted = player.audio.instance.muted;
   const volume = muted ? 0 : player.audio.volume;
@@ -65,14 +64,6 @@ const BarBtns: FC<object> = () => {
   const openPlaylistDrawer = useCallback(() => {
     create(createPlayerPlaylistDrawer, actionRef.current);
   }, [actionRef, create]);
-
-  const openLyricWindow = useCallback(async () => {
-    if (lyricWindow.opened) {
-      lyricWindow.close();
-    } else {
-      await lyricWindow.reactReadyAwait();
-    }
-  }, [lyricWindow]);
 
   useEffect(() => {
     player.audio.addEventListener("volumechange", update, { passive: true });
@@ -155,7 +146,7 @@ const BarBtns: FC<object> = () => {
           ease-in-out duration-300 transition-all
           active:scale-90
           `,
-          lyricWindow.opened && "text-primary"
+          lyricsVisible && "text-primary"
         )}
         title="桌面歌词"
         type="button"

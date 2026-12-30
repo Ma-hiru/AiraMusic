@@ -7,8 +7,12 @@ import type { IPCTransportNotifyData } from "@mahiru/ui-native";
 
 import { nativeTheme } from "./theme";
 import { nativeTrack, nativeLyrics } from "./player";
+import { handleRadio, connectRadio, disconnectRadio } from "./radio";
+import { handlePanel, connectPanels, disconnectPanels } from "./panels";
 import { send, showNativeOSD, syncSpotlight, syncAutoPopups } from "./driver";
 import { connectNotifications, disconnectNotifications } from "./notifications";
+
+export { panelVisible } from "./panels";
 
 let currentID: number | undefined;
 // 只保留插播所需的来源，避免主进程长驻完整的曲目对象和权限信息。
@@ -29,6 +33,8 @@ const playlist = (data: MessageData<"bus_dispatch_playlist_action">) =>
   });
 
 export async function handleUINativeNotify(data: IPCTransportNotifyData) {
+  if ("Panel" in data) return handlePanel(data.Panel, currentID);
+  if ("Radio" in data) return handleRadio(data.Radio, currentID);
   if ("Player" in data) {
     const action = data.Player;
     if (typeof action === "string")
@@ -86,7 +92,9 @@ function publishAvailability(available: boolean) {
   });
 }
 
-export function disconnectUINativeIPCSync() {
+export function disconnectUINativeIPCSync(exiting = false) {
+  disconnectRadio(exiting);
+  disconnectPanels(exiting);
   if (!unsubscribe) return;
   unsubscribe();
   unsubscribe = undefined;
@@ -96,6 +104,19 @@ export function disconnectUINativeIPCSync() {
 
 export function registerUINativeIPCSync(onNotifyChange: (active: boolean) => void) {
   unsubscribe?.();
+  connectPanels((data) => {
+    const msg = { sender: "process", type: "message_deliver_native_panel", data } as const;
+    if (data.type === "state") MainIPC.MessageChannel.commitAll(msg);
+    else MainIPC.MessageChannel.commit({ ...msg, receiver: "main" });
+  });
+  connectRadio((data) =>
+    MainIPC.MessageChannel.commit({
+      sender: "process",
+      receiver: "main",
+      type: "message_deliver_native_radio",
+      data
+    })
+  );
   // 先确定引导记录使用的存储，再同步可能触发开窗的偏好和播放快照。
   send({ Global: { AppMode: { is_dev: MainRuntime.isDev } } });
   syncAutoPopups();
