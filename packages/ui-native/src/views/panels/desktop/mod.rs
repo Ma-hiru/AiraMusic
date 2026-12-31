@@ -48,7 +48,6 @@ fn unlock(win: &Window, cx: &App) -> Bounds<Pixels> {
 }
 impl Desktop {
     pub fn new(session: u32, win: &mut Window, cx: &mut Context<Panel>) -> Self {
-        input::transparent_frame(win);
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         cx.observe_window_visibility(win, |panel, _, win, cx| {
             if let Body::Lyric(d) = &mut panel.body

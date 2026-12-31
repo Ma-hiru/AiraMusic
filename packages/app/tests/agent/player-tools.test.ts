@@ -6,6 +6,7 @@ import {
   AgentToolTrackDetail,
   AgentToolPlayerAction,
   AgentToolPlayerVolume,
+  AgentToolPlaylistEdit,
   AgentToolPlayerQueueAdd,
   AgentToolPlaylistModify,
   AgentToolPlayerQueueRemove
@@ -22,6 +23,23 @@ vi.mock("electron", () => ({
 }));
 
 describe("Agent 播放器工具", () => {
+  it("歌单编辑区分不修改和明确清空，拒绝未知字段和无效标签", () => {
+    const schema = AgentToolPlaylistEdit.inputSchema;
+    expect(schema.parse({ id: 1, name: " 新名称 " })).toEqual({ id: 1, name: "新名称" });
+    expect(schema.parse({ id: 1, desc: "", tags: [] })).toEqual({ id: 1, desc: "", tags: [] });
+    for (const fields of [
+      {},
+      { name: " " },
+      { name: "a".repeat(41) },
+      { desc: "a".repeat(1001) },
+      { tags: ["1", "2", "3", "4"] },
+      { tags: ["摇滚", " 摇滚"] },
+      { name: "x", tag: "摇滚" }
+    ]) {
+      expect(schema.safeParse({ id: 1, ...fields }).success).toBe(false);
+    }
+  });
+
   it("使用明确且有界的队列参数", () => {
     const addSchema = AgentToolPlayerQueueAdd.inputSchema;
     const removeSchema = AgentToolPlayerQueueRemove.inputSchema;

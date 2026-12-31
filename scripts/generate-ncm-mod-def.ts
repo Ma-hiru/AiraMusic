@@ -147,20 +147,28 @@ export function generateNcmModuleDefContent(apiDir = UI_NETEASE_API_DIR) {
 }
 
 export function renderNcmModuleDef(entries: NcmModuleDefinitionEntry[]) {
+  // 生成时直接绑定本地的部分更新实现，重新构建不会退回上游的全字段写入。
+  const playlistImport = entries.some(({ identifier }) => identifier === "playlist_update")
+    ? 'import { updatePlaylist } from "./playlist-update";\n\n'
+    : "";
   const body = entries
-    .map(
-      (entry) => `  {
-    identifier: "${entry.identifier}",
-    route: "${entry.route}",
-    module: require("@neteasecloudmusicapienhanced/api/module/${entry.identifier}")
-  }`
-    )
+    .map(({ route, identifier }) => {
+      const handler =
+        identifier === "playlist_update"
+          ? "updatePlaylist"
+          : `require("@neteasecloudmusicapienhanced/api/module/${identifier}")`;
+      return `  {
+    identifier: "${identifier}",
+    route: "${route}",
+    module: ${handler}
+  }`;
+    })
     .join(",\n");
 
   return `${GENERATED_HEADER}import { createRequire } from "node:module";
 import type { ModuleDefinition } from "@neteasecloudmusicapienhanced/api/server.js";
 
-const require = createRequire(import.meta.url);
+${playlistImport}const require = createRequire(import.meta.url);
 
 const moduleDefs: ModuleDefinition[] = [
 ${body}

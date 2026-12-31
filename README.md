@@ -193,16 +193,13 @@ cargo install wasm-pack --version 0.15.0 --locked
 ### 安装与启动
 
 ```bash
-corepack enable
-yarn install --immutable
-
-# 首次运行，或修改 Agent、WASM、native、ui-native、store 工作区后构建原生产物
-yarn build:bin
+corepack enable # 新版 node 需要使用 npm i -g corepack 安装 corepack
+node scripts/prepare.ts # 仅首次检出或删除 node_modules 后运行
 yarn dev
 ```
 
-`yarn dev` 监听 UI 和 Electron 主进程代码，但不会热编译 Rust、Go、WASM 或 native 模块；修改这些工作区后需要重新执行对应的
-`build:*` 脚本。
+日常开发直接运行 `yarn dev`，启动前会自动执行准备脚本。运行期间只监听 UI 和 Electron 主进程代码。
+修改 Rust、Go 或 WASM 后，重新运行 `yarn dev` 即可。
 
 开发模式读取 `.env`、`.env.local` 和 `.env.development`。默认 Vite 端口为 `8827`；
 生产模式由 Electron 加载本地 HTTPS 代理提供的页面。Agent 控制服务使用运行时分配的回环地址，
@@ -228,7 +225,7 @@ Release 工作流在 Windows、Linux 和 macOS 的 x64 和 arm64 上运行 `yarn
 
 ### 质量检查
 
-日常修改可先运行轻量检查。首次检出需要先完成 `yarn build:bin`，生成 WASM、原生模块和跨语言类型。
+日常修改可先运行轻量检查。首次检出后先运行 `node scripts/prepare.ts`，生成 WASM、原生模块和跨语言类型。
 
 ```bash
 yarn check:fast       # TypeScript 增量检查

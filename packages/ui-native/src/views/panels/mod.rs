@@ -31,7 +31,6 @@ pub struct Panel {
     body: Body,
     settings: PanelSettings,
     focus: FocusHandle,
-    surface: PanelSurface,
     background: Option<Entity<AcrylicBackground>>,
     bounds: Bounds<Pixels>,
     resize: Option<Point<Pixels>>,
@@ -130,11 +129,6 @@ impl Panel {
             body,
             settings: Default::default(),
             background,
-            surface: if kind == PanelKind::Mini {
-                PanelSurface::new(win)
-            } else {
-                PanelSurface::Tinted
-            },
             bounds: panel::restore_bounds(win),
             resize: None,
             save: None,
@@ -169,7 +163,7 @@ impl Render for Panel {
         let shell = if self.kind == PanelKind::Lyric {
             div().size_full().overflow_hidden()
         } else {
-            self.surface.root(colors.surface)
+            PanelSurface::Tinted.root(colors.surface)
         };
         let mut root = shell
             .relative()
@@ -205,8 +199,8 @@ impl Render for Panel {
                 )
                 .child(self.resize_handle(cx))
         }
-        if self.kind == PanelKind::Tray {
-            div().size_full().p(px(window::TRAY_INSET)).child(root)
+        if self.kind != PanelKind::Lyric {
+            div().size_full().p(px(window::PANEL_INSET)).child(root)
         } else {
             root
         }

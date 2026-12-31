@@ -34,7 +34,7 @@
     "build:agent": "yarn workspace @mahiru/agent build",
     "build:ui-native": "yarn workspace @mahiru/ui-native build",
     "build:electron": "yarn tsx scripts/package-release.ts",
-    "dev": "yarn npm-run-all --parallel --race dev:ui dev:app dev:electron",
+    "dev": "node scripts/prepare.ts && yarn npm-run-all --parallel --race dev:ui dev:app dev:electron",
     "dev:ui": "yarn workspace @mahiru/ui dev",
     "dev:app": "yarn workspace aira-music dev",
     "dev:electron": "yarn wait-on tcp:8827 && yarn wait-on packages/app/dist/app/main.mjs && yarn electronmon ./packages/app --inspect=9229",

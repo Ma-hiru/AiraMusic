@@ -323,6 +323,8 @@ describe("测试网易云模块定义生成脚本", () => {
 
     test("生成内容覆盖当前 UI API 路由并保留特殊路由", () => {
       const content = generateNcmModuleDefContent();
+      assert.match(content, /route: "\/playlist\/update",\s+module: updatePlaylist/);
+      assert.notMatch(content, /api\/module\/playlist_update"/);
 
       assert.match(content, /route: "\/daily_signin"/);
       assert.match(content, /api\/module\/daily_signin"/);

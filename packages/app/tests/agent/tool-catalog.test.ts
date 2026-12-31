@@ -20,6 +20,8 @@ describe("MCP 工具目录", () => {
     expect(safeNames).toContain("agent-tool-track-detail");
     expect(safeNames).not.toContain("agent-tool-playlist-delete");
     expect(fullNames).toContain("agent-tool-playlist-delete");
+    expect(safeNames).not.toContain("agent-tool-playlist-edit");
+    expect(fullNames).toContain("agent-tool-playlist-edit");
     expect(fullNames).toContain("agent-tool-comment-send");
   });
 

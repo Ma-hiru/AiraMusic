@@ -105,14 +105,25 @@ const PlaylistEditForm: FC<{
     }
     setSaving(true);
     try {
-      await NeteaseAPIPlaylist.updateInfo({
-        id: playlist.id,
-        name: name.trim(),
-        desc: desc.trim(),
-        tags
-      });
+      // 只提交相对打开弹窗时改过的字段，避免覆盖其他窗口或 Agent 更新的资料。
+      const changes: Omit<Parameters<typeof NeteaseAPIPlaylist.updateInfo>[0], "id"> = {};
+      if (name !== playlist.name) changes.name = name.trim();
+      if (desc !== (playlist.description ?? "")) changes.desc = desc.trim();
+      if (tags.join(";") !== (playlist.tags ?? []).join(";")) changes.tags = tags;
+      const edited = Object.keys(changes).length > 0;
+      if (edited) {
+        const { failed, updated } = await NeteaseAPIPlaylist.updateInfo({
+          id: playlist.id,
+          ...changes
+        });
+        if (failed.length) {
+          if (updated.length) onSaved?.(false);
+          AppToast.show({ type: "error", text: "部分资料未确认保存，请核对歌单后再编辑" });
+          return;
+        }
+      }
       if (coverFile) await NeteaseAPIPlaylist.updateCover(playlist.id, coverFile);
-      onSaved?.(!!coverFile);
+      if (edited || coverFile) onSaved?.(!!coverFile);
       AppToast.show({
         type: "success",
         text: "已保存"
@@ -127,7 +138,7 @@ const PlaylistEditForm: FC<{
     } finally {
       setSaving(false);
     }
-  }, [coverFile, desc, name, onSaved, playlist.id, saving, tags]);
+  }, [coverFile, desc, name, onSaved, playlist, saving, tags]);
 
   const onSetPublic = useCallback(async () => {
     if (settingPublic) return;

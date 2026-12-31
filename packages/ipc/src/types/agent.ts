@@ -87,6 +87,7 @@ type AgentToolInputs = {
     position: "end" | "next";
   };
   "agent-tool-player-queue-remove": { scope: "all" } | { ids: number[]; scope: "tracks" };
+  "agent-tool-playlist-edit": { id: number; desc?: string; name?: string; tags?: string[] };
   "agent-tool-player-mode": {
     shuffle?: boolean;
     repeat?: "all" | "off" | "one";
@@ -147,10 +148,6 @@ export type AgentFocusContext =
       page: "home" | "hidden" | "settings";
     }
   | {
-      page: "search";
-      keyword: string;
-    }
-  | {
       id: number;
       name: string;
       page: "album" | "artist";
@@ -159,6 +156,11 @@ export type AgentFocusContext =
       id: number;
       page: "comments";
       type: "album" | "track" | "playlist";
+    }
+  | {
+      page: "search";
+      keyword: string;
+      tab?: "albums" | "tracks" | "artists" | "playlists";
     }
   | {
       page: "history";

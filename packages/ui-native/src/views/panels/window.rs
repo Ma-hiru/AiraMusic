@@ -6,7 +6,7 @@ use crate::{
 use gpui::{prelude::*, *};
 
 // 留出透明窗口边缘，系统圆角只裁到空白，面板、背景和滚动列表仍共用同一内容区。
-pub(super) const TRAY_INSET: f32 = 4.;
+pub(super) const PANEL_INSET: f32 = 4.;
 
 impl PanelKind {
     pub fn role(self) -> WindowRole {
@@ -17,12 +17,17 @@ impl PanelKind {
         }
     }
     fn limits(self) -> (Size<Pixels>, Size<Pixels>, Size<Pixels>) {
-        let dims = |w, h| size(px(w), px(h));
+        let padding = if self == Self::Lyric {
+            0.
+        } else {
+            2. * PANEL_INSET
+        };
+        let dims = |w, h| size(px(w + padding), px(h + padding));
         match self {
             Self::Mini => (dims(300., 104.), dims(324., 104.), dims(420., 104.)),
             Self::Lyric => (dims(480., 80.), dims(720., 120.), dims(1100., 183.)),
             Self::Tray => {
-                let tray = |height| dims(180. + TRAY_INSET * 2., height + TRAY_INSET * 2.);
+                let tray = |height| dims(180., height);
                 (tray(200.), tray(540.), tray(540.))
             }
         }
@@ -130,15 +135,12 @@ impl WindowCreator {
             focus: kind != PanelKind::Lyric,
             is_resizable: resize && !cfg!(target_os = "windows"),
             window_min_size: resize.then_some(kind.limits().0),
-            window_background: if kind == PanelKind::Mini {
-                panel::PanelSurface::initial_background()
-            } else {
-                // 系统模糊覆盖整个窗口，会把托盘的透明留白也涂满。
-                WindowBackgroundAppearance::Transparent
-            },
+            // 系统模糊会填满整个矩形，包括托盘和迷你播放器的透明留白。
+            window_background: WindowBackgroundAppearance::Transparent,
             ..Self::panel()
         };
         WindowRegistry::create_window(cx, kind.role(), options, move |win, cx| {
+            panel::transparent_frame(win);
             if kind != PanelKind::Lyric {
                 panel::activate_panel(win, cx);
             } else if cx.compositor_name() == "X11" {
@@ -230,7 +232,7 @@ impl Panel {
 
 #[cfg(test)]
 mod tests {
-    use super::{PanelKind, TRAY_INSET, TrayAnchor, fit, x11_area};
+    use super::{PANEL_INSET, PanelKind, TrayAnchor, fit, x11_area};
     use gpui::{Bounds, point, px, size};
     #[test]
     fn panels_stay_on_the_selected_display() {
@@ -256,11 +258,12 @@ mod tests {
                 ..anchor
             }),
         );
-        assert_eq!(tray.size.width - px(2. * TRAY_INSET), px(180.));
-        assert_eq!(tray.size.height - px(2. * TRAY_INSET), px(540.));
+        assert_eq!(tray.size.width - px(2. * PANEL_INSET), px(180.));
+        assert_eq!(tray.size.height - px(2. * PANEL_INSET), px(540.));
         assert_eq!(tray.left(), tray.left().round());
         let mini = fit(PanelKind::Mini, area, Some(area), None);
-        assert_eq!(mini.size, size(px(420.), px(104.)));
+        assert_eq!(mini.size.width - px(2. * PANEL_INSET), px(420.));
+        assert_eq!(mini.size.height - px(2. * PANEL_INSET), px(104.));
         let lyric = fit(PanelKind::Lyric, area, None, None);
         assert_eq!(lyric.center().x, area.center().x);
         assert_eq!(lyric.bottom(), area.bottom() - px(54.));

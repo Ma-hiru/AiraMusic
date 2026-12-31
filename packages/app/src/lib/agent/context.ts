@@ -95,7 +95,11 @@ const contextText = z.string().transform((value) => value.slice(0, 512));
 
 const focusContextSchema = z.discriminatedUnion("page", [
   z.object({ page: z.enum(["home", "hidden", "settings"]) }),
-  z.object({ page: z.literal("search"), keyword: contextText }),
+  z.object({
+    page: z.literal("search"),
+    keyword: contextText,
+    tab: z.enum(["tracks", "artists", "albums", "playlists"]).optional()
+  }),
   z.object({
     page: z.enum(["album", "artist"]),
     id: z.number().int().positive(),

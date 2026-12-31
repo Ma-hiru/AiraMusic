@@ -53,6 +53,9 @@ export function closePanel(panel: Kind, restore = true, requestClose = true) {
   clearTimeout(s.timer);
   if (requestClose) send({ ClosePanel: { panel, session: s.id } });
   s.finish(false);
+  // 点击关闭后，主窗口的 closed 事件也会触发退出。此时读取 webContents
+  // 会直接抛错，但上面的会话、计时器和等待开窗的调用仍需收尾。
+  if (s.main.isDestroyed()) return;
   s.main.webContents.off("did-start-loading", s.reload);
   if (panel === "mini") s.main.off("show", mainShown);
   if (!s.opened) return;

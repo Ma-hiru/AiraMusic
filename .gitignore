@@ -18,6 +18,7 @@ coverage
 
 temp
 .idea
+.cache
 
 .yarn/*
 !.yarn/releases

@@ -3,42 +3,6 @@
 use gpui::{Bounds, Pixels, Window};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
-/// GPUI 的 PopUp 即使隐藏标题栏，仍有系统绘制的边线和窗口阴影。
-pub(super) fn transparent_frame(win: &Window) {
-    #[cfg(target_os = "macos")]
-    if let Ok(handle) = HasWindowHandle::window_handle(win)
-        && let RawWindowHandle::AppKit(h) = handle.as_raw()
-    {
-        use objc2_app_kit::{NSView, NSWindowStyleMask as Mask};
-        // SAFETY: 在主线程借用当前窗口的 contentView，不保留原生指针。
-        let view = unsafe { h.ns_view.cast::<NSView>().as_ref() };
-        if let Some(panel) = view.window() {
-            let mut mask = panel.styleMask();
-            mask.remove(Mask::Titled | Mask::FullSizeContentView | Mask::Resizable);
-            panel.setStyleMask(mask);
-            panel.setOpaque(false);
-            panel.setHasShadow(false);
-        }
-    }
-    #[cfg(target_os = "windows")]
-    if let Ok(handle) = HasWindowHandle::window_handle(win)
-        && let RawWindowHandle::Win32(h) = handle.as_raw()
-    {
-        use windows_sys::Win32::Graphics::Dwm::{DWMWA_BORDER_COLOR, DwmSetWindowAttribute};
-        let none: u32 = 0xfffffffe; // DWMWA_COLOR_NONE
-        // SAFETY: 窗口和 COLORREF 都在调用期间有效，旧版系统不支持该属性时自动回退。
-        unsafe {
-            DwmSetWindowAttribute(
-                h.hwnd.get() as _,
-                DWMWA_BORDER_COLOR as u32,
-                std::ptr::from_ref(&none).cast(),
-                std::mem::size_of_val(&none) as u32,
-            );
-        }
-    }
-    let _ = win;
-}
-
 #[cfg(target_os = "macos")]
 pub fn apply(win: &Window, button: Option<Bounds<Pixels>>) -> bool {
     let Ok(handle) = HasWindowHandle::window_handle(win) else {

@@ -170,3 +170,31 @@ it("仅接收当前会话对应的控件和曲目事件，退出操作只属于�
   main.webContents.emit("did-start-loading");
   expect(panelVisible("lyric")).toBe(false);
 });
+
+it("主窗口销毁后仍可清理已展示和等待中的面板", async () => {
+  let destroyed = false;
+  const contents = new EventEmitter();
+  const win = Object.assign(new EventEmitter(), {
+    isVisible: () => true,
+    isDestroyed: () => destroyed,
+    hide: vi.fn()
+  });
+  Object.defineProperty(win, "webContents", {
+    get() {
+      if (destroyed) throw new TypeError("Object has been destroyed");
+      return contents;
+    }
+  });
+  mock.get.mockImplementation((type) => (type === "main" ? win : undefined));
+  setNativeWindows(true);
+  await opened("lyric");
+  await opened("mini");
+  const pending = openPanel("tray");
+  destroyed = true;
+  disconnectPanels(true);
+  expect(await pending).toBe(false);
+  expect(panelPending("mini")).toBe(false);
+  expect(panelPending("lyric")).toBe(false);
+  expect(mock.restore).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(0);
+});

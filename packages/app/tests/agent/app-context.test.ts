@@ -115,8 +115,12 @@ it("only accepts registered application context windows and bounded resource ide
   deliver(agent, { page: "album", id: 999, name: "伪造页面" });
   deliver(display, { page: "album", id: 0, name: "无效资源" });
   expect(MainAgentContext.snapshot().page).toEqual({ page: "artist", id: 12, name: "艺人" });
-  deliver(display, { page: "search", keyword: "x".repeat(513) });
-  expect(MainAgentContext.snapshot().page).toEqual({ page: "search", keyword: "x".repeat(512) });
+  deliver(display, { page: "search", keyword: "x".repeat(513), tab: "artists" });
+  expect(MainAgentContext.snapshot().page).toEqual({
+    page: "search",
+    keyword: "x".repeat(512),
+    tab: "artists"
+  });
   deliver(display, { page: "playlist", id: 123, source: "user-liked-track", name: "我喜欢的音乐" });
   expect(MainAgentContext.snapshot().page).toMatchObject({ id: 123, source: "user-liked-track" });
 });
