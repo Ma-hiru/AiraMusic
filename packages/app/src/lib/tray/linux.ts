@@ -69,7 +69,7 @@ export class LinuxTray extends TrayUtils {
 
     let fallback: Menu | undefined;
     const open = (bounds?: Rectangle, position?: Point) => {
-      if (!nativeWindowsEnabled()) return;
+      if (!nativeWindowsEnabled("tray")) return;
       if (this.customMenuVisible) return this.hideCustomMenu(null);
       this.showNativeMenu(trayAnchor(bounds, position), () => fallback?.popup());
     };
@@ -80,7 +80,7 @@ export class LinuxTray extends TrayUtils {
         setMenu: (menu) => {
           fallback = menu;
           // 部分 StatusNotifier 宿主只显示系统菜单，不会派发左键事件。
-          if (nativeWindowsEnabled())
+          if (nativeWindowsEnabled("tray"))
             menu.insert(0, new MenuItem({ label: "打开播放面板", click: () => open() }));
           tray.setContextMenu(menu);
         },

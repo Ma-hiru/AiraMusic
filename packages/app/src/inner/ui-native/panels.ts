@@ -7,6 +7,7 @@ import type { IPCTransportNotifyData, IPCTransportReceiveData } from "@mahiru/ui
 
 import { send } from "./driver";
 import { closeRadio } from "./radio";
+import { prepareWebPanel, type CreateWebPanel } from "./web-panel";
 
 type Open = Extract<IPCTransportReceiveData, { OpenPanel: unknown }>["OpenPanel"];
 type Kind = Open["panel"];
@@ -17,11 +18,14 @@ type Session = {
   reload: () => void;
   main: BrowserWindow;
   ready: Promise<boolean>;
+  replacing?: BrowserWindow;
+  cancelRestore?: () => void;
   finish: (ok: boolean) => void;
   timer: ReturnType<typeof setTimeout>;
 };
 
-let enabled = false;
+type NativeWindows = NormalEventMaps["event_native_windows"];
+let enabled: NativeWindows = { mini: false, lyric: false, tray: false, radio: false };
 let serial = 0;
 const sessions = new Map<Kind, Session>();
 let deliver: undefined | ((data: Message) => void);
@@ -29,8 +33,8 @@ let deliver: undefined | ((data: Message) => void);
 export function connectPanels(sink: (data: Message) => void) {
   deliver = sink;
 }
-export function nativeWindowsEnabled() {
-  return enabled;
+export function nativeWindowsEnabled(kind: keyof NativeWindows) {
+  return enabled[kind];
 }
 export function panelVisible(kind: Kind) {
   return !!sessions.get(kind)?.opened;
@@ -50,6 +54,7 @@ export function closePanel(panel: Kind, restore = true, requestClose = true) {
   const s = sessions.get(panel);
   if (!s) return;
   sessions.delete(panel);
+  s.cancelRestore?.();
   clearTimeout(s.timer);
   if (requestClose) send({ ClosePanel: { panel, session: s.id } });
   s.finish(false);
@@ -68,32 +73,65 @@ export function disconnectPanels(exiting: boolean) {
   if (!exiting && lyrics) deliver?.({ type: "action", action: "RestoreLyrics" });
   deliver = undefined;
 }
-export function setNativeWindows(value: boolean) {
-  if (enabled === value) return;
-  enabled = value;
-  if (!value) {
-    closeRadio();
-    const lyrics = panelVisible("lyric");
-    for (const panel of sessions.keys()) closePanel(panel);
-    if (lyrics) deliver?.({ type: "action", action: "RestoreLyrics" });
-  } else {
-    // 先前使用过的网页迷你窗会隐藏驻留，切换后释放其渲染进程。
-    const mini = MainWindowManager.get("miniplayer");
-    if (mini && !mini.isVisible()) mini.destroy();
+function switchPanel(panel: "mini" | "lyric", native: boolean, create: CreateWebPanel) {
+  const session = sessions.get(panel);
+  if (!native) {
+    if (!session?.opened) return closePanel(panel);
+    session.cancelRestore = prepareWebPanel(panel, create, (shown) => {
+      session.cancelRestore = undefined;
+      // Mini 换成 Web 后主窗仍应隐藏，只有接替失败时才恢复主窗。
+      closePanel(panel, !shown);
+    });
+    return;
+  }
+  if (session?.cancelRestore) {
+    session.cancelRestore();
+    session.cancelRestore = undefined;
+    return;
+  }
+  const web = MainWindowManager.get(panel === "mini" ? "miniplayer" : "lyric");
+  if (!web) return;
+  if (!web.isVisible()) return web.destroy();
+  // 只迁移当前可见窗口。保留原实例直到收到 Opened，超时或启动失败仍可继续使用。
+  void startPanel(panel, null, web);
+}
+
+export function setNativeWindows(next: NativeWindows, create: CreateWebPanel) {
+  const previous = enabled;
+  enabled = next;
+  for (const panel of ["lyric", "mini"] as const) {
+    if (previous[panel] !== next[panel]) switchPanel(panel, next[panel], create);
+  }
+  if (previous.radio && !next.radio) closeRadio();
+  if (!previous.radio && next.radio) {
+    const radio = MainWindowManager.get("radio");
+    if (radio && !radio.isVisible()) radio.destroy();
+  }
+  if (previous.tray && !next.tray) closePanel("tray");
+  if (!previous.tray && next.tray) {
     const tray = MainWindowManager.get("tray");
     if (tray && (!tray.isVisible() || tray.getOpacity() === 0)) tray.destroy();
   }
 }
 
 export function openPanel(panel: Kind, anchor: Open["anchor"] = null): Promise<boolean> {
+  return startPanel(panel, anchor);
+}
+
+function startPanel(
+  panel: Kind,
+  anchor: Open["anchor"],
+  replacing?: BrowserWindow
+): Promise<boolean> {
+  if (!enabled[panel]) return Promise.resolve(false);
   const current = sessions.get(panel);
   if (current) return current.ready;
   const main = MainWindowManager.get("main");
   const service = MainHandle.get()?.services?.uiNative;
-  if (!enabled || !deliver || !service?.available || !main || main.isDestroyed())
+  if (!deliver || !service?.available || !main || main.isDestroyed()) return Promise.resolve(false);
+  if (!replacing && panel === "mini" && !main.isVisible()) return Promise.resolve(false);
+  if (!replacing && panel === "lyric" && MainWindowManager.get("lyric"))
     return Promise.resolve(false);
-  if (panel === "mini" && !main.isVisible()) return Promise.resolve(false);
-  if (panel === "lyric" && MainWindowManager.get("lyric")) return Promise.resolve(false);
   const id = (serial = (serial % 0xffffffff) + 1);
   const { promise: ready, resolve: finish } = Promise.withResolvers<boolean>();
   const fail = () => {
@@ -105,6 +143,7 @@ export function openPanel(panel: Kind, anchor: Open["anchor"] = null): Promise<b
     id,
     main,
     ready,
+    replacing,
     finish,
     opened: false,
     timer: setTimeout(fail, 2500),
@@ -135,14 +174,23 @@ export function handlePanel(
   if (action === "Closed" || action === "Failed") return closePanel(panel, true, false);
   if (action === "Opened") {
     if (s.opened) return;
-    if (s.main.isDestroyed() || (panel === "mini" && !s.main.isVisible()))
+    if (s.main.isDestroyed()) return closePanel(panel, false);
+    if (s.replacing) {
+      // 用户可能已关闭来源窗口或回到主界面。迟到的确认不能重新弹窗或销毁新实例。
+      const source = s.replacing;
+      if (source.isDestroyed() || !source.isVisible() || (panel === "mini" && s.main.isVisible()))
+        return closePanel(panel, false);
+      s.replacing = undefined;
+      source.destroy();
+    } else if (panel === "mini" && !s.main.isVisible()) {
       return closePanel(panel, false);
+    }
     clearTimeout(s.timer);
     s.opened = true;
     publish();
     if (panel === "mini") {
       s.main.once("show", mainShown);
-      s.main.hide();
+      if (s.main.isVisible()) s.main.hide();
     }
     s.finish(true);
     return;

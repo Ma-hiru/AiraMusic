@@ -17,6 +17,7 @@ pub(super) struct Desktop {
     title: Marquee,
     pub versions: LyricVersions,
     pub locked: bool,
+    show_compact_info: bool,
     show_unlock: bool,
     controls: bool,
     palette: bool,
@@ -81,6 +82,7 @@ impl Desktop {
             title: Marquee::new("lyric-title", 14., true).fitted(),
             versions: Default::default(),
             locked: false,
+            show_compact_info: true,
             show_unlock: false,
             controls: true,
             palette: false,
@@ -95,6 +97,7 @@ impl Desktop {
         view
     }
     pub fn configure(&mut self, settings: &PanelSettings) {
+        self.show_compact_info = settings.show_locked_info.unwrap_or(true);
         self.color = settings.color;
         self.font = settings.font_size.clamp(MIN_FONT, MAX_FONT);
     }
@@ -257,6 +260,39 @@ impl Desktop {
                         ),
                     ),
             );
+        // 与原工具栏使用同一个预留区域，不改变歌词布局和锁定时的系统输入区域。
+        let bar = div()
+            .absolute()
+            .w_full()
+            .when(below, |d| d.bottom_0())
+            .when(!below, |d| d.top_0());
+        // 锁定和无操作超时都会收起控件，歌曲信息沿用工具栏的位置。只有锁定时需要解锁热区。
+        if self.controls {
+            if self.palette {
+                // 选色时冻结自动隐藏。点面板外只收起色板，不能同时触发歌词跳转。
+                root = root.child(
+                    div()
+                        .id("dismiss-palette")
+                        .absolute()
+                        .top(px(if below { 0. } else { 28. }))
+                        .w_full()
+                        .h(px(h))
+                        .occlude()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            cx.stop_propagation();
+                            if let Body::Lyric(d) = &mut this.body {
+                                d.set_palette(false, cx)
+                            }
+                        })),
+                );
+            }
+            root = root.child(bar.child(self.toolbar(session, win, cx)));
+            if self.palette {
+                root = root.child(self.palette(session, below, cx));
+            }
+        } else if self.show_compact_info && GlobalState::track(cx).is_some() {
+            root = root.child(bar.child(self.compact_info(win, cx)));
+        }
         if self.locked {
             let area = unlock(win, cx);
             let zone = div()
@@ -281,36 +317,6 @@ impl Desktop {
             root = root.child(zone.when(self.show_unlock, |zone| {
                 zone.child(self.lock(cx).bg(black().opacity(0.38)))
             }));
-        } else if self.controls {
-            if self.palette {
-                // 选色时冻结自动隐藏。点面板外只收起色板，不能同时触发歌词跳转。
-                root = root.child(
-                    div()
-                        .id("dismiss-palette")
-                        .absolute()
-                        .top(px(if below { 0. } else { 28. }))
-                        .w_full()
-                        .h(px(h))
-                        .occlude()
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            cx.stop_propagation();
-                            if let Body::Lyric(d) = &mut this.body {
-                                d.set_palette(false, cx)
-                            }
-                        })),
-                );
-            }
-            root = root.child(
-                div()
-                    .absolute()
-                    .w_full()
-                    .when(below, |d| d.bottom_0())
-                    .when(!below, |d| d.top_0())
-                    .child(self.toolbar(session, win, cx)),
-            );
-            if self.palette {
-                root = root.child(self.palette(session, below, cx));
-            }
         }
         root
     }

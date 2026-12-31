@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { RendererIPC } from "@mahiru/ipc/renderer";
 import { useSettings } from "@/common/store/settings";
+import { nativeWindows } from "@/common/utils/native-windows";
 import { RendererShortcutConstants } from "@/common/constants/shortcut";
 import { useUINativeAvailable } from "@/common/hooks/use-ui-native-available";
 import AppToast from "@/common/components/display/toast";
@@ -11,10 +12,10 @@ export function useNativeBridge(
 ) {
   const { shortcuts, preference } = useSettings();
   const available = useUINativeAvailable();
-  const nativeWindows = preference.nativeWindows === true;
+  const { mini, tray, lyric, radio } = nativeWindows(preference);
   useEffect(() => {
-    RendererIPC.NormalChannel.send("event_native_windows", nativeWindows);
-  }, [nativeWindows]);
+    RendererIPC.NormalChannel.send("event_native_windows", { lyric, mini, tray, radio });
+  }, [lyric, mini, tray, radio]);
   const notifications = preference.nativeNotifications !== false;
   const spotlight = preference.nativeSpotlight !== false;
   useEffect(() => {

@@ -7,6 +7,7 @@ import { RendererIPC } from "@mahiru/ipc/renderer";
 import { RendererWindow } from "@/common/lib/window";
 import { useSettings } from "@/common/store/settings";
 import { RendererIPCMessageBus } from "@/common/lib/bus";
+import { nativeWindows } from "@/common/utils/native-windows";
 import AppToast from "@/common/components/display/toast";
 import RendererPlayerHandle from "@/wins/main/lib/handle";
 import Switch from "@/common/components/data-input/switch";
@@ -67,14 +68,14 @@ const TopControl: FC = () => {
     [create]
   );
 
-  const nativeWindows = useSettings().preference.nativeWindows;
+  const { mini, lyric, radio } = nativeWindows(useSettings().preference);
   const openingMini = useRef(false);
   const openMini = useCallback(async () => {
     if (openingMini.current) return;
     openingMini.current = true;
     try {
       if (
-        nativeWindows &&
+        mini &&
         (await RendererIPC.NormalChannel.send("invoke_native_panel", "mini").catch(() => false))
       )
         return;
@@ -94,7 +95,7 @@ const TopControl: FC = () => {
     } finally {
       openingMini.current = false;
     }
-  }, [nativeWindows]);
+  }, [mini]);
 
   const openingRadio = useRef(false);
   const openRadio = useCallback(async () => {
@@ -102,7 +103,7 @@ const TopControl: FC = () => {
     openingRadio.current = true;
     try {
       if (
-        nativeWindows &&
+        radio &&
         (await RendererIPC.NormalChannel.send("invoke_open_radio", undefined).catch(() => false))
       ) {
         RendererWindow.lyric.close();
@@ -111,7 +112,7 @@ const TopControl: FC = () => {
       await RendererWindow.radio
         .reactReadyAwait()
         .then(() => {
-          if (nativeWindows)
+          if (lyric)
             void RendererIPC.NormalChannel.send("invoke_native_panel", "close-lyric").catch(
               () => false
             );
@@ -128,7 +129,7 @@ const TopControl: FC = () => {
     } finally {
       openingRadio.current = false;
     }
-  }, [nativeWindows]);
+  }, [radio, lyric]);
 
   const openAgent = useCallback(async () => {
     if (openingAgent) return;

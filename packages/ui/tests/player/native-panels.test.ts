@@ -26,6 +26,8 @@ const mock = vi.hoisted(() => ({
   settings: {
     preference: {
       nativeWindows: true,
+      nativeDesktopLyrics: true,
+      nativeLyricInfoWhenLocked: true,
       nativeSpotlight: true,
       useWaveMiniPlayerProgress: true,
       useMiniPlayerTrackStyleTag: true
@@ -82,6 +84,8 @@ const meta = (id = 18): Meta => ({
 });
 beforeEach(() => {
   vi.clearAllMocks();
+  mock.settings.preference.nativeDesktopLyrics = true;
+  mock.settings.preference.nativeLyricInfoWhenLocked = true;
   mock.send.mockReset();
   mock.wiki.mockImplementation(() => new Promise(() => {}));
   mock.showLyrics.mockResolvedValue(undefined);
@@ -164,5 +168,31 @@ it("歌词设置与网页版共用，切歌后旧定位失效，成功定位恢�
   expect(mock.queue).toHaveBeenCalledWith(true);
   receive({ type: "shortcut", index: 0 });
   expect(mock.toggle).toHaveBeenCalledOnce();
+  hook.unmount();
+});
+
+it("原生迷你播放器的歌词按钮遵守独立的 Web 歌词偏好", async () => {
+  const hook = renderHook(useNativePanels);
+  state(5);
+  mock.settings.preference.nativeDesktopLyrics = false;
+  hook.rerender();
+  receive({ type: "action", action: "Desktop" });
+  expect(mock.showLyrics).toHaveBeenCalledOnce();
+  expect(mock.send).not.toHaveBeenCalledWith("invoke_native_panel", "lyric");
+  hook.unmount();
+});
+it("工具栏收起时展示歌曲信息默认开启，改动后推送到当前歌词窗口", () => {
+  const hook = renderHook(useNativePanels);
+  state(0, 9);
+  expect(packets().at(-1)?.data).toEqual({
+    Settings: expect.objectContaining({ show_locked_info: true })
+  });
+  mock.settings.preference.nativeLyricInfoWhenLocked = false;
+  hook.rerender();
+  expect(packets().at(-1)).toMatchObject({
+    panel: "lyric",
+    session: 9,
+    data: { Settings: { show_locked_info: false } }
+  });
   hook.unmount();
 });

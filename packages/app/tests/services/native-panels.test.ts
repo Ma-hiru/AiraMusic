@@ -16,8 +16,8 @@ import {
   panelVisible,
   connectPanels,
   disconnectPanels,
-  setNativeWindows,
-  nativeWindowsEnabled
+  nativeWindowsEnabled,
+  setNativeWindows as applyNativeWindows
 } from "../../src/inner/ui-native/panels";
 
 type Panel = Extract<IPCTransportNotifyData, { Panel: unknown }>["Panel"];
@@ -26,6 +26,7 @@ const mock = vi.hoisted(() => ({
   deliver: vi.fn(),
   get: vi.fn(),
   restore: vi.fn(),
+  create: vi.fn(),
   exit: vi.fn(),
   available: true
 }));
@@ -36,9 +37,33 @@ vi.mock("@/lib/window-manager", () => ({
   MainWindowManager: { get: mock.get, checkAndShow: mock.restore }
 }));
 vi.mock("../../src/inner/ui-native/driver", () => ({ send: mock.send }));
+
+function setNativeWindows(next: Parameters<typeof applyNativeWindows>[0]) {
+  applyNativeWindows(next, mock.create);
+}
+
+function webWindow(visible = false) {
+  let destroyed = false;
+  const win = Object.assign(new EventEmitter(), {
+    isVisible: () => visible,
+    isDestroyed: () => destroyed,
+    show: vi.fn(() => {
+      visible = true;
+      win.emit("show");
+    }),
+    destroy: vi.fn(() => {
+      destroyed = true;
+      win.emit("closed");
+    })
+  });
+  return win;
+}
+
+const allNative = { mini: true, lyric: true, tray: true, radio: true };
+const allWeb = { mini: false, lyric: false, tray: false, radio: false };
 const main = Object.assign(new EventEmitter(), {
   webContents: new EventEmitter(),
-  isVisible: () => true,
+  isVisible: (): boolean => true,
   isDestroyed: () => false,
   hide: vi.fn()
 });
@@ -58,6 +83,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   mock.available = true;
+  mock.create.mockReset().mockImplementation(() => webWindow(true));
   mock.get.mockImplementation((kind: string) => (kind === "main" ? main : undefined));
   connectPanels(mock.deliver);
   connectRadio(mock.deliver);
@@ -65,18 +91,19 @@ beforeEach(() => {
 afterEach(() => {
   disconnectPanels(true);
   disconnectRadio(true);
-  setNativeWindows(false);
+  setNativeWindows(allWeb);
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 it("收到渲染进程的开启偏好后才释放隐藏的网页窗口，不销毁可见窗口", async () => {
-  expect(nativeWindowsEnabled()).toBe(false);
+  expect(nativeWindowsEnabled("mini")).toBe(false);
   expect(await openPanel("mini")).toBe(false);
   const mini = { isVisible: () => false, destroy: vi.fn() };
   const tray = { isVisible: () => true, getOpacity: () => 1, destroy: vi.fn() };
   mock.get.mockImplementation((kind: string) =>
-    kind === "miniplayer" ? mini : kind === "tray" ? tray : main
+    kind === "miniplayer" ? mini : kind === "tray" ? tray : kind === "main" ? main : undefined
   );
-  setNativeWindows(true);
+  setNativeWindows(allNative);
   expect(mini.destroy).toHaveBeenCalledOnce();
   expect(tray.destroy).not.toHaveBeenCalled();
   mock.available = false;
@@ -84,7 +111,7 @@ it("收到渲染进程的开启偏好后才释放隐藏的网页窗口，不销�
   expect(mock.send).not.toHaveBeenCalled();
 });
 it("迷你播放器合并重复打开，只在确认成功后隐藏主窗口，切回时移除订阅", async () => {
-  setNativeWindows(true);
+  setNativeWindows(allNative);
   const ready = openPanel("mini");
   expect(openPanel("mini")).toBe(ready);
   expect(panelPending("mini")).toBe(true);
@@ -101,7 +128,7 @@ it("迷你播放器合并重复打开，只在确认成功后隐藏主窗口，�
   expect(mock.restore).not.toHaveBeenCalled();
 });
 it("发送失败、未就绪、超时及旧回执不会接管新窗口", async () => {
-  setNativeWindows(true);
+  setNativeWindows(allNative);
   mock.send.mockRejectedValueOnce(new Error("pipe closed"));
   expect(await openPanel("mini")).toBe(false);
   const pending = openPanel("mini");
@@ -116,8 +143,8 @@ it("发送失败、未就绪、超时及旧回执不会接管新窗口", async (
   expect(main.hide).not.toHaveBeenCalled();
   expect(main.webContents.listenerCount("did-start-loading")).toBe(0);
 });
-it.each(["crash", "disable"])("%s 时恢复主窗口和原版歌词，清掉所有会话", async (reason) => {
-  setNativeWindows(true);
+it("原生服务崩溃时恢复主窗口和原版歌词，清掉所有会话", async () => {
+  setNativeWindows(allNative);
   const mini = await opened("mini");
   const lyric = await opened("lyric");
   const tray = await opened("tray");
@@ -127,8 +154,7 @@ it.each(["crash", "disable"])("%s 时恢复主窗口和原版歌词，清掉所�
     lyric: lyric.session,
     tray: tray.session
   });
-  if (reason === "crash") disconnectPanels(false);
-  else setNativeWindows(false);
+  disconnectPanels(false);
   expect(mock.restore).toHaveBeenCalledWith(main);
   expect(mock.deliver).toHaveBeenLastCalledWith({ type: "action", action: "RestoreLyrics" });
   expect(main.listenerCount("show")).toBe(0);
@@ -136,17 +162,17 @@ it.each(["crash", "disable"])("%s 时恢复主窗口和原版歌词，清掉所�
   expect(await openPanel("mini")).toBe(false);
 });
 it("总开关也会关闭已打开的 Radio", async () => {
-  setNativeWindows(true);
+  setNativeWindows(allNative);
   const pending = openRadio();
   const { OpenRadio: session } = mock.send.mock.calls.at(-1)![0] as { OpenRadio: number };
   handleRadio({ session, track_id: null, action: "Opened" });
   expect(await pending).toBe(true);
-  setNativeWindows(false);
+  setNativeWindows(allWeb);
   expect(mock.send).toHaveBeenCalledWith({ CloseRadio: session });
   expect(mock.restore).toHaveBeenCalledWith(main);
 });
 it("仅接收当前会话对应的控件和曲目事件，退出操作只属于托盘", async () => {
-  setNativeWindows(true);
+  setNativeWindows(allNative);
   const lyric = await opened("lyric");
   const tray = await opened("tray");
   mock.deliver.mockClear();
@@ -186,7 +212,7 @@ it("主窗口销毁后仍可清理已展示和等待中的面板", async () => {
     }
   });
   mock.get.mockImplementation((type) => (type === "main" ? win : undefined));
-  setNativeWindows(true);
+  setNativeWindows(allNative);
   await opened("lyric");
   await opened("mini");
   const pending = openPanel("tray");
@@ -197,4 +223,127 @@ it("主窗口销毁后仍可清理已展示和等待中的面板", async () => {
   expect(panelPending("lyric")).toBe(false);
   expect(mock.restore).not.toHaveBeenCalled();
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it("单独切换歌词、迷你播放器和托盘时只清理目标面板", async () => {
+  setNativeWindows(allNative);
+  await opened("mini");
+  await opened("lyric");
+  await opened("tray");
+  mock.deliver.mockClear();
+  setNativeWindows({ ...allNative, lyric: false });
+  expect(mock.create).toHaveBeenCalledExactlyOnceWith("lyric");
+  expect(await openPanel("lyric")).toBe(false);
+  expect(panelVisible("tray")).toBe(true);
+  expect(panelVisible("mini")).toBe(true);
+  expect(mock.restore).not.toHaveBeenCalled();
+  setNativeWindows({ ...allNative, lyric: false, tray: false });
+  expect(await openPanel("tray")).toBe(false);
+  expect(panelVisible("mini")).toBe(true);
+  expect(nativeWindowsEnabled("radio")).toBe(true);
+  setNativeWindows({ ...allNative, mini: false });
+  expect(await openPanel("mini")).toBe(false);
+  expect(mock.restore).not.toHaveBeenCalled();
+  expect(mock.create).toHaveBeenLastCalledWith("miniplayer");
+  await opened("lyric");
+});
+
+it("关闭 Radio 不关歌词，切换其他偏好也不会误关 Radio", async () => {
+  setNativeWindows(allNative);
+  await opened("lyric");
+  const pending = openRadio();
+  const { OpenRadio: session } = mock.send.mock.calls.at(-1)![0] as { OpenRadio: number };
+  handleRadio({ session, track_id: null, action: "Opened" });
+  expect(await pending).toBe(true);
+  setNativeWindows({ ...allNative, tray: false });
+  expect(mock.send).not.toHaveBeenCalledWith({ CloseRadio: session });
+  setNativeWindows({ ...allNative, radio: false });
+  expect(mock.send).toHaveBeenCalledWith({ CloseRadio: session });
+  expect(nativeWindowsEnabled("radio")).toBe(false);
+  expect(panelVisible("lyric")).toBe(true);
+});
+it("关闭尚未确认的原生面板后忽略迟到的 Opened", async () => {
+  setNativeWindows(allNative);
+  const pending = openPanel("mini");
+  const req = last();
+  setNativeWindows({ ...allNative, mini: false });
+  ack(req);
+  expect(await pending).toBe(false);
+  expect(main.hide).not.toHaveBeenCalled();
+  expect(panelPending("mini")).toBe(false);
+});
+
+it("关闭总开关时等待 Web 歌词和 Mini 分别显示，切换中不弹出主窗口", async () => {
+  setNativeWindows(allNative);
+  await opened("mini");
+  await opened("lyric");
+  await opened("tray");
+  const mini = webWindow();
+  const lyric = webWindow();
+  mock.create.mockImplementation((name) => (name === "lyric" ? lyric : mini));
+  setNativeWindows(allWeb);
+  expect(panelVisible("tray")).toBe(false);
+  expect(panelVisible("mini")).toBe(true);
+  expect(panelVisible("lyric")).toBe(true);
+  mini.emit("ready-to-show");
+  expect(mini.show).toHaveBeenCalledOnce();
+  expect(panelVisible("mini")).toBe(false);
+  expect(panelVisible("lyric")).toBe(true);
+  lyric.show();
+  expect(panelVisible("lyric")).toBe(false);
+  expect(mock.restore).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it.each(["lyric", "mini"] as const)("Web %s 切到 GPUI 仅在确认开窗后销毁旧窗口", (panel) => {
+  const source = webWindow(true);
+  vi.spyOn(main, "isVisible").mockReturnValue(panel !== "mini");
+  mock.get.mockImplementation((kind) =>
+    kind === "main" ? main : kind === (panel === "mini" ? "miniplayer" : panel) ? source : undefined
+  );
+  setNativeWindows(allNative);
+  expect(last().panel).toBe(panel);
+  expect(source.destroy).not.toHaveBeenCalled();
+  ack();
+  expect(source.destroy).toHaveBeenCalledOnce();
+  expect(panelVisible(panel)).toBe(true);
+  expect(main.hide).not.toHaveBeenCalled();
+  expect(mock.restore).not.toHaveBeenCalled();
+});
+
+it("原生开窗超时保留 Web 版，切换途中关闭的窗口不会被旧回执重新打开", () => {
+  const source = webWindow(true);
+  mock.get.mockImplementation((kind) =>
+    kind === "main" ? main : kind === "lyric" ? source : undefined
+  );
+  setNativeWindows(allNative);
+  vi.advanceTimersByTime(2600);
+  expect(source.destroy).not.toHaveBeenCalled();
+  setNativeWindows(allWeb);
+  setNativeWindows(allNative);
+  const req = last();
+  source.destroy();
+  ack(req);
+  expect(panelPending("lyric")).toBe(false);
+  expect(mock.send).toHaveBeenCalledWith({ ClosePanel: { panel: "lyric", session: req.session } });
+});
+
+it("Web Mini 加载中切回原生保留原会话，超时则恢复主窗口", async () => {
+  setNativeWindows(allNative);
+  await opened("mini");
+  const cancelled = webWindow();
+  const stalled = webWindow();
+  mock.create.mockReturnValueOnce(cancelled).mockReturnValueOnce(stalled);
+  setNativeWindows(allWeb);
+  setNativeWindows(allNative);
+  expect(cancelled.destroy).toHaveBeenCalledOnce();
+  cancelled.emit("ready-to-show");
+  expect(cancelled.show).not.toHaveBeenCalled();
+  expect(panelVisible("mini")).toBe(true);
+  expect(mock.restore).not.toHaveBeenCalled();
+  setNativeWindows(allWeb);
+  vi.advanceTimersByTime(5100);
+  expect(stalled.destroy).toHaveBeenCalledOnce();
+  expect(panelVisible("mini")).toBe(false);
+  expect(mock.restore).toHaveBeenCalledExactlyOnceWith(main);
 });

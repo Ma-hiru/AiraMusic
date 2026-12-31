@@ -8,6 +8,7 @@ import { NeteaseSettings } from "@/common/netease/models";
 import { radioLyrics } from "@/wins/main/lib/radio-lyrics";
 import { useLatestRef } from "@/common/hooks/use-latest-ref";
 import { useListenable } from "@/common/hooks/use-listenable";
+import { nativeWindows } from "@/common/utils/native-windows";
 import { NeteaseServicesWiki } from "@/common/netease/services";
 import { nativeBindings } from "@/wins/main/lib/native-bindings";
 import { openPlayerQueue } from "@/common/lib/open-play-list-display";
@@ -33,6 +34,7 @@ function colorSetting() {
 export function useNativePanels() {
   const { shortcuts, preference, performance } = useSettings();
   const actions = useLatestRef(useShortcutActions());
+  const nativeLyrics = useLatestRef(nativeWindows(preference).lyric);
   const spotlight = useLatestRef(preference.nativeSpotlight !== false);
   const snapshot = useRef<Meta | undefined>(undefined);
   const panels = useRef(initial);
@@ -56,7 +58,7 @@ export function useNativePanels() {
             if (!RendererWindow.lyric.opened)
               void RendererWindow.lyric.reactReadyAwait().catch(warn);
           } else if (msg.action === "Queue") void openPlayerQueue(spotlight.current).catch(warn);
-          else void toggleDesktopLyrics(true, !!panels.current.lyric).catch(warn);
+          else void toggleDesktopLyrics(nativeLyrics.current, !!panels.current.lyric).catch(warn);
           return;
         }
         if (msg.type === "shortcut") {
@@ -100,10 +102,11 @@ export function useNativePanels() {
             .catch(warn);
         }
       }),
-    [actions, spotlight]
+    [actions, spotlight, nativeLyrics]
   );
 
   const wave = preference.useWaveMiniPlayerProgress;
+  const showLockedInfo = preference.nativeLyricInfoWhenLocked !== false;
   useEffect(() => {
     if (!state.mini && !state.lyric && !state.tray) return;
     const settings = {
@@ -111,6 +114,7 @@ export function useNativePanels() {
       wave,
       fluid: performance.usePlayerFluid,
       speed: NeteaseSettings.fluidSpeedMultiplier(performance.playerFluidSpeed),
+      show_locked_info: showLockedInfo,
       font_size: Math.max(
         14,
         Math.min(72, Math.round(Number(localStorage.getItem("lyricWindowFontSize")) || 16))
@@ -120,7 +124,14 @@ export function useNativePanels() {
     for (const panel of ["mini", "tray", "lyric"] as const) {
       if (state[panel]) send({ panel, session: state[panel], data: { Settings: settings } });
     }
-  }, [state, shortcuts, wave, performance.usePlayerFluid, performance.playerFluidSpeed]);
+  }, [
+    state,
+    shortcuts,
+    wave,
+    showLockedInfo,
+    performance.usePlayerFluid,
+    performance.playerFluidSpeed
+  ]);
 
   const trackID = meta?.track?.id;
   const { lyric, rmActive, tlActive, noteActive } = meta ?? {};

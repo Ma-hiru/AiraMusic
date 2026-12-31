@@ -70,7 +70,7 @@ export class TrayUtils {
   protected showNativeMenu(anchor: Parameters<typeof openPanel>[1], fallback: () => void) {
     const request = ++this.request;
     void openPanel("tray", anchor).then((opened) => {
-      if (!opened && request === this.request && nativeWindowsEnabled()) fallback();
+      if (!opened && request === this.request && nativeWindowsEnabled("tray")) fallback();
     });
   }
 
@@ -80,7 +80,7 @@ export class TrayUtils {
     /** native 歌词条传来的是 AppKit 屏幕坐标（左下原点）+ 该屏的 CGDirectDisplayID */
     anchor?: MenuBarAnchor
   ) {
-    if (nativeWindowsEnabled()) {
+    if (nativeWindowsEnabled("tray")) {
       const bounds = anchor ?? tray?.getBounds();
       const hasBounds = bounds && bounds.width > 0 && bounds.height > 0;
       const rect = hasBounds ? bounds : { ...screen.getCursorScreenPoint(), width: 0, height: 0 };

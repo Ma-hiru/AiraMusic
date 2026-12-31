@@ -2,6 +2,7 @@ import { shell, screen, BrowserWindow } from "electron";
 import { MainTray } from "@/lib/tray";
 import { MainHandle } from "@/lib/handle";
 import { MainDockCover } from "@/lib/dock-cover";
+import { MainAgentGuard } from "@/lib/agent/guard";
 import { Log, runWithLogContext } from "@/lib/log";
 import { relayRadio } from "@/inner/ui-native/radio";
 import { MainWindowPreset } from "@/lib/window-preset";
@@ -12,8 +13,13 @@ import { MainWindowManager } from "@/lib/window-manager";
 import { MainScreenResolver } from "@/lib/screen-resolver";
 import { MainExitCodeConstants } from "@/constants/exit-code";
 import { setNativeNotifications } from "@/inner/ui-native/notifications";
-import { relayPanel, focusAppWindow, setNativeWindows } from "@/inner/ui-native/panels";
 import { showNativeOSD, syncAutoPopups, setSpotlightEnabled } from "@/inner/ui-native/driver";
+import {
+  relayPanel,
+  focusAppWindow,
+  setNativeWindows,
+  nativeWindowsEnabled
+} from "@/inner/ui-native/panels";
 import type { EventHandlers } from "@mahiru/ipc/types";
 
 // IPC 先限制输入规模，过滤后最多只将 64 个有效标记交给 AppKit
@@ -35,10 +41,20 @@ function nativeFlag(apply: (value: boolean) => void): EventHandlers["event_nativ
 
 export const eventHandlers: EventHandlers = {
   event_native_spotlight: nativeFlag(setSpotlightEnabled),
-  event_native_windows: nativeFlag((enabled) => {
-    setNativeWindows(enabled);
-    MainTray.refreshPanelMenu();
-  }),
+  event_native_windows: (event, enabled) => {
+    if (
+      !MainAgentGuard.isWindow(event, "main") ||
+      !enabled ||
+      typeof enabled.lyric !== "boolean" ||
+      typeof enabled.mini !== "boolean" ||
+      typeof enabled.tray !== "boolean" ||
+      typeof enabled.radio !== "boolean"
+    )
+      return;
+    const trayChanged = nativeWindowsEnabled("tray") !== enabled.tray;
+    setNativeWindows(enabled, (type) => MainWindowCreator.create(MainWindowPreset[type]));
+    if (trayChanged) MainTray.refreshPanelMenu();
+  },
   event_native_notifications: nativeFlag(setNativeNotifications),
   event_native_auto_popups: nativeFlag(syncAutoPopups),
   event_native_osd: (e, data) => {

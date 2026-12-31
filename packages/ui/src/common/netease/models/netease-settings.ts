@@ -56,7 +56,13 @@ export interface NeteaseSettingsModel {
     trayCapsuleWidth: number;
     /** 使用 GPUI 渲染托盘、桌面歌词、迷你播放器和 Radio */
     nativeWindows: boolean;
+    /** 各窗口的选择独立保存，总开关关闭时不重置。 */
+    nativeTray: boolean;
+    nativeRadio: boolean;
     nativeSpotlight: boolean;
+    nativeMiniPlayer: boolean;
+    nativeDesktopLyrics: boolean;
+    nativeLyricInfoWhenLocked: boolean;
     /** macOS Dock 图标：播放时显示专辑封面 */
     dockCoverEnabled: boolean;
     nativeNotifications: boolean;
@@ -115,6 +121,11 @@ export const defaultSettings: NeteaseSettingsModel = {
     trayCapsuleWidth: 150,
     dockCoverEnabled: true,
     nativeWindows: true,
+    nativeDesktopLyrics: true,
+    nativeMiniPlayer: true,
+    nativeTray: true,
+    nativeRadio: true,
+    nativeLyricInfoWhenLocked: true,
     nativeSpotlight: true,
     nativeNotifications: true,
     dynamicIslandEnabled: true,
