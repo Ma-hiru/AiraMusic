@@ -5,7 +5,7 @@ pub use placement::{fit_origin, keep_visible, place};
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 mod x11;
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
-pub(crate) use x11::windowing;
+pub(crate) use x11::{window_id, windowing};
 
 /// 原生毛玻璃必须与系统圆角一起使用，否则 GPUI 内容之外仍能看到矩形模糊区域。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

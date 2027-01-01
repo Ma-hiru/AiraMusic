@@ -6,7 +6,7 @@ use tokio::{runtime::Runtime, sync::Semaphore};
 
 // 与 RendererImageConstants.PlaylistPageTrackCoverSize 相同，同时用于 URL 和 store 文件键。
 const COVER_SIZE: u16 = 37;
-pub const RADIO_COVER_SIZE: u16 = 388;
+const MEDIUM_COVER_SIZE: u16 = 388;
 fn cache_id(id: i64, size: u16) -> String {
     format!("netease_image_track_{id}_{size}__")
 }
@@ -15,8 +15,14 @@ fn cache_id(id: i64, size: u16) -> String {
 pub fn cover_uri(id: i64, raw: &str) -> Option<SharedUri> {
     sized_cover_uri(id, raw, COVER_SIZE)
 }
-pub fn sized_cover_uri(id: i64, raw: &str, size: u16) -> Option<SharedUri> {
-    if !matches!(size, COVER_SIZE | RADIO_COVER_SIZE) {
+
+/// Mini、托盘、Radio 和切歌通知的主封面共享 md 图片和缓存键，列表缩略图仍走 xs。
+pub fn medium_cover_uri(id: i64, raw: &str) -> Option<SharedUri> {
+    sized_cover_uri(id, raw, MEDIUM_COVER_SIZE)
+}
+
+fn sized_cover_uri(id: i64, raw: &str, size: u16) -> Option<SharedUri> {
+    if !matches!(size, COVER_SIZE | MEDIUM_COVER_SIZE) {
         return None;
     }
     let mut source = Url::parse(raw).ok()?;
@@ -76,7 +82,7 @@ impl Covers {
         anyhow::ensure!(src.scheme() == "https" && is_cover(&src), "invalid cover");
         let size = match src.query() {
             Some("param=37y37&type=webp") => COVER_SIZE,
-            Some("param=388y388&type=webp") => RADIO_COVER_SIZE,
+            Some("param=388y388&type=webp") => MEDIUM_COVER_SIZE,
             _ => anyhow::bail!("invalid cover size"),
         };
         let Some((port, token, batch)) = &self.store else {
@@ -112,10 +118,10 @@ fn canonical_cover() {
 }
 
 #[test]
-fn radio_uses_renderer_medium_cache_and_only_trusted_hosts() {
-    let url = sized_cover_uri(32, "https://p1.music.126.net/image.jpg", RADIO_COVER_SIZE).unwrap();
+fn player_and_notify_share_renderer_medium_cache() {
+    let url = medium_cover_uri(32, "https://p1.music.126.net/image.jpg?param=37y37").unwrap();
     assert_eq!(
-        cache_id(32, RADIO_COVER_SIZE),
+        cache_id(32, MEDIUM_COVER_SIZE),
         "netease_image_track_32_388__"
     );
     assert!(

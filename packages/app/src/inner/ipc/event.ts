@@ -1,8 +1,8 @@
 import { shell, screen, BrowserWindow } from "electron";
 import { MainTray } from "@/lib/tray";
 import { MainHandle } from "@/lib/handle";
+import { MainGuard } from "@/lib/agent/guard";
 import { MainDockCover } from "@/lib/dock-cover";
-import { MainAgentGuard } from "@/lib/agent/guard";
 import { Log, runWithLogContext } from "@/lib/log";
 import { relayRadio } from "@/inner/ui-native/radio";
 import { MainWindowPreset } from "@/lib/window-preset";
@@ -43,7 +43,7 @@ export const eventHandlers: EventHandlers = {
   event_native_spotlight: nativeFlag(setSpotlightEnabled),
   event_native_windows: (event, enabled) => {
     if (
-      !MainAgentGuard.isWindow(event, "main") ||
+      !MainGuard.isWindow(event, "main") ||
       !enabled ||
       typeof enabled.lyric !== "boolean" ||
       typeof enabled.mini !== "boolean" ||

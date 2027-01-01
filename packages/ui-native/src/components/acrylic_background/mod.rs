@@ -1,10 +1,7 @@
 mod motion;
 mod texture;
 
-use crate::{
-    libs::covers::{RADIO_COVER_SIZE, sized_cover_uri},
-    state::GlobalState,
-};
+use crate::{libs::covers::medium_cover_uri, state::GlobalState};
 use gpui::{prelude::*, *};
 use std::{
     sync::Arc,
@@ -77,8 +74,7 @@ impl AcrylicBackground {
         self.current.as_ref().map(|t| t.cover.clone())
     }
     fn refresh(&mut self, cx: &mut Context<Self>) {
-        let next = GlobalState::track(cx)
-            .and_then(|t| sized_cover_uri(t.id, &t.album.pic_url, RADIO_COVER_SIZE));
+        let next = GlobalState::track(cx).and_then(|t| medium_cover_uri(t.id, &t.album.pic_url));
         if next == self.source {
             return;
         }

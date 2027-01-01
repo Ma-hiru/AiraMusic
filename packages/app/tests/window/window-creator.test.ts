@@ -1,3 +1,4 @@
+import { MainWindowPreset } from "@mahiru/app/lib/window-preset";
 import { MainWindowCreator } from "@mahiru/app/lib/window-creator";
 import type { BrowserWindowConstructorOptions } from "electron";
 import type { AppWindowCreatorProps } from "@mahiru/app/types/window";
@@ -15,7 +16,15 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("electron", () => ({
   BrowserWindow: class {},
-  screen: { getDisplayNearestPoint: mocks.display, getAllDisplays: mocks.displays }
+  screen: {
+    getPrimaryDisplay: mocks.display,
+    getDisplayNearestPoint: mocks.display,
+    getAllDisplays: mocks.displays
+  }
+}));
+vi.mock("@mahiru/app/lib/web-search", () => ({ WebBrowser: {} }));
+vi.mock("@mahiru/app/lib/path-resolver", () => ({
+  MainPathResolver: { preloadPath: "/preload.cjs", appLogoPath: "/logo.png" }
 }));
 vi.mock("@mahiru/app/lib/log", () => ({ Log: { info: vi.fn(), error: vi.fn() } }));
 vi.mock("@mahiru/app/lib/handle", () => ({
@@ -52,6 +61,9 @@ beforeEach(() => {
   mocks.displays.mockReturnValue([{ bounds: { x: 0, y: 0, width: 3200, height: 1800 } }]);
   mocks.display.mockReturnValue({ workAreaSize: { width: 1280, height: 720 } });
   mocks.create.mockImplementation(() => ({
+    hide: vi.fn(),
+    setAlwaysOnTop: vi.fn(),
+    setWindowButtonVisibility: vi.fn(),
     webContents: { setWindowOpenHandler: vi.fn() },
     unmaximize: vi.fn(),
     once: vi.fn(),
@@ -61,6 +73,13 @@ beforeEach(() => {
     getBounds: () => mocks.memo,
     loadURL: mocks.loadURL
   }));
+});
+
+it("Web Mini 初始隐藏但不调用 hide，以便首帧触发 ready-to-show", () => {
+  mocks.memo = undefined;
+  const win = MainWindowCreator.create(MainWindowPreset.miniplayer);
+  expect(mocks.create.mock.calls[0]![0].show).toBe(false);
+  expect(win.hide).not.toHaveBeenCalled();
 });
 
 it("does not load a hidden web window destroyed before services resolve", async () => {

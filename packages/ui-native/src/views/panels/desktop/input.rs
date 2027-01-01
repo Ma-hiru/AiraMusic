@@ -1,6 +1,7 @@
 // 锁定时只保留解锁按钮所在的角。X11 和 Wayland 支持设置窗口输入区域，
 // AppKit 与 Win32 在锁定期间按低频系统指针位置切换整窗穿透。
 use gpui::{Bounds, Pixels, Window};
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
 #[cfg(target_os = "macos")]
@@ -63,25 +64,16 @@ pub fn apply(win: &Window, button: Option<Bounds<Pixels>>) -> bool {
 }
 
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
-pub fn apply(win: &Window, button: Option<Bounds<Pixels>>) {
+pub fn apply(win: &Window, button: Option<Bounds<Pixels>>) -> anyhow::Result<()> {
     use x11rb::protocol::{
         shape::{self, SK, SO},
         xproto::{ClipOrdering, Rectangle},
     };
-    let Ok(handle) = HasWindowHandle::window_handle(win) else {
-        return;
+    let Some(id) = crate::libs::panel::window_id(win) else {
+        win.set_input_region(button.as_ref().map(std::slice::from_ref));
+        return Ok(());
     };
-    let id = match handle.as_raw() {
-        RawWindowHandle::Xcb(h) => h.window.get(),
-        RawWindowHandle::Xlib(h) => h.window as u32,
-        _ => {
-            win.set_input_region(button.as_ref().map(std::slice::from_ref));
-            return;
-        }
-    };
-    let Ok((conn, _)) = x11rb::connect(None) else {
-        return;
-    };
+    let (conn, _) = x11rb::connect(None)?;
     let request = if let Some(rect) = button {
         let scale = win.scale_factor();
         let area = Rectangle {
@@ -103,9 +95,66 @@ pub fn apply(win: &Window, button: Option<Bounds<Pixels>>) {
     } else {
         shape::mask(&conn, SO::SET, SK::INPUT, id, 0, 0, x11rb::NONE)
     };
-    if let Ok(cookie) = request
-        && let Err(e) = cookie.check()
+    request?.check()?;
+    Ok(())
+}
+
+// XWayland 中，指针进入原生 Wayland 应用后，QueryPointer 的坐标可能停留在离开前。
+// 即使拿到了 X11 窗口句柄也不能据此隐藏唯一的解锁入口。
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+pub fn watch(win: &Window, cx: &mut gpui::Context<super::Panel>) -> Option<gpui::Task<()>> {
+    use super::Body;
+    use x11rb::protocol::xproto::ConnectionExt;
+
+    let id = crate::libs::panel::window_id(win)?;
+    if std::env::var_os("WAYLAND_DISPLAY").is_some_and(|s| !s.is_empty())
+        || std::env::var("XDG_SESSION_TYPE").as_deref() == Ok("wayland")
     {
-        tracing::warn!("lyric input: {e}");
+        return None;
     }
+
+    // 坐标相对窗口左上角且为物理像素。窗口位置或缩放变化时外层会重建监听。
+    let size = win.viewport_size();
+    let scale = win.scale_factor();
+    let executor = cx.background_executor().clone();
+    let (tx, rx) = async_channel::bounded(1);
+    // 复用一条独立连接，阻塞的 X11 往返留在后台，只在指针进出窗口时唤醒 UI。
+    let reader = cx.background_executor().spawn(async move {
+        let Ok((conn, _)) = x11rb::connect(None) else {
+            return;
+        };
+        let mut last = None;
+        while let Ok(query) = conn.query_pointer(id) {
+            let Ok(p) = query.reply() else { break };
+            let inside = p.same_screen
+                && p.win_x >= 0
+                && p.win_y >= 0
+                && f32::from(p.win_x) < size.width.as_f32() * scale
+                && f32::from(p.win_y) < size.height.as_f32() * scale;
+            if last != Some(inside) && tx.send(inside).await.is_err() {
+                break;
+            }
+            last = Some(inside);
+            executor.timer(std::time::Duration::from_millis(55)).await;
+        }
+    });
+    Some(cx.spawn(async move |weak, cx| {
+        // 解锁或关闭时随外层任务一起取消。连接异常退出时退回常驻小锁。
+        let _reader = reader;
+        loop {
+            let inside = rx.recv().await;
+            let result = weak.update(cx, |this, cx| {
+                if let Body::Lyric(d) = &mut this.body {
+                    d.show_unlock = inside.unwrap_or(false);
+                    if inside.is_err() {
+                        d.watch = None;
+                    }
+                    cx.notify();
+                }
+            });
+            if result.is_err() || inside.is_err() {
+                break;
+            }
+        }
+    }))
 }

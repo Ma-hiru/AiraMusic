@@ -29,6 +29,7 @@ import BaseItem from "./base-item";
 
 interface ShortcutSettings {
   data: ShortcutBindingMap;
+  spotlightEnabled?: boolean;
   patchSettings: NormalFunc<[patch: Partial<NeteaseSettingsModel>]>;
 }
 
@@ -60,7 +61,60 @@ const register = async (shortcuts: ShortcutBindingMap) => {
 
 const platform = await RendererDevice.platform;
 
-const Shortcut: FC<ShortcutSettings> = ({ data, patchSettings }) => {
+function LinuxSpotlight({ binding }: { binding: ShortcutBindingMap["spotlight"] }) {
+  const [manual, setManual] = useState(false);
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    const check = async () => {
+      const result = await RendererIPC.NormalChannel.send("invoke_gnome_spotlight", "check").catch(
+        () => "unavailable"
+      );
+      setManual(result === "available");
+    };
+    void check();
+  }, []);
+
+  const install = async () => {
+    setPending(true);
+    try {
+      const result = await RendererIPC.NormalChannel.send(
+        "invoke_gnome_spotlight",
+        binding ?? RendererShortcutConstants.spotlight
+      );
+      if (result === "saved") AppToast.show({ type: "success", text: "已写入 GNOME 自定义快捷键" });
+      else if (typeof result === "object") AppToast.show({ type: "error", text: result.error });
+      else if (result === "unavailable") setManual(false);
+    } catch {
+      AppToast.show({ type: "error", text: "无法写入 GNOME 快捷键" });
+    } finally {
+      setPending(false);
+    }
+  };
+
+  if (!manual)
+    return (
+      <p className="mt-0.5 text-[11px] opacity-60">
+        Wayland 下需在系统中允许全局快捷键。若桌面不支持授权，可在系统快捷键中绑定 aira-music
+        --spotlight。
+      </p>
+    );
+  return (
+    <div className="mt-1 text-xs">
+      <p className="text-ink/60">
+        未检测到全局快捷键接口。可将右侧组合键写入 GNOME，改键后需重新写入。
+      </p>
+      <button
+        className="mt-2 cursor-pointer rounded-md border border-ink/40 px-2 py-1 hover:opacity-60 disabled:opacity-50"
+        type="button"
+        disabled={pending}
+        onClick={install}>
+        {pending ? "等待确认…" : "写入 GNOME 快捷键"}
+      </button>
+    </div>
+  );
+}
+
+const Shortcut: FC<ShortcutSettings> = ({ data, patchSettings, spotlightEnabled = true }) => {
   const [recording, setRecording] = useState<Nullable<(typeof actions)[number]>>(null);
 
   useEffect(() => {
@@ -108,11 +162,8 @@ const Shortcut: FC<ShortcutSettings> = ({ data, patchSettings }) => {
             <section className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
                 <h3 className="truncate text-sm font-semibold tracking-normal">{labels[action]}</h3>
-                {action === "spotlight" && platform === "linux" && (
-                  <p className="mt-0.5 text-[11px] opacity-60">
-                    Wayland 下需在系统中允许全局快捷键。若桌面不支持授权，可在系统快捷键中绑定
-                    aira-music --spotlight。
-                  </p>
+                {action === "spotlight" && platform === "linux" && spotlightEnabled && (
+                  <LinuxSpotlight binding={data.spotlight} />
                 )}
               </div>
               <button

@@ -296,7 +296,7 @@ impl NotifyView {
         if let Some(track) = track {
             NotifyViewData {
                 track_id: Some(track.id),
-                pic_url: crate::libs::covers::cover_uri(track.id, &track.album.pic_url),
+                pic_url: crate::libs::covers::medium_cover_uri(track.id, &track.album.pic_url),
                 artists: track
                     .artists
                     .iter()

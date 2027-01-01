@@ -23,7 +23,7 @@ export type MainAgentScope = "agent" | "settings";
  * 且窗口导航到外部页面后 preload 仍会注入。因此必须同时校验窗口身份、主框架（拒绝 iframe）、
  * origin 与窗口创建时登记的地址一致，以及路径落在该窗口入口内。
  */
-export class MainAgentGuard {
+export class MainGuard {
   /** 任意应用窗口主框架；其他通道需要同样约束时直接复用。 */
   static isWindow(event: IpcMainInvokeEvent, windowType: MainAppWindowType): boolean {
     try {
@@ -38,7 +38,7 @@ export class MainAgentGuard {
       return (
         // origin 已包含协议、主机与端口，无需再逐项比较
         url.origin === new URL(expectedFrameURL).origin &&
-        MainAgentGuard.isWithinAppPath(url.pathname, AppFramePath[windowType]) &&
+        MainGuard.isWithinAppPath(url.pathname, AppFramePath[windowType]) &&
         !url.username &&
         !url.password
       );
@@ -53,13 +53,13 @@ export class MainAgentGuard {
     scope: MainAgentScope,
     action: () => T | Promise<T>
   ): Promise<AgentInvokeResult<T>> {
-    const rejected = MainAgentGuard.reject(event, scope);
+    const rejected = MainGuard.reject(event, scope);
     if (rejected) return rejected;
     try {
       return { ok: true, data: structuredClone(await action()) };
     } catch (error) {
       Log.error("invoke(agent)", error);
-      return MainAgentGuard.failure(error);
+      return MainGuard.failure(error);
     }
   }
 
@@ -69,13 +69,13 @@ export class MainAgentGuard {
     scope: MainAgentScope,
     action: () => T
   ): AgentInvokeResult<T> {
-    const rejected = MainAgentGuard.reject(event, scope);
+    const rejected = MainGuard.reject(event, scope);
     if (rejected) return rejected;
     try {
       return { ok: true, data: structuredClone(action()) };
     } catch (error) {
       Log.error("invoke(agent)", error);
-      return MainAgentGuard.failure(error);
+      return MainGuard.failure(error);
     }
   }
 
@@ -87,22 +87,21 @@ export class MainAgentGuard {
 
   /** 应用外壳主框架；更新等应用级通道与 Agent 设置共用这份窗口名单。 */
   static isAppShell(event: IpcMainInvokeEvent): boolean {
-    return MainAgentGuard.appShellWindows.some((type) => MainAgentGuard.isWindow(event, type));
+    return MainGuard.appShellWindows.some((type) => MainGuard.isWindow(event, type));
   }
 
   /** Agent 窗口主框架：控制 token 与页面上下文的唯一合法调用方。 */
   private static isAgent(event: IpcMainInvokeEvent) {
-    return MainAgentGuard.isWindow(event, "agent");
+    return MainGuard.isWindow(event, "agent");
   }
 
   /** 功能设置属于另一层权限，只下放给主窗口与 display 主框架。 */
   private static isAgentSettings(event: IpcMainInvokeEvent) {
-    return MainAgentGuard.isAppShell(event);
+    return MainGuard.isAppShell(event);
   }
 
   private static reject(event: IpcMainInvokeEvent, scope: MainAgentScope) {
-    const allowed =
-      scope === "agent" ? MainAgentGuard.isAgent(event) : MainAgentGuard.isAgentSettings(event);
+    const allowed = scope === "agent" ? MainGuard.isAgent(event) : MainGuard.isAgentSettings(event);
     if (allowed) return undefined;
     Log.warn("invoke(agent)", `拒绝非授权应用主框架的请求：${scope}`);
     return {
