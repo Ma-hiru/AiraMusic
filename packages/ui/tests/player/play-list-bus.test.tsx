@@ -34,6 +34,9 @@ const mocks = vi.hoisted(() => {
     imageReady: vi.fn(async () => {}),
     displayReady: vi.fn(async () => {}),
     send: vi.fn(),
+    listen: vi.fn<(event: string, from: string, callback: (ready: boolean) => void) => () => void>(
+      () => vi.fn()
+    ),
     markModified: vi.fn(),
     user: null as null | {
       userId: number;
@@ -69,7 +72,9 @@ vi.mock("@/common/lib/window", () => ({
     image: { reactReadyAwait: mocks.imageReady }
   }
 }));
-vi.mock("@mahiru/ipc/renderer", () => ({ RendererIPC: { MessageChannel: { send: mocks.send } } }));
+vi.mock("@mahiru/ipc/renderer", () => ({
+  RendererIPC: { MessageChannel: { send: mocks.send, listen: mocks.listen } }
+}));
 vi.mock("@/common/lib/bus", () => ({ RendererIPCMessageBus: mocks.bus }));
 vi.mock("@/common/lib/modified", () => ({ RendererModified: { mark: mocks.markModified } }));
 vi.mock("@/common/store/user", async () => {
@@ -354,6 +359,22 @@ it.each(["request", "refresh"])("includes the queue in %s responses", (action) =
     sequence: expect.any(Number),
     version: playlist.listVersion
   });
+});
+
+it("原生进程每次就绪都立即补发完整队列，断开时不重复发送", () => {
+  const view = render(<Bus />);
+  const [event, from, notify] = mocks.listen.mock.calls[0]!;
+  expect([event, from]).toEqual(["message_deliver_ui_native_available", "process"]);
+  const first = latestSnapshot();
+  act(() => notify(false));
+  expect(latestSnapshot()).toBe(first);
+  act(() => notify(true));
+  act(() => notify(true));
+  expect(mocks.bus.playList.deliver).toHaveBeenCalledTimes(3);
+  expect(latestSnapshot().sequence).toBeGreaterThan(first.sequence);
+  expect(latestSnapshot().list).toEqual(tracks);
+  view.unmount();
+  expect(mocks.listen.mock.results[0]!.value).toHaveBeenCalledOnce();
 });
 
 it("removes the playlist subscription on unmount", () => {

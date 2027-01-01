@@ -347,3 +347,33 @@ it("Web Mini 加载中切回原生保留原会话，超时则恢复主窗口", a
   expect(panelVisible("mini")).toBe(false);
   expect(mock.restore).toHaveBeenCalledExactlyOnceWith(main);
 });
+
+it("重连保留开窗承诺，重新发布会话，已隐藏的主窗不重复交接", async () => {
+  setNativeWindows(allNative);
+  const pending = openPanel("mini");
+  const old = last();
+  connectPanels(mock.deliver);
+  const retry = last();
+  expect(retry.session).not.toBe(old.session);
+  ack(old);
+  expect(main.hide).not.toHaveBeenCalled();
+  ack(retry);
+  expect(await pending).toBe(true);
+  vi.spyOn(main, "isVisible").mockReturnValue(false);
+  connectPanels(mock.deliver);
+  ack();
+  expect(main.hide).toHaveBeenCalledOnce();
+  expect(mock.deliver).toHaveBeenLastCalledWith(expect.objectContaining({ mini: last().session }));
+  expect(mock.restore).not.toHaveBeenCalled();
+});
+
+it("歌词重连超时后恢复 Web 版，主动关闭的窗口不会重开", async () => {
+  setNativeWindows(allNative);
+  await opened("lyric");
+  connectPanels(mock.deliver);
+  vi.advanceTimersByTime(2600);
+  expect(mock.deliver).toHaveBeenLastCalledWith({ type: "action", action: "RestoreLyrics" });
+  mock.send.mockClear();
+  connectPanels(mock.deliver);
+  expect(mock.send).not.toHaveBeenCalled();
+});

@@ -82,6 +82,7 @@ pub enum ReceiveGlobalData {
 #[derive(Debug, Clone, Deserialize, Serialize, TS)]
 #[ts(export)]
 pub enum IPCTransportNotifyData {
+    RendererReady,
     SpotlightOpened {
         request_id: u32,
         opened: bool,

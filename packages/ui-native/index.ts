@@ -7,7 +7,10 @@ import type { IPCTransportReceiveData } from "./bindings/IPCTransportReceiveData
 import type { IPCTransportNotifyData as NativeMessage } from "./bindings/IPCTransportNotifyData";
 
 export type { IPCTransportReceiveData };
-export type IPCTransportNotifyData = Exclude<NativeMessage, { SpotlightOpened: unknown }>;
+export type IPCTransportNotifyData = Exclude<
+  NativeMessage,
+  "RendererReady" | { SpotlightOpened: unknown }
+>;
 export type { Track } from "./bindings/Track";
 export type { NotifyDetailData } from "./bindings/NotifyDetailData";
 
@@ -20,6 +23,7 @@ const defaultExecutable = join(
 export interface UINativeRunOptions {
   dataDir: string;
   execPath?: string;
+  softwareRendering?: boolean;
   execArgs?: readonly string[];
   cache?: { port: number; token: string };
   onNotify: (data: IPCTransportNotifyData) => void;
@@ -43,7 +47,7 @@ function validId(value: unknown) {
   return typeof value === "bigint" && value > 0n && value <= BigInt(Number.MAX_SAFE_INTEGER);
 }
 
-function isNotify(value: unknown): value is NativeMessage {
+function isNotify(value: unknown): value is Exclude<NativeMessage, "RendererReady"> {
   if (!isRecord(value) || Object.keys(value).length !== 1) return false;
   const reply = value["SpotlightOpened"];
   if (isRecord(reply)) {
@@ -152,6 +156,7 @@ export class UINative {
   private requestId = 0;
   private opening?: { id: number; result: Promise<boolean>; finish: (opened: boolean) => void };
   readonly ready: Promise<void>;
+  private readonly probe = Promise.withResolvers<boolean>();
   readonly closed: Promise<{ code: null | number; signal: null | NodeJS.Signals }>;
 
   static run(options: UINativeRunOptions) {
@@ -164,6 +169,11 @@ export class UINative {
       windowsHide: true,
       env: {
         ...process.env,
+        ...(process.platform === "linux" &&
+          options.softwareRendering && {
+            VK_LOADER_DRIVERS_SELECT: "*lvp*",
+            LIBGL_ALWAYS_SOFTWARE: "true"
+          }),
         AIRA_UI_NATIVE_DATA_DIR: options.dataDir,
         ...(options.cache && {
           AIRA_CACHE_PORT: String(options.cache.port),
@@ -177,8 +187,10 @@ export class UINative {
     this.ready = once(child, "spawn").then(() => undefined);
     this.closed = new Promise((resolve) => {
       child.once("close", (code, signal) => {
-        this.opening?.finish(false);
+        // 先通知服务层决定是否重启，再让等待开窗的调用检查接替进程。
         resolve({ code, signal });
+        this.probe.resolve(false);
+        this.opening?.finish(false);
       });
     });
     const onError = (error: Error) => {
@@ -196,6 +208,7 @@ export class UINative {
       if (!line.trim() || this.stopping) return;
       try {
         const data: unknown = JSON.parse(line, reviveId);
+        if (data === "RendererReady") return this.probe.resolve(true);
         if (!isNotify(data)) return options.logger?.("error", "ui-native 收到未知消息");
         if ("SpotlightOpened" in data) {
           const { opened, request_id } = data.SpotlightOpened;
@@ -207,6 +220,15 @@ export class UINative {
         options.logger?.("error", `ui-native 处理消息失败 ${error}`);
       }
     });
+  }
+
+  // Linux 的 GPU 初始化可能卡在驱动内部。超时后回收子进程，不能一直占着启动状态。
+  async waitForRenderer(timeoutMs = 20_000) {
+    const timer = setTimeout(() => this.probe.resolve(false), timeoutMs);
+    const ready = await this.probe.promise;
+    clearTimeout(timer);
+    if (!ready) await this.stop();
+    return ready;
   }
 
   get pid() {

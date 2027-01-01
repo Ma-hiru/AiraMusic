@@ -67,6 +67,12 @@ impl MainView {
     pub fn new(cx: &mut Context<Self>, ipc: async_channel::Receiver<Message>) -> Self {
         let mut guides = Guides::default();
         cx.spawn(async move |_, cx| {
+            #[cfg(target_os = "linux")]
+            if let Err(error) = Self::probe_renderer(cx).await {
+                tracing::error!("GPUI renderer probe failed: {error:#}");
+                cx.update(|cx| cx.quit());
+                return;
+            }
             // 开窗完成后才处理下一条消息。避免两条引导同时到达时创建两个 OSD 窗口。
             while let Ok(message) = ipc.recv().await {
                 if let Err(e) = Self::handle(message, &mut guides, cx).await {
@@ -77,6 +83,37 @@ impl MainView {
         })
         .detach();
         MainView
+    }
+
+    /// 用与面板相同的透明表面初始化渲染器，不注册业务窗口，不读取或保存窗口位置。
+    #[cfg(target_os = "linux")]
+    async fn probe_renderer(cx: &mut AsyncApp) -> anyhow::Result<()> {
+        use gpui::{AppContext, Bounds, EmptyView, WindowBounds, WindowOptions, point, px, size};
+
+        // X11 即使 show=false 也会映射窗口，放到屏幕外且禁止获取焦点。
+        let bounds = Bounds::new(point(px(-32.), px(-32.)), size(px(1.), px(1.)));
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            show: false,
+            focus: false,
+            ..WindowCreator::panel()
+        };
+        let probe = cx
+            .open_window(options, |_, cx| cx.new(|_| EmptyView))
+            .await?;
+        // X11 / XWayland 等首帧回调结束再移除。原生 Wayland 不允许指定屏幕外位置，
+        // 在映射前仅验证 GPUI 创建窗口、渲染器和绘制首帧，避免抢占焦点。
+        let (done, frame) = futures::channel::oneshot::channel();
+        probe.update(cx, |_, win, _| {
+            if crate::libs::panel::window_id(win).is_some() {
+                win.on_next_frame(move |_, _| {
+                    let _ = done.send(());
+                });
+            }
+        })?;
+        let _ = frame.await;
+        probe.update(cx, |_, win, _| win.remove_window())?;
+        cx.update(|cx| IPCWithStdIO::from_global(cx).notify(IPCTransportNotifyData::RendererReady))
     }
 
     async fn handle(

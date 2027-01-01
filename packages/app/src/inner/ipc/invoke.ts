@@ -49,6 +49,15 @@ export const invokeHandlers: InvokeHandlers = {
       return false;
     return openSpotlight();
   },
+  invoke_ui_native_software: async (event, value) => {
+    if (process.platform !== "linux" || !MainGuard.isAppShell(event))
+      throw new Error("无权更改原生渲染设置");
+    const services = MainHandle.get()?.services;
+    if (!services) throw new Error("应用尚未初始化");
+    if (value === "fallback") return !!services.uiNative?.usingSoftwareFallback;
+    if (typeof value === "boolean") await services.setNativeSoftwareRendering(value);
+    return services.nativeSoftwareRendering;
+  },
   invoke_gnome_spotlight: async (event, request) => {
     if (!MainGuard.isAppShell(event)) return "unavailable";
     const win = BrowserWindow.fromWebContents(event.sender);

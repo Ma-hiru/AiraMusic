@@ -153,3 +153,131 @@ describe("ui-native stdio 服务", () => {
     expect(child.running).toBe(false);
   });
 });
+
+describe("Linux 原生渲染恢复", () => {
+  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  beforeEach(() => {
+    Object.defineProperty(process, "platform", { value: "linux" });
+    vi.stubEnv("VK_LOADER_DRIVERS_SELECT", undefined);
+    vi.stubEnv("LIBGL_ALWAYS_SOFTWARE", undefined);
+  });
+  afterEach(() => {
+    Object.defineProperty(process, "platform", platform);
+    vi.unstubAllEnvs();
+  });
+
+  it("启动探针失败时先用软件重试，只有通过检查的进程接管窗口", async () => {
+    const options = fixture(`
+      if (process.env.VK_LOADER_DRIVERS_SELECT !== "*lvp*") process.exit(2);
+      console.log(JSON.stringify("RendererReady"));
+      process.stdin.resume();
+    `);
+    const onReady = vi.fn();
+    const service = new UINativeService({
+      ...options,
+      probeRenderer: true,
+      onReady
+    });
+    try {
+      expect(service.available).toBe(false);
+      await service.ready();
+      expect(service.usingSoftwareFallback).toBe(true);
+      expect(options.logger).toHaveBeenCalledOnce();
+      expect(onReady).toHaveBeenCalledOnce();
+      expect(options.onNotify).not.toHaveBeenCalled();
+      await service.restart(true);
+      expect(service.usingSoftwareFallback).toBe(false);
+      expect(onReady).toHaveBeenCalledTimes(2);
+      await service.restart(false);
+      expect(service.usingSoftwareFallback).toBe(true);
+      expect(onReady).toHaveBeenCalledTimes(3);
+      expect(options.logger).toHaveBeenCalledTimes(2);
+      expect(options.onPanicError).not.toHaveBeenCalled();
+    } finally {
+      await service.stop();
+    }
+  });
+
+  it("两次启动检查均失败时拒绝就绪，不循环重试", async () => {
+    const options = fixture("process.exit(2)");
+    const onReady = vi.fn();
+    const service = new UINativeService({
+      ...options,
+      probeRenderer: true,
+      onReady
+    });
+    await expect(service.ready()).rejects.toThrow("渲染检查失败");
+    expect(options.logger).toHaveBeenCalledOnce();
+    expect(onReady).not.toHaveBeenCalled();
+    expect(service.available).toBe(false);
+    await service.stop();
+  });
+
+  it("探针卡住会停止进程，应用退出时不会触发降级", async () => {
+    const options = fixture("process.stdin.resume()");
+    const child = UINative.run(options);
+    await child.ready;
+    expect(await child.waitForRenderer(20)).toBe(false);
+    expect(child.running).toBe(false);
+    const service = new UINativeService({ ...options, probeRenderer: true });
+    await service.stop();
+    await service.ready();
+    expect(options.logger).not.toHaveBeenCalled();
+    expect(options.onPanicError).not.toHaveBeenCalled();
+  });
+
+  it("首次开窗异常退出，软件进程重新握手并接手请求，二次退出不再重试", async () => {
+    const options = fixture(`
+      console.log(JSON.stringify("RendererReady"));
+      const lines = require("node:readline").createInterface({input:process.stdin});
+      lines.on("line", line => {
+        const id = JSON.parse(line).OpenSpotlight;
+        if (!id || process.env.VK_LOADER_DRIVERS_SELECT !== "*lvp*" ||
+          process.env.LIBGL_ALWAYS_SOFTWARE !== "true") process.exit(2);
+        console.log(JSON.stringify({SpotlightOpened: {request_id:id,opened:true}}));
+      });
+    `);
+    const onReady = vi.fn();
+    const service = new UINativeService({ ...options, onReady, probeRenderer: true });
+    try {
+      await service.ready();
+      await expect(service.openSpotlight()).resolves.toBe(true);
+      expect(onReady).toHaveBeenCalledTimes(2);
+      expect(options.onPanicError).not.toHaveBeenCalled();
+      expect(process.env["VK_LOADER_DRIVERS_SELECT"]).toBeUndefined();
+      expect(process.env["LIBGL_ALWAYS_SOFTWARE"]).toBeUndefined();
+      await service.send("ToggleSpotlight");
+      await vi.waitFor(() => expect(options.onPanicError).toHaveBeenCalledOnce());
+      expect(options.logger).toHaveBeenCalledOnce();
+    } finally {
+      await service.stop();
+    }
+  });
+
+  it("手动切换立即重启，恢复默认驱动，不消耗崩溃重试机会", async () => {
+    const options = fixture(`
+      console.log(JSON.stringify("RendererReady"));
+      process.stdin.on("data", () => {
+        const soft = process.env.VK_LOADER_DRIVERS_SELECT === "*lvp*" && process.env.LIBGL_ALWAYS_SOFTWARE === "true";
+        console.log(JSON.stringify({Player:soft ? "Next" : "Previous"}));
+      });
+    `);
+    const onReady = vi.fn();
+    const service = new UINativeService({ ...options, onReady, probeRenderer: true });
+    try {
+      await service.ready();
+      for (const value of [true, false]) {
+        await service.restart(value);
+        await service.send("ToggleSpotlight");
+        await vi.waitFor(() =>
+          expect(options.onNotify).toHaveBeenLastCalledWith({ Player: value ? "Next" : "Previous" })
+        );
+      }
+      expect(onReady).toHaveBeenCalledTimes(3);
+    } finally {
+      await service.stop();
+    }
+    expect(options.logger).not.toHaveBeenCalled();
+    expect(options.onPanicError).not.toHaveBeenCalled();
+  });
+});

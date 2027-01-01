@@ -95,3 +95,19 @@ it("丢弃折叠前的评论、过期会话和切歌前发出的定位请求", a
   handleRadio({ session, track_id: 2n, action: { Jump: 320 } }, 2);
   expect(mocks.commit).toHaveBeenCalledWith({ type: "jump", trackID: 2, timeMS: 320 });
 });
+
+it("重连重新发布 Radio 会话，保留主窗隐藏状态，重建超时恢复主窗", async () => {
+  const ready = openRadio();
+  const old = id();
+  opened(old);
+  expect(await ready).toBe(true);
+  mocks.send.mockClear();
+  connectRadio(mocks.commit);
+  expect(id()).not.toBe(old);
+  opened(id());
+  expect(main.hide).toHaveBeenCalledOnce();
+  expect(mocks.commit).toHaveBeenLastCalledWith(expect.objectContaining({ session: id() }));
+  connectRadio(mocks.commit);
+  vi.advanceTimersByTime(2600);
+  expect(mocks.restore).toHaveBeenCalledOnce();
+});

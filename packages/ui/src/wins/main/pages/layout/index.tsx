@@ -2,6 +2,7 @@ import { cx } from "@emotion/css";
 import { useAtomValue } from "jotai";
 import { memo, type FC, useState, useEffect } from "react";
 import { Stage } from "@/common/enum";
+import { platform } from "@/common/utils/platform";
 import { useStage } from "@/common/hooks/use-stage";
 import { playModalAtom } from "@/wins/main/atoms/layout";
 import { useAppLoaded } from "@/common/hooks/use-app-loaded";
@@ -24,6 +25,7 @@ import TopBack from "./top/top-back";
 import Background from "./background";
 import MusicSource from "./music-source";
 import UpdateNotice from "./update-notice";
+import LinuxNativeNotice from "./linux-native-notice";
 
 const Layout: FC<object> = () => {
   const { stage } = useStage();
@@ -66,7 +68,12 @@ const Layout: FC<object> = () => {
           <PlayerBar className="h-(--playbar-height) z-10 contain-layout" />
         )}
       </div>
-      {loaded && !wait && <UpdateNotice />}
+      {loaded && !wait && (
+        <div className="absolute inset-x-4 top-[calc(var(--top-control-height)+0.75rem)] z-31 flex flex-col gap-3 sm:left-auto sm:w-88">
+          <UpdateNotice />
+          {platform("linux") && <LinuxNativeNotice />}
+        </div>
+      )}
       {stage >= Stage.Finally && <PlayerModal className="contain-strict z-20" />}
       <AppErrorBoundary name="Widget" showError={false} autoReset panicAfterReset>
         {stage >= Stage.Immediately && (

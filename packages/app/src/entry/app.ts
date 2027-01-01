@@ -57,6 +57,10 @@ export class MainApp {
   private createServices() {
     this._services = new MainServices({
       services: ["store", "ncm", "proxy"],
+      onUINativeReady: () => {
+        if (this.isExiting || !this._services?.uiNative) return;
+        registerUINativeIPCSync((enabled) => MainNowPlayingNotification.setNativeActive(enabled));
+      },
       onUINativeNotify: (data) => handleUINativeNotify(data),
       onPanic: (service, err) => {
         if (service === "ui-native") {
@@ -75,15 +79,9 @@ export class MainApp {
         this.exit(MainExitCodeConstants.SERVICES_RUN_ERROR, `${service} service run error`);
       }
     });
-    void this._services
-      .startService("ui-native")
-      .then(() => {
-        if (this.isExiting || !this._services?.uiNative) return;
-        registerUINativeIPCSync((enabled) => MainNowPlayingNotification.setNativeActive(enabled));
-      })
-      .catch(() => {
-        // 启动失败由 onPanic 记录，退出过程中取消启动无需额外处理。
-      });
+    void this._services.startService("ui-native").catch(() => {
+      // 启动失败由 onPanic 记录，退出过程中取消启动无需额外处理。
+    });
     return this._services.ready();
   }
 

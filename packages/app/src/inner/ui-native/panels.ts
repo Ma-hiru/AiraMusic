@@ -17,11 +17,12 @@ type Session = {
   opened: boolean;
   reload: () => void;
   main: BrowserWindow;
+  anchor: Open["anchor"];
   ready: Promise<boolean>;
   replacing?: BrowserWindow;
   cancelRestore?: () => void;
   finish: (ok: boolean) => void;
-  timer: ReturnType<typeof setTimeout>;
+  timer?: ReturnType<typeof setTimeout>;
 };
 
 type NativeWindows = NormalEventMaps["event_native_windows"];
@@ -32,6 +33,10 @@ let deliver: undefined | ((data: Message) => void);
 
 export function connectPanels(sink: (data: Message) => void) {
   deliver = sink;
+  // 新进程没有窗口和面板数据。保留正在等待的调用，换会话号让 renderer 重发设置和歌词。
+  for (const [panel, session] of sessions) {
+    if (!session.cancelRestore) requestPanel(panel, session);
+  }
 }
 export function nativeWindowsEnabled(kind: keyof NativeWindows) {
   return enabled[kind];
@@ -132,26 +137,31 @@ function startPanel(
   if (!replacing && panel === "mini" && !main.isVisible()) return Promise.resolve(false);
   if (!replacing && panel === "lyric" && MainWindowManager.get("lyric"))
     return Promise.resolve(false);
-  const id = (serial = (serial % 0xffffffff) + 1);
   const { promise: ready, resolve: finish } = Promise.withResolvers<boolean>();
-  const fail = () => {
-    const s = sessions.get(panel);
-    if (s?.id === id && !s.opened) closePanel(panel, false);
-  };
   const reload = () => closePanel(panel);
-  sessions.set(panel, {
-    id,
-    main,
-    ready,
-    replacing,
-    finish,
-    opened: false,
-    timer: setTimeout(fail, 2500),
-    reload
-  });
+  const session = { id: 0, main, ready, replacing, finish, opened: false, reload, anchor };
+  sessions.set(panel, session);
   main.webContents.once("did-start-loading", reload);
-  void service.send({ OpenPanel: { panel, session: id, anchor } }).catch(fail);
+  requestPanel(panel, session);
   return ready;
+}
+
+function requestPanel(panel: Kind, s: Session) {
+  clearTimeout(s.timer);
+  const id = (serial = (serial % 0xffffffff) + 1);
+  s.id = id;
+  const fail = () => {
+    if (sessions.get(panel)?.id === id && s.timer) failPanel(panel, s);
+  };
+  const service = MainHandle.get()?.services?.uiNative;
+  s.timer = setTimeout(fail, 2500);
+  if (!service) return fail();
+  void service.send({ OpenPanel: { panel, session: id, anchor: s.anchor } }).catch(fail);
+}
+
+function failPanel(panel: Kind, s: Session) {
+  closePanel(panel);
+  if (s.opened && panel === "lyric") deliver?.({ type: "action", action: "RestoreLyrics" });
 }
 
 export function focusAppWindow() {
@@ -171,10 +181,16 @@ export function handlePanel(
 ) {
   const s = sessions.get(panel);
   if (!s || s.id !== session) return;
-  if (action === "Closed" || action === "Failed") return closePanel(panel, true, false);
+  if (action === "Closed" || action === "Failed") {
+    if (s.timer && s.opened) return failPanel(panel, s);
+    return closePanel(panel, true, false);
+  }
   if (action === "Opened") {
-    if (s.opened) return;
+    if (!s.timer) return;
+    clearTimeout(s.timer);
+    s.timer = undefined;
     if (s.main.isDestroyed()) return closePanel(panel, false);
+    if (s.opened) return publish();
     if (s.replacing) {
       // 用户可能已关闭来源窗口或回到主界面。迟到的确认不能重新弹窗或销毁新实例。
       const source = s.replacing;
@@ -185,7 +201,6 @@ export function handlePanel(
     } else if (panel === "mini" && !s.main.isVisible()) {
       return closePanel(panel, false);
     }
-    clearTimeout(s.timer);
     s.opened = true;
     publish();
     if (panel === "mini") {

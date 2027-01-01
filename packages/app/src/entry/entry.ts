@@ -7,6 +7,7 @@ import { MainRuntime } from "@/lib/runtime";
 import { MainPathResolver } from "@/lib/path-resolver";
 import { openSpotlight } from "@/inner/ui-native/driver";
 import { MainExitCodeConstants } from "@/constants/exit-code";
+import { listenGnomeSpotlight } from "@/inner/ui-native/gnome-shortcut";
 
 import { MainApp } from "./app";
 
@@ -104,8 +105,10 @@ export class MainEntry {
     this.permissions(["speaker-selection", "clipboard-sanitized-write"]);
     // 单实例锁，避免多开
     if (app.requestSingleInstanceLock()) {
-      // 部分 Linux 桌面没有 GlobalShortcuts portal，允许系统自定义快捷键唤起已有实例。
+      // 同时兼容旧版已写入的 --spotlight 快捷键。
       if (process.platform === "linux") {
+        const stopListening = listenGnomeSpotlight(() => void openSpotlight());
+        if (stopListening) process.once("exit", stopListening);
         app.on("second-instance", (_, argv) => {
           if (argv.includes("--spotlight")) void openSpotlight();
         });

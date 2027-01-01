@@ -1,5 +1,6 @@
-import { memo, type FC } from "react";
+import { memo, type FC, useState, useEffect } from "react";
 import {
+  Cpu,
   Album,
   Search,
   BoomBox,
@@ -13,9 +14,11 @@ import {
   AudioWaveform
 } from "lucide-react";
 import { platform } from "@/common/utils/platform";
+import { RendererIPC } from "@mahiru/ipc/renderer";
 import { useUINativeAvailable } from "@/common/hooks/use-ui-native-available";
 import { NeteaseSettings, type NeteaseSettingsModel } from "@/common/netease/models";
 import Card from "@/common/components/layout/card";
+import AppToast from "@/common/components/display/toast";
 
 import BaseGroup from "./base-group";
 import ToggleRow from "./toggle-row";
@@ -33,6 +36,42 @@ type NativeWindowKey =
   | "nativeMiniPlayer"
   | "nativeDesktopLyrics"
   | "nativeLyricInfoWhenLocked";
+
+function NativeSoftwareRendering() {
+  const [forced, setForced] = useState<boolean>();
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    const load = async () => {
+      setForced(await RendererIPC.NormalChannel.send("invoke_ui_native_software", "get"));
+    };
+    void load().catch(() => AppToast.show({ type: "error", text: "无法读取原生渲染设置" }));
+  }, []);
+  const toggle = async () => {
+    setPending(true);
+    try {
+      setForced(await RendererIPC.NormalChannel.send("invoke_ui_native_software", !forced));
+    } catch {
+      const current = await RendererIPC.NormalChannel.send(
+        "invoke_ui_native_software",
+        "get"
+      ).catch(() => forced);
+      setForced(current);
+      AppToast.show({ type: "error", text: "原生进程重启失败，请检查渲染驱动" });
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <ToggleRow
+      icon={Cpu}
+      checked={!!forced}
+      title="强制软件渲染（GPUI）"
+      disabled={pending || forced === undefined}
+      description="适用于虚拟机或显卡驱动不兼容的设备，可能增加 CPU 占用。切换会立即重启原生进程，窗口可能短暂闪烁"
+      onClick={toggle}
+    />
+  );
+}
 
 function NativeWindowGroup({
   data,
@@ -188,6 +227,7 @@ const Preference: FC<PreferenceSettings> = ({ data, patchSettings }) => {
             : "用全局快捷键快速搜索播放队列。关闭后，迷你播放器和灵动岛改用原播放列表"
         }
       />
+      {platform("linux") && <NativeSoftwareRendering />}
       <NativeWindowGroup data={data} unavailable={unavailable} patchSettings={patchSettings} />
       <ToggleRow
         title="切歌通知"

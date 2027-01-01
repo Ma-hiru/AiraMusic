@@ -16,6 +16,7 @@ import {
 import { RendererIPC } from "@mahiru/ipc/renderer";
 import { RendererDevice } from "@/common/lib/device";
 import { RendererFormat } from "@/common/lib/format";
+import { installGnomeShortcut } from "@/common/lib/gnome-shortcut";
 import {
   type ShortcutAction,
   type ShortcutBindingMap,
@@ -77,15 +78,7 @@ function LinuxSpotlight({ binding }: { binding: ShortcutBindingMap["spotlight"] 
   const install = async () => {
     setPending(true);
     try {
-      const result = await RendererIPC.NormalChannel.send(
-        "invoke_gnome_spotlight",
-        binding ?? RendererShortcutConstants.spotlight
-      );
-      if (result === "saved") AppToast.show({ type: "success", text: "已写入 GNOME 自定义快捷键" });
-      else if (typeof result === "object") AppToast.show({ type: "error", text: result.error });
-      else if (result === "unavailable") setManual(false);
-    } catch {
-      AppToast.show({ type: "error", text: "无法写入 GNOME 快捷键" });
+      if ((await installGnomeShortcut(binding)) === "unavailable") setManual(false);
     } finally {
       setPending(false);
     }
@@ -101,7 +94,7 @@ function LinuxSpotlight({ binding }: { binding: ShortcutBindingMap["spotlight"] 
   return (
     <div className="mt-1 text-xs">
       <p className="text-ink/60">
-        未检测到全局快捷键接口。可将右侧组合键写入 GNOME，改键后需重新写入。
+        若全局快捷键无响应，可写入 GNOME 自定义快捷键。改键后需重新写入。
       </p>
       <button
         className="mt-2 cursor-pointer rounded-md border border-ink/40 px-2 py-1 hover:opacity-60 disabled:opacity-50"

@@ -1,6 +1,9 @@
 import { promisify } from "node:util";
+import { join, isAbsolute } from "node:path";
 import { execFile } from "node:child_process";
-import { app, dialog, type BrowserWindow } from "electron";
+import { dialog, type BrowserWindow } from "electron";
+import { watch, rmSync, openSync, closeSync, constants } from "node:fs";
+import { Log } from "@/lib/log";
 import { MainRuntime } from "@/lib/runtime";
 import type { InvokeEventMaps } from "@mahiru/ipc/types";
 
@@ -20,33 +23,40 @@ async function settings(...args: string[]) {
   return stdout.trim();
 }
 
-// Electron 在 Wayland 上只确认注册请求已提交。旧版 GNOME 缺少 portal 时也可能返回 true。
-// 只在设置页探测接口；X11 继续由 Electron 直接抓键。
-async function needsFallback() {
-  if (process.platform !== "linux" || MainRuntime.linuxDesktop !== "gnome") return false;
-  if (process.env["XDG_SESSION_TYPE"] !== "wayland" && !process.env["WAYLAND_DISPLAY"])
-    return false;
+function signalPath() {
+  const dir = process.env["XDG_RUNTIME_DIR"];
+  if (
+    process.platform !== "linux" ||
+    MainRuntime.linuxDesktop !== "gnome" ||
+    !dir ||
+    !isAbsolute(dir) ||
+    (process.env["XDG_SESSION_TYPE"] !== "wayland" && !process.env["WAYLAND_DISPLAY"])
+  )
+    return;
+  return join(dir, "airamusic-spotlight");
+}
+
+// GNOME 从桌面启动开发版 Electron 时，可能在单实例转发前就被 AppArmor 拦下。
+// 只监听当前用户运行目录的时间戳变化，不执行文件内容，也不需要轮询。
+export function listenGnomeSpotlight(open: () => void) {
+  const file = signalPath();
+  if (!file) return;
   try {
-    await run(
-      "gdbus",
-      [
-        "call",
-        "--session",
-        "--dest",
-        "org.freedesktop.portal.Desktop",
-        "--object-path",
-        "/org/freedesktop/portal/desktop",
-        "--method",
-        "org.freedesktop.DBus.Properties.Get",
-        "org.freedesktop.portal.GlobalShortcuts",
-        "version"
-      ],
-      { timeout: 2000 }
-    );
-    return false;
-  } catch {
-    // 缺少探测工具时也允许手动操作，绝不自动修改桌面设置。
-    return true;
+    closeSync(openSync(file, constants.O_CREAT | constants.O_NOFOLLOW | constants.O_RDONLY, 0o600));
+    const watcher = watch(file, { persistent: false }, (event) => {
+      if (event === "change") open();
+    });
+    watcher.on("error", (error) => Log.warn("GNOME Spotlight", error));
+    return () => {
+      watcher.close();
+      try {
+        rmSync(file, { force: true });
+      } catch (error) {
+        Log.warn("GNOME Spotlight", error);
+      }
+    };
+  } catch (error) {
+    Log.warn("GNOME Spotlight", error);
   }
 }
 
@@ -55,13 +65,6 @@ function gnomeBinding(key: string) {
   const last = parts.pop()!;
   const symbol = last.startsWith("F") && last.length > 1 ? last : last.toLowerCase();
   return parts.map((modifier) => `<${modifier}>`).join("") + symbol;
-}
-
-// GNOME 用 GLib 解析命令。命令只由主进程的实际路径构造，不接受渲染页传入的程序或参数。
-// AppImage 的挂载目录每次启动会变，开发态则必须同时传入 Electron 和应用目录。
-function spotlightCommand(exe: string, project?: string) {
-  const quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";
-  return [quote(exe), ...(project ? [quote(project)] : []), "--spotlight"].join(" ");
 }
 
 async function paths() {
@@ -114,16 +117,31 @@ export async function gnomeSpotlight(
   win: BrowserWindow,
   request: InvokeEventMaps["invoke_gnome_spotlight"][0]
 ): InvokeEventMaps["invoke_gnome_spotlight"][1] {
-  if (!(await needsFallback())) return "unavailable";
+  const file = signalPath();
+  if (!file) return "unavailable";
   if (request === "check") return "available";
+  // 已用新命令的用户无需再次设置。旧版 Electron 启动命令则需要用户重新确认。
+  if (request === "suggest") {
+    try {
+      const command = await settings("get", entry(path), "command");
+      if (
+        (await paths()).includes(path) &&
+        command.includes("/usr/bin/touch -c --") &&
+        command.includes(file)
+      )
+        return "saved";
+      return "available";
+    } catch {
+      return "unavailable";
+    }
+  }
   const key = accelerator(request);
   if (!key) return { error: "无效的 Spotlight 快捷键" };
   if (pending || win.isDestroyed()) return "cancelled";
   pending = true;
   try {
-    const command = app.isPackaged
-      ? spotlightCommand(process.env["APPIMAGE"] || process.execPath)
-      : spotlightCommand(process.execPath, app.getAppPath());
+    // GLib 解析单引号转义。-c 使应用未运行时的快捷键无副作用。
+    const command = "/usr/bin/touch -c -- '" + file.replaceAll("'", "'\\''") + "'";
     const { response } = await dialog.showMessageBox(win, {
       type: "question",
       buttons: ["取消", "写入快捷键"],
