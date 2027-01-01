@@ -6,21 +6,18 @@ import type { MessageData, NormalEventMaps } from "@mahiru/ipc/types";
 import type { IPCTransportNotifyData, IPCTransportReceiveData } from "@mahiru/ui-native";
 
 import { send } from "./driver";
-import { closeRadio } from "./radio";
-import { prepareWebPanel, type CreateWebPanel } from "./web-panel";
+import { switchRadio } from "./radio";
+import { switchWebPanel, type PanelSwitch, type CreateWebPanel } from "./web-panel";
 
 type Open = Extract<IPCTransportReceiveData, { OpenPanel: unknown }>["OpenPanel"];
 type Kind = Open["panel"];
 type Message = MessageData<"message_deliver_native_panel">;
-type Session = {
+type Session = PanelSwitch & {
   id: number;
-  opened: boolean;
   reload: () => void;
   main: BrowserWindow;
   anchor: Open["anchor"];
   ready: Promise<boolean>;
-  replacing?: BrowserWindow;
-  cancelRestore?: () => void;
   finish: (ok: boolean) => void;
   timer?: ReturnType<typeof setTimeout>;
 };
@@ -78,40 +75,22 @@ export function disconnectPanels(exiting: boolean) {
   if (!exiting && lyrics) deliver?.({ type: "action", action: "RestoreLyrics" });
   deliver = undefined;
 }
-function switchPanel(panel: "mini" | "lyric", native: boolean, create: CreateWebPanel) {
-  const session = sessions.get(panel);
-  if (!native) {
-    if (!session?.opened) return closePanel(panel);
-    session.cancelRestore = prepareWebPanel(panel, create, (shown) => {
-      session.cancelRestore = undefined;
-      // Mini 换成 Web 后主窗仍应隐藏，只有接替失败时才恢复主窗。
-      closePanel(panel, !shown);
-    });
-    return;
-  }
-  if (session?.cancelRestore) {
-    session.cancelRestore();
-    session.cancelRestore = undefined;
-    return;
-  }
-  const web = MainWindowManager.get(panel === "mini" ? "miniplayer" : "lyric");
-  if (!web) return;
-  if (!web.isVisible()) return web.destroy();
-  // 只迁移当前可见窗口。保留原实例直到收到 Opened，超时或启动失败仍可继续使用。
-  void startPanel(panel, null, web);
-}
-
 export function setNativeWindows(next: NativeWindows, create: CreateWebPanel) {
   const previous = enabled;
   enabled = next;
   for (const panel of ["lyric", "mini"] as const) {
-    if (previous[panel] !== next[panel]) switchPanel(panel, next[panel], create);
+    if (previous[panel] !== next[panel]) {
+      switchWebPanel(
+        panel === "mini" ? "miniplayer" : panel,
+        next[panel],
+        create,
+        sessions.get(panel),
+        (web) => startPanel(panel, null, web),
+        (restore) => closePanel(panel, restore)
+      );
+    }
   }
-  if (previous.radio && !next.radio) closeRadio();
-  if (!previous.radio && next.radio) {
-    const radio = MainWindowManager.get("radio");
-    if (radio && !radio.isVisible()) radio.destroy();
-  }
+  if (previous.radio !== next.radio) switchRadio(next.radio, create);
   if (previous.tray && !next.tray) closePanel("tray");
   if (!previous.tray && next.tray) {
     const tray = MainWindowManager.get("tray");

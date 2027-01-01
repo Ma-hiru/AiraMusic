@@ -25,7 +25,7 @@ impl PanelKind {
         let dims = |w, h| size(px(w + padding), px(h + padding));
         match self {
             Self::Mini => (dims(300., 104.), dims(324., 104.), dims(420., 104.)),
-            Self::Lyric => (dims(480., 80.), dims(720., 120.), dims(1100., 183.)),
+            Self::Lyric => (dims(480., 80.), dims(720., 120.), dims(1100., 320.)),
             Self::Tray => {
                 let tray = |height| dims(180., height);
                 (tray(200.), tray(540.), tray(540.))
@@ -266,6 +266,10 @@ mod tests {
         assert_eq!(mini.size.height - px(2. * PANEL_INSET), px(104.));
         let lyric = fit(PanelKind::Lyric, area, None, None);
         assert_eq!(lyric.center().x, area.center().x);
+        assert_eq!(lyric.size, size(px(720.), px(120.)));
+        let large = fit(PanelKind::Lyric, area, Some(area), None);
+        assert_eq!(large.size, size(px(1100.), px(320.)));
+        assert!(area.contains(&large.center()));
         assert_eq!(lyric.bottom(), area.bottom() - px(54.));
     }
 

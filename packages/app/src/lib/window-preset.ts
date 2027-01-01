@@ -209,8 +209,7 @@ export class MainWindowPreset {
       memoPos: true,
       loadURL: (port) => `${MainWindowPreset.origin(port)}/radio.html`,
       onCreate: (win) => {
-        win.hide();
-
+        // 和 Mini 一样依靠 show: false，避免提前 hide() 阻止首帧就绪。
         if (process.platform === "darwin") win.setWindowButtonVisibility(false);
         else if (process.platform === "linux") win.setAlwaysOnTop(true);
         else win.setAlwaysOnTop(true, "floating");

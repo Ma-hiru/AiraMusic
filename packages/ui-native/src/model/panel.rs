@@ -33,6 +33,8 @@ pub struct PanelSettings {
     /// 锁定和自动收起共用此开关，旧版主窗口未发送时默认保留歌曲信息。
     #[ts(optional)]
     pub show_locked_info: Option<bool>,
+    #[serde(default)]
+    pub current_only: bool,
     pub color: Option<u32>,
 }
 

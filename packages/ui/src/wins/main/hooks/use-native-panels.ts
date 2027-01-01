@@ -106,6 +106,7 @@ export function useNativePanels() {
   );
 
   const wave = preference.useWaveMiniPlayerProgress;
+  const currentOnly = preference.nativeLyricCurrentOnly === true;
   const showLockedInfo = preference.nativeLyricInfoWhenLocked !== false;
   useEffect(() => {
     if (!state.mini && !state.lyric && !state.tray) return;
@@ -115,6 +116,7 @@ export function useNativePanels() {
       fluid: performance.usePlayerFluid,
       speed: NeteaseSettings.fluidSpeedMultiplier(performance.playerFluidSpeed),
       show_locked_info: showLockedInfo,
+      current_only: currentOnly,
       font_size: Math.max(
         14,
         Math.min(72, Math.round(Number(localStorage.getItem("lyricWindowFontSize")) || 16))
@@ -129,6 +131,7 @@ export function useNativePanels() {
     shortcuts,
     wave,
     showLockedInfo,
+    currentOnly,
     performance.usePlayerFluid,
     performance.playerFluidSpeed
   ]);

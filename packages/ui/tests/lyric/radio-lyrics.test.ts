@@ -52,3 +52,25 @@ it("无歌词、无翻译、零时长和前奏不会产生无效时间戳", () =
   expect(data.lines[0]?.wait).toBe(true);
   expect(data.lines.at(-1)?.translations).toEqual([]);
 });
+
+it("对唱与和声分别传递，保留各自的注音、罗马音、译文和起唱时间", () => {
+  const source = lyric.data[0]!;
+  const data = [
+    { ...source, isBG: false },
+    { ...source, isBG: false, isDuet: true, isBackChorus: true, startTime: 6500 },
+    { ...source, isDuet: true, startTime: 6600 },
+    { ...source, isBG: false, isBackChorus: true, startTime: 6700 }
+  ];
+  const { lines } = radioLyrics({ ...lyric, data }, true, true, true, ["zh", "en"]);
+  expect(lines.slice(-4).map((l) => [l.start, l.secondary, l.duet])).toEqual([
+    [6200, false, false],
+    [6500, true, true],
+    [6600, true, false],
+    [6700, true, false]
+  ]);
+  expect(lines.at(-3)).toMatchObject({
+    roman: "hana",
+    translations: ["flower", "花"],
+    words: [{ note: "はな" }]
+  });
+});

@@ -106,7 +106,11 @@ impl Desktop {
         view.show(cx);
         view
     }
-    pub fn configure(&mut self, settings: &PanelSettings) {
+    pub fn configure(&mut self, settings: &PanelSettings, cx: &mut Context<Panel>) {
+        // 暂停播放时没有下一帧进度通知，必须在父窗口渲染前让歌词缓存失效。
+        self.lyrics.update(cx, |lyrics, cx| {
+            lyrics.set_current_only(settings.current_only, cx)
+        });
         self.show_compact_info = settings.show_locked_info.unwrap_or(true);
         self.color = settings.color;
         self.font = settings.font_size.clamp(MIN_FONT, MAX_FONT);

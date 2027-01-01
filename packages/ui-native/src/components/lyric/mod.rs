@@ -1,4 +1,5 @@
 mod compact;
+mod desktop;
 mod hover;
 mod layout;
 mod motion;
@@ -21,6 +22,8 @@ pub struct ClassicLyric {
     pub height: f32,
     layout_width: f32,
     desktop: Option<(f32, Hsla)>,
+    current_only: bool,
+    page: desktop::Page,
     rows: Vec<Rc<layout::Line>>,
     timeline: Timeline,
     clock: Clock,
@@ -40,6 +43,7 @@ impl ClassicLyric {
     ) -> Self {
         GlobalState::observe_timed_lyrics(cx, |this, cx| {
             this.rows.clear();
+            this.page = Default::default();
             this.timeline = Timeline::new(GlobalState::timed_lyrics(cx).0);
             this.follow.reset();
             this.hover = Default::default();
@@ -68,6 +72,8 @@ impl ClassicLyric {
             height: 240.,
             layout_width: 0.,
             desktop: None,
+            current_only: false,
+            page: Default::default(),
             rows: vec![],
             timeline: Timeline::new(GlobalState::timed_lyrics(cx).0),
             clock: Clock::new(
@@ -91,7 +97,23 @@ impl ClassicLyric {
         );
         cx.notify();
     }
-    fn wheel(&mut self, e: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
+    fn wheel(&mut self, e: &ScrollEvent, win: &mut Window, cx: &mut Context<Self>) {
+        // 桌面跟唱不必预排整首歌。第一次滚轮浏览时才生成连续列表。
+        if let Some(style) = self.desktop
+            && !self.follow.manual()
+        {
+            let lines = GlobalState::timed_lyrics(cx).0;
+            if lines.is_empty() {
+                return;
+            }
+            if self.rows.is_empty() {
+                self.layout_width = (self.width - 20.).max(1.);
+                self.rows = layout::layout(lines, self.layout_width, self.height, Some(style), win);
+            }
+            let now = Instant::now();
+            let i = self.page.rows.first().map_or(0, |r| r.index);
+            self.follow.position(self.rows[i].center(), now, true);
+        }
         let max = self.rows.last().map_or(0., |row| row.center());
         self.follow.scroll(e, max, cx, |this| &mut this.follow);
     }
@@ -142,9 +164,20 @@ impl ClassicLyric {
         cx.notify();
     }
 
+    pub fn set_current_only(&mut self, current_only: bool, cx: &mut Context<Self>) {
+        if self.current_only != current_only {
+            self.current_only = current_only;
+            self.follow.reset();
+            self.hover = Default::default();
+            self.page = Default::default();
+            cx.notify();
+        }
+    }
+
     pub fn desktop_style(&mut self, size: f32, color: Hsla, cx: &mut Context<Self>) {
         if self.desktop != Some((size, color)) {
             self.desktop = Some((size, color));
+            self.page = Default::default();
             self.rows.clear();
             self.immediate = true;
             cx.notify();
@@ -152,7 +185,8 @@ impl ClassicLyric {
     }
 
     pub fn resize(&mut self, width: f32, height: f32, cx: &mut Context<Self>) {
-        if self.desktop.is_some() && self.height != height {
+        if self.desktop.is_some() {
+            self.page = Default::default();
             self.rows.clear();
         }
         self.follow.reset();
@@ -173,7 +207,7 @@ impl Render for ClassicLyric {
             .w(px(self.width))
             .h(px(self.height))
             .flex_shrink_0()
-            .when(self.interactive, |root| {
+            .when(self.interactive && !self.current_only, |root| {
                 root.on_scroll(cx.listener(Self::wheel))
             });
         let (lines, tips) = GlobalState::timed_lyrics(cx);
@@ -192,24 +226,11 @@ impl Render for ClassicLyric {
                 });
         }
         let width = (self.width - 20.).max(1.);
-        if self.layout_width != width || self.rows.is_empty() {
-            self.rows = layout::layout(lines, width, self.height, self.desktop, win);
-            self.layout_width = width;
-        }
         let now = Instant::now();
         let time = self.clock.ms(now);
         let active = self.timeline.active(lines, time);
-        let center = if active.is_empty() {
-            // 间奏结束到下一句开始的短暂空隙中保持原位。
-            let anchor = lines.partition_point(|l| l.start <= time).saturating_sub(1);
-            self.rows[anchor].center()
-        } else {
-            layout::focus(&self.rows, lines, active, self.height)
-        };
         let motion = win.is_visible() && !cx.reduce_motion();
-        let (offset, scrolling) = self.follow.position(center, now, self.immediate || !motion);
-        self.immediate = false;
-        let top = offset - self.height * 0.5;
+        let immediate = std::mem::take(&mut self.immediate) || !motion;
         let wait = active.iter().copied().find(|&i| lines[i].wait);
         let alpha = wait.map_or(0., |i| {
             if motion {
@@ -218,49 +239,64 @@ impl Render for ClassicLyric {
                 1.
             }
         });
-        let space = wait.map_or(0., |i| {
-            (self.rows[i].height + layout::LINE_GAP) * 0.5 * alpha
-        });
-        let start = self
-            .rows
-            .partition_point(|row| row.top + row.height < top - space);
-        let visible = self
-            .rows
-            .iter()
-            .enumerate()
-            .skip(start)
-            .filter(|(i, _)| !lines[*i].wait || wait == Some(*i))
-            .map(|(i, row)| {
-                let y = row.top - top
-                    + match wait {
-                        Some(at) if i < at => -space,
-                        Some(at) if i > at => space,
-                        _ => 0.,
-                    };
-                (i, row, y)
-            })
-            .take_while(|(_, _, y)| *y < self.height)
-            .filter(|(_, row, y)| y + row.height > 0.);
+        let auto = self.desktop.filter(|_| !self.follow.manual());
+        let list;
+        let (visible, shift, scrolling) = if let Some((font, color)) = auto {
+            let view = desktop::Viewport {
+                width,
+                height: self.height,
+                font,
+                current_only: self.current_only,
+            };
+            self.page.update(&view, lines, active, time, color, win);
+            let (shift, moving) = self.page.offset(now, immediate);
+            (&self.page.rows, shift, moving)
+        } else {
+            if self.layout_width != width || self.rows.is_empty() {
+                self.rows = layout::layout(lines, width, self.height, self.desktop, win);
+                self.layout_width = width;
+            }
+            let center = if active.is_empty() {
+                let anchor = lines.partition_point(|l| l.start <= time).saturating_sub(1);
+                self.rows[anchor].center()
+            } else {
+                layout::focus(&self.rows, lines, active, self.height)
+            };
+            let (offset, moving) = self.follow.position(center, now, immediate);
+            list = layout::visible(&self.rows, lines, width, self.height, offset, wait, alpha);
+            (&list, 0., moving)
+        };
         if !cfg!(target_os = "macos") && !win.is_window_hovered() {
-            self.hover.pointer_y = None;
+            self.hover.pointer = None;
         }
-        let hovered = self.hover.pointer_y.and_then(|pointer| {
+        let hovered = self.hover.pointer.and_then(|pointer| {
             visible
-                .clone()
-                .find(|(_, row, y)| (*y..*y + row.height).contains(&pointer))
-                .map(|(i, _, _)| i)
+                .iter()
+                .find(|r| r.hit(pointer, shift))
+                .map(|r| r.index)
         });
         let fading = self.hover.update(hovered, now, motion);
         let mut changing = false;
         let track = GlobalState::id(cx);
-        for (i, row, y) in visible {
+        for placement in visible {
+            let i = placement.index;
+            let row = &placement.line;
+            let y = placement.y + shift;
             let line = &lines[i];
             let current = active.contains(&i);
             let karaoke = current && !line.credits && line.words.len() > 1;
             changing |= karaoke && time < line.end;
             let inset = (row.height * 0.32).min(20.);
             let edge = (y + inset).min(self.height - y - row.height + inset);
-            let opacity = if current && !self.follow.manual() {
+            let opacity = if auto.is_some() {
+                if !current {
+                    0.54
+                } else if line.backing() {
+                    0.8
+                } else {
+                    1.
+                }
+            } else if current && !self.follow.manual() {
                 1.
             } else {
                 (edge / 48.).clamp(0.04, 1.) * if current { 1. } else { 0.56 }
@@ -277,9 +313,9 @@ impl Render for ClassicLyric {
                 div()
                     .id(("lyric-line", i))
                     .absolute()
-                    .left(px(4.))
+                    .left(px(placement.x + 4.))
                     .top(px(y))
-                    .w(px(width + 12.))
+                    .w(px(placement.width + 12.))
                     .h(px(height))
                     .rounded(px(6.))
                     .px(px(6.))
@@ -315,7 +351,7 @@ impl Render for ClassicLyric {
         if motion && (scrolling || fading) {
             win.request_animation_frame();
         } else {
-            self.schedule(time, changing && motion, win, cx);
+            self.schedule(time, (changing || wait.is_some()) && motion, win, cx);
         }
         root.when(self.interactive, |root| root.child(hover::listener(cx)))
     }

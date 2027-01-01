@@ -10,6 +10,7 @@ type NativeTimedLyrics = {
   tips: string;
   lines: {
     end: number;
+    duet: boolean;
     roman: string;
     start: number;
     wait: boolean;
@@ -149,6 +150,7 @@ export type NormalEventMaps = {
             fluid: boolean;
             font_size: number;
             color: null | number;
+            current_only: boolean;
             bindings: NativeBindings;
             show_locked_info: boolean;
           };

@@ -29,9 +29,7 @@ export const invokeHandlers: InvokeHandlers = {
     (MainGuard.isAppShell(event) || MainGuard.isWindow(event, "miniplayer")) && uiNativeAvailable(),
   invoke_open_radio: async (event) => {
     if (!MainGuard.isWindow(event, "main") || !nativeWindowsEnabled("radio")) return false;
-    const opened = await openRadio();
-    if (opened) closePanel("lyric");
-    return opened;
+    return openRadio();
   },
   invoke_native_panel: async (event, kind) => {
     const main = MainGuard.isWindow(event, "main");

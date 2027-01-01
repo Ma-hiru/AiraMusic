@@ -60,7 +60,7 @@ pub fn receive(
                         bar.wave = settings.wave;
                         cx.notify()
                     }),
-                    Body::Lyric(d) => d.configure(&settings),
+                    Body::Lyric(d) => d.configure(&settings, cx),
                     Body::Tray(_) => {}
                 }
                 this.settings = settings;

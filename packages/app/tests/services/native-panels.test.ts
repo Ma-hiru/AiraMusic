@@ -161,15 +161,68 @@ it("原生服务崩溃时恢复主窗口和原版歌词，清掉所有会话", a
   expect(main.webContents.listenerCount("did-start-loading")).toBe(0);
   expect(await openPanel("mini")).toBe(false);
 });
-it("总开关也会关闭已打开的 Radio", async () => {
+it("关闭总开关时将已打开的 Radio 交给 Web，主窗保持隐藏", async () => {
   setNativeWindows(allNative);
   const pending = openRadio();
   const { OpenRadio: session } = mock.send.mock.calls.at(-1)![0] as { OpenRadio: number };
   handleRadio({ session, track_id: null, action: "Opened" });
   expect(await pending).toBe(true);
+  const web = webWindow();
+  mock.create.mockReturnValueOnce(web);
   setNativeWindows(allWeb);
+  expect(mock.create).toHaveBeenCalledExactlyOnceWith("radio");
+  expect(mock.send).not.toHaveBeenCalledWith({ CloseRadio: session });
+  web.emit("ready-to-show");
+  expect(web.show).toHaveBeenCalledOnce();
   expect(mock.send).toHaveBeenCalledWith({ CloseRadio: session });
-  expect(mock.restore).toHaveBeenCalledWith(main);
+  expect(mock.restore).not.toHaveBeenCalled();
+});
+
+it("Web Radio 在原生确认后才释放，切换失败和迟到回执都保留来源窗口", () => {
+  const web = webWindow(true);
+  vi.spyOn(main, "isVisible").mockReturnValue(false);
+  mock.get.mockImplementation((kind) =>
+    kind === "radio" ? web : kind === "main" ? main : undefined
+  );
+  const enable = () => {
+    setNativeWindows(allNative);
+    return (mock.send.mock.calls.at(-1)![0] as { OpenRadio: number }).OpenRadio;
+  };
+  const expired = enable();
+  vi.advanceTimersByTime(2600);
+  expect(web.destroy).not.toHaveBeenCalled();
+  setNativeWindows(allWeb);
+  const session = enable();
+  handleRadio({ session: expired, action: "Opened", track_id: null });
+  expect(web.destroy).not.toHaveBeenCalled();
+  handleRadio({ session, action: "Opened", track_id: null });
+  expect(web.destroy).toHaveBeenCalledOnce();
+  expect(main.hide).not.toHaveBeenCalled();
+  expect(mock.restore).not.toHaveBeenCalled();
+  main.emit("show");
+  expect(mock.send).toHaveBeenCalledWith({ CloseRadio: session });
+});
+
+it("Radio 切回原生时取消未就绪的 Web 窗口，Web 超时才恢复主窗口", async () => {
+  setNativeWindows(allNative);
+  const pending = openRadio();
+  const { OpenRadio: session } = mock.send.mock.calls.at(-1)![0] as { OpenRadio: number };
+  handleRadio({ session, track_id: null, action: "Opened" });
+  expect(await pending).toBe(true);
+  const cancelled = webWindow();
+  const stalled = webWindow();
+  mock.create.mockReturnValueOnce(cancelled).mockReturnValueOnce(stalled);
+  setNativeWindows(allWeb);
+  setNativeWindows(allNative);
+  expect(cancelled.destroy).toHaveBeenCalledOnce();
+  cancelled.emit("ready-to-show");
+  expect(cancelled.show).not.toHaveBeenCalled();
+  expect(mock.send).not.toHaveBeenCalledWith({ CloseRadio: session });
+  expect(mock.restore).not.toHaveBeenCalled();
+  setNativeWindows(allWeb);
+  vi.advanceTimersByTime(5100);
+  expect(stalled.destroy).toHaveBeenCalledOnce();
+  expect(mock.restore).toHaveBeenCalledExactlyOnceWith(main);
 });
 it("仅接收当前会话对应的控件和曲目事件，退出操作只属于托盘", async () => {
   setNativeWindows(allNative);

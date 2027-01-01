@@ -35,6 +35,7 @@ type NativeWindowKey =
   | "nativeRadio"
   | "nativeMiniPlayer"
   | "nativeDesktopLyrics"
+  | "nativeLyricCurrentOnly"
   | "nativeLyricInfoWhenLocked";
 
 function NativeSoftwareRendering() {
@@ -87,7 +88,9 @@ function NativeWindowGroup({
       description={description}
       onClick={toggle(key)}
       disabled={
-        !data.nativeWindows || (key === "nativeLyricInfoWhenLocked" && !data.nativeDesktopLyrics)
+        !data.nativeWindows ||
+        ((key === "nativeLyricInfoWhenLocked" || key === "nativeLyricCurrentOnly") &&
+          !data.nativeDesktopLyrics)
       }
     />
   );
@@ -112,6 +115,7 @@ function NativeWindowGroup({
           "歌词工具栏收起时显示歌曲信息",
           "锁定或自动隐藏工具栏时，原位保留封面、歌名和歌手"
         ),
+        item("nativeLyricCurrentOnly", "仅显示当前歌词", "隐藏前后句，保留当前对唱、和声和译注"),
         item("nativeMiniPlayer", "迷你播放器", "关闭后使用 Web 版迷你播放器"),
         item(
           "nativeTray",

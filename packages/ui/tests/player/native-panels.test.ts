@@ -28,6 +28,7 @@ const mock = vi.hoisted(() => ({
       nativeWindows: true,
       nativeDesktopLyrics: true,
       nativeLyricInfoWhenLocked: true,
+      nativeLyricCurrentOnly: false,
       nativeSpotlight: true,
       useWaveMiniPlayerProgress: true,
       useMiniPlayerTrackStyleTag: true
@@ -86,6 +87,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mock.settings.preference.nativeDesktopLyrics = true;
   mock.settings.preference.nativeLyricInfoWhenLocked = true;
+  mock.settings.preference.nativeLyricCurrentOnly = false;
   mock.send.mockReset();
   mock.wiki.mockImplementation(() => new Promise(() => {}));
   mock.showLyrics.mockResolvedValue(undefined);
@@ -194,5 +196,20 @@ it("工具栏收起时展示歌曲信息默认开启，改动后推送到当前�
     session: 9,
     data: { Settings: { show_locked_info: false } }
   });
+  hook.unmount();
+});
+
+it("仅显示当前歌词默认关闭，切换后更新同一个原生歌词会话", () => {
+  const hook = renderHook(useNativePanels);
+  state(0, 11);
+  for (const value of [false, true, false]) {
+    mock.settings.preference.nativeLyricCurrentOnly = value;
+    hook.rerender();
+    expect(packets().at(-1)).toMatchObject({
+      panel: "lyric",
+      session: 11,
+      data: { Settings: { current_only: value, show_locked_info: true } }
+    });
+  }
   hook.unmount();
 });

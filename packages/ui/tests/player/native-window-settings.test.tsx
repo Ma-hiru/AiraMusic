@@ -20,6 +20,7 @@ it.each([true, false])("旧版只保存总开关 %s 时，四个窗口沿用原�
     tray: enabled
   });
   expect(preference.nativeLyricInfoWhenLocked).toBe(true);
+  expect(preference.nativeLyricCurrentOnly).toBe(false);
 });
 
 it("单项和总开关独立保存，Web 歌词不启用工具栏信息开关", () => {
@@ -36,9 +37,12 @@ it("单项和总开关独立保存，Web 歌词不启用工具栏信息开关", 
   };
   const master = "使用 GPUI 渲染辅助窗口（实验性）";
   const info = "歌词工具栏收起时显示歌曲信息";
+  const current = "仅显示当前歌词";
+  toggle(current);
   toggle(info);
   toggle("桌面歌词");
   expect(button(info)).toBeDisabled();
+  expect(button(current)).toBeDisabled();
   toggle("Radio");
   expect(nativeWindows(data)).toEqual({ lyric: false, mini: true, tray: true, radio: false });
   toggle(master);
@@ -47,6 +51,8 @@ it("单项和总开关独立保存，Web 歌词不启用工具栏信息开关", 
   expect(nativeWindows(data)).toEqual({ lyric: false, mini: true, tray: true, radio: false });
   toggle("桌面歌词");
   expect(button(info)).toBeEnabled();
+  expect(button(current)).toBeEnabled();
+  expect(data.nativeLyricCurrentOnly).toBe(true);
   expect(data.nativeLyricInfoWhenLocked).toBe(false);
   toggle("托盘菜单");
   toggle("迷你播放器");

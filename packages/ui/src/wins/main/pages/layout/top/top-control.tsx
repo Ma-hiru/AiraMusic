@@ -68,7 +68,7 @@ const TopControl: FC = () => {
     [create]
   );
 
-  const { mini, lyric, radio } = nativeWindows(useSettings().preference);
+  const { mini, radio } = nativeWindows(useSettings().preference);
   const openingMini = useRef(false);
   const openMini = useCallback(async () => {
     if (openingMini.current) return;
@@ -105,18 +105,11 @@ const TopControl: FC = () => {
       if (
         radio &&
         (await RendererIPC.NormalChannel.send("invoke_open_radio", undefined).catch(() => false))
-      ) {
-        RendererWindow.lyric.close();
+      )
         return;
-      }
       await RendererWindow.radio
         .reactReadyAwait()
         .then(() => {
-          if (lyric)
-            void RendererIPC.NormalChannel.send("invoke_native_panel", "close-lyric").catch(
-              () => false
-            );
-          RendererWindow.lyric.close();
           RendererWindow.radio.show();
           RendererWindow.radio.focus();
         })
@@ -129,7 +122,7 @@ const TopControl: FC = () => {
     } finally {
       openingRadio.current = false;
     }
-  }, [radio, lyric]);
+  }, [radio]);
 
   const openAgent = useCallback(async () => {
     if (openingAgent) return;

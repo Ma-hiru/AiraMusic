@@ -62,6 +62,7 @@ export interface NeteaseSettingsModel {
     nativeSpotlight: boolean;
     nativeMiniPlayer: boolean;
     nativeDesktopLyrics: boolean;
+    nativeLyricCurrentOnly: boolean;
     nativeLyricInfoWhenLocked: boolean;
     /** macOS Dock 图标：播放时显示专辑封面 */
     dockCoverEnabled: boolean;
@@ -126,6 +127,7 @@ export const defaultSettings: NeteaseSettingsModel = {
     nativeTray: true,
     nativeRadio: true,
     nativeLyricInfoWhenLocked: true,
+    nativeLyricCurrentOnly: false,
     nativeSpotlight: true,
     nativeNotifications: true,
     dynamicIslandEnabled: true,

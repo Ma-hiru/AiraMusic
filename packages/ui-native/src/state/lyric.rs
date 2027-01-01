@@ -12,7 +12,10 @@ impl Global for TimedLyricsState {}
 impl GlobalState {
     pub fn set_timed_lyrics(cx: &mut App, mut lines: Vec<TimedLine>, tips: String) {
         lines.sort_by_key(|l| l.start);
-        cx.set_global(TimedLyricsState { lines, tips });
+        // Radio 和桌面歌词打开时都会补发同一份歌词，避免重置另一窗口的滚动和逐词动画。
+        if Self::timed_lyrics(cx) != (lines.as_slice(), tips.as_str()) {
+            cx.set_global(TimedLyricsState { lines, tips });
+        }
     }
     pub fn timed_lyrics(cx: &App) -> (&[TimedLine], &str) {
         let state = cx.global::<TimedLyricsState>();

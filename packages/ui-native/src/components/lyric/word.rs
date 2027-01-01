@@ -46,6 +46,7 @@ impl Word {
         size: f32,
         karaoke: bool,
         desktop: Option<Hsla>,
+        notes: bool,
         win: &Window,
     ) -> Self {
         let color = desktop.unwrap_or_else(white);
@@ -64,7 +65,7 @@ impl Word {
             )
         });
         let scale = if desktop.is_some() { size / 16. } else { 1. };
-        let note = (!w.note.is_empty())
+        let note = (notes && !w.note.is_empty())
             .then(|| shape(&w.note, 8.5 * scale, width, color.opacity(0.85), win));
         let leading = size * 1.4
             + if body.wrap_boundaries.is_empty() {
@@ -78,7 +79,13 @@ impl Word {
         word.note_height = px(10. * scale);
         word.shadow = desktop.map(|_| shape(&w.text, size, width, black().opacity(0.85), win));
         if let Some(note) = &note {
-            word.width = word.width.max(note.width().as_f32());
+            // 为连续注音预留分隔，长音节不能与下一个词连成一串。
+            let gap = if desktop.is_some() {
+                (2.5 * scale).max(2.)
+            } else {
+                0.
+            };
+            word.width = word.width.max((note.width().as_f32() + gap).min(width));
             word.note_space = note.size(word.note_height).height.as_f32();
         }
         word.note = note;
