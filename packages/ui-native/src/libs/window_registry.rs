@@ -17,6 +17,10 @@ pub enum WindowRole {
     None,
 }
 
+#[cfg(target_os = "windows")]
+static STARTUP_SHOW_CONSUMED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 #[derive(Default)]
 pub struct WindowRegistry {
     windows: HashMap<WindowRole, AnyWindowHandle>,
@@ -28,7 +32,30 @@ impl WindowRegistry {
         options: WindowOptions,
         build_root_view: impl FnOnce(&mut Window, &mut App) -> Entity<V> + 'static,
     ) -> Task<anyhow::Result<WindowHandle<V>>> {
+        let show = options.show;
         cx.open_window(options, move |win, cx| {
+            // 原生辅助进程以 windowsHide: true 启动，Windows 只会把进程的第一次
+            // 显示调用按 STARTUPINFO 的 SW_HIDE 处理。GPUI 只用 SetWindowPlacement
+            // 显示窗口且不会补 ShowWindow，首个可见窗口会一直隐藏。这里只对进程
+            // 第一个可见窗口补两次 ShowWindow；之后的窗口沿用 GPUI 原有行为。
+            #[cfg(target_os = "windows")]
+            if show && !STARTUP_SHOW_CONSUMED.load(std::sync::atomic::Ordering::Relaxed) {
+                use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+                use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
+                if let Ok(handle) = HasWindowHandle::window_handle(win)
+                    && let RawWindowHandle::Win32(h) = handle.as_raw()
+                {
+                    let hwnd = h.hwnd.get() as *mut std::ffi::c_void;
+                    // SAFETY: 当前窗口的 HWND，在窗口构建回调所属的线程同步使用。
+                    unsafe {
+                        ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                        ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                    }
+                    STARTUP_SHOW_CONSUMED.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
+            }
+            let _ = show;
+
             let registry = Self::from_global(cx);
             let handle = win.window_handle();
 

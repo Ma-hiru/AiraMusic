@@ -23,6 +23,7 @@ use gpui::{prelude::*, *};
 
 pub use ipc::{notify, receive};
 
+/// todo 已知 bug，linux 上收起评论不会 resize 窗口
 pub struct Radio {
     session: u32,
     focus: FocusHandle,
