@@ -31,6 +31,10 @@ it("reports the active page and refreshes its latest data on focus", () => {
   );
   expect(contexts()).toEqual([{ page: "album", id: 1, name: "加载中" }]);
   rerender({ context: { page: "album", id: 1, name: "已加载专辑" } });
+  expect(contexts()).toEqual([
+    { page: "album", id: 1, name: "加载中" },
+    { page: "album", id: 1, name: "已加载专辑" }
+  ]);
   send.mockClear();
   act(() => focus.listeners.forEach((callback) => callback()));
   expect(contexts()).toEqual([{ page: "album", id: 1, name: "已加载专辑" }]);

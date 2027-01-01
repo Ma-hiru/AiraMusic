@@ -4,15 +4,15 @@ use std::time::Instant;
 
 #[derive(Default)]
 pub(super) struct Highlights {
-    pub pointer_y: Option<f32>,
+    pub pointer: Option<Point<Pixels>>,
     active: Option<usize>,
     fades: Vec<(usize, Hover)>,
 }
 
 impl Highlights {
-    fn pointer(&mut self, y: Option<f32>, cx: &mut Context<ClassicLyric>) {
-        if self.pointer_y != y {
-            self.pointer_y = y;
+    fn pointer(&mut self, position: Option<Point<Pixels>>, cx: &mut Context<ClassicLyric>) {
+        if self.pointer != position {
+            self.pointer = position;
             cx.notify();
         }
     }
@@ -60,11 +60,8 @@ pub(super) fn listener(cx: &Context<ClassicLyric>) -> impl IntoElement {
             win.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| {
                 if phase.capture() {
                     let p = e.position;
-                    let y = (bounds.contains(&p)
-                        && p.x >= bounds.left() + px(4.)
-                        && p.x < bounds.right() - px(4.))
-                    .then(|| (p.y - bounds.top()).as_f32());
-                    let _ = on_move.update(cx, |this, cx| this.hover.pointer(y, cx));
+                    let local = bounds.contains(&p).then(|| p - bounds.origin);
+                    let _ = on_move.update(cx, |this, cx| this.hover.pointer(local, cx));
                 }
             });
             win.on_mouse_event(move |_: &MouseExitEvent, phase, _, cx| {

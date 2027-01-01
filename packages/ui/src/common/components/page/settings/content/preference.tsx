@@ -1,5 +1,6 @@
-import { memo, type FC } from "react";
+import { memo, type FC, useState, useEffect } from "react";
 import {
+  Cpu,
   Album,
   Search,
   BoomBox,
@@ -13,10 +14,13 @@ import {
   AudioWaveform
 } from "lucide-react";
 import { platform } from "@/common/utils/platform";
+import { RendererIPC } from "@mahiru/ipc/renderer";
 import { useUINativeAvailable } from "@/common/hooks/use-ui-native-available";
 import { NeteaseSettings, type NeteaseSettingsModel } from "@/common/netease/models";
 import Card from "@/common/components/layout/card";
+import AppToast from "@/common/components/display/toast";
 
+import BaseGroup from "./base-group";
 import ToggleRow from "./toggle-row";
 
 const isDarwin = platform("darwin");
@@ -24,6 +28,104 @@ const isDarwin = platform("darwin");
 interface PreferenceSettings {
   data: NeteaseSettings["preference"];
   patchSettings: NormalFunc<[patch: Partial<NeteaseSettingsModel>]>;
+}
+
+type NativeWindowKey =
+  | "nativeTray"
+  | "nativeRadio"
+  | "nativeMiniPlayer"
+  | "nativeDesktopLyrics"
+  | "nativeLyricCurrentOnly"
+  | "nativeLyricInfoWhenLocked";
+
+function NativeSoftwareRendering() {
+  const [forced, setForced] = useState<boolean>();
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    const load = async () => {
+      setForced(await RendererIPC.NormalChannel.send("invoke_ui_native_software", "get"));
+    };
+    void load().catch(() => AppToast.show({ type: "error", text: "无法读取原生渲染设置" }));
+  }, []);
+  const toggle = async () => {
+    setPending(true);
+    try {
+      setForced(await RendererIPC.NormalChannel.send("invoke_ui_native_software", !forced));
+    } catch {
+      const current = await RendererIPC.NormalChannel.send(
+        "invoke_ui_native_software",
+        "get"
+      ).catch(() => forced);
+      setForced(current);
+      AppToast.show({ type: "error", text: "原生进程重启失败，请检查渲染驱动" });
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <ToggleRow
+      icon={Cpu}
+      checked={!!forced}
+      title="强制软件渲染（GPUI）"
+      disabled={pending || forced === undefined}
+      description="适用于虚拟机或显卡驱动不兼容的设备，可能增加 CPU 占用。切换会立即重启原生进程，窗口可能短暂闪烁"
+      onClick={toggle}
+    />
+  );
+}
+
+function NativeWindowGroup({
+  data,
+  unavailable,
+  patchSettings
+}: PreferenceSettings & { unavailable: boolean }) {
+  const toggle = (key: "nativeWindows" | NativeWindowKey) => () =>
+    patchSettings({ preference: { ...data, [key]: !data[key] } });
+  const item = (key: NativeWindowKey, title: string, description: string) => (
+    <ToggleRow
+      title={title}
+      checked={data[key]}
+      description={description}
+      onClick={toggle(key)}
+      disabled={
+        !data.nativeWindows ||
+        ((key === "nativeLyricInfoWhenLocked" || key === "nativeLyricCurrentOnly") &&
+          !data.nativeDesktopLyrics)
+      }
+    />
+  );
+  return (
+    <BaseGroup
+      expand={data.nativeWindows}
+      items={[
+        <ToggleRow
+          icon={BoomBox}
+          title="使用 GPUI 渲染辅助窗口（实验性）"
+          checked={data.nativeWindows}
+          onClick={toggle("nativeWindows")}
+          description={
+            unavailable
+              ? "原生服务暂不可用，将使用原有界面"
+              : "分别选择使用 GPUI 的窗口，关闭总开关会保留下方选择"
+          }
+        />,
+        item("nativeDesktopLyrics", "桌面歌词", "关闭后使用 Web 版桌面歌词"),
+        item(
+          "nativeLyricInfoWhenLocked",
+          "歌词工具栏收起时显示歌曲信息",
+          "锁定或自动隐藏工具栏时，原位保留封面、歌名和歌手"
+        ),
+        item("nativeLyricCurrentOnly", "仅显示当前歌词", "隐藏前后句，保留当前对唱、和声和译注"),
+        item("nativeMiniPlayer", "迷你播放器", "关闭后使用 Web 版迷你播放器"),
+        item(
+          "nativeTray",
+          "托盘菜单",
+          platform("linux") ? "关闭后使用系统托盘菜单" : "关闭后使用 Web 版托盘菜单"
+        ),
+        item("nativeRadio", "Radio", "关闭后使用 Web 版 Radio")
+      ]}
+    />
+  );
 }
 
 const Preference: FC<PreferenceSettings> = ({ data, patchSettings }) => {
@@ -129,19 +231,8 @@ const Preference: FC<PreferenceSettings> = ({ data, patchSettings }) => {
             : "用全局快捷键快速搜索播放队列。关闭后，迷你播放器和灵动岛改用原播放列表"
         }
       />
-      <ToggleRow
-        icon={BoomBox}
-        title="使用 GPUI 渲染辅助窗口（实验性）"
-        checked={data.nativeWindows}
-        onClick={() =>
-          patchSettings({ preference: { ...data, nativeWindows: !data.nativeWindows } })
-        }
-        description={
-          unavailable
-            ? "原生服务暂不可用，托盘、桌面歌词、迷你播放器和 Radio 将使用原有界面"
-            : "下次打开托盘、桌面歌词、迷你播放器和 Radio 时使用 GPUI，减少独立网页窗口的内存占用"
-        }
-      />
+      {platform("linux") && <NativeSoftwareRendering />}
+      <NativeWindowGroup data={data} unavailable={unavailable} patchSettings={patchSettings} />
       <ToggleRow
         title="切歌通知"
         icon={BellRing}

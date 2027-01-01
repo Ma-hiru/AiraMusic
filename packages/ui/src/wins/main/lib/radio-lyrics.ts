@@ -59,6 +59,8 @@ export function radioLyrics(
         words,
         wait: !!line.wait,
         credits: !!line.embeds,
+        // isBackChorus 也包含对唱，按原始 TTML 标记区分主声部和背景人声。
+        duet: !!line.isDuet && !line.isBG,
         secondary: !!(line.isBG || line.isDuet || line.isBackChorus),
         translations: !translations
           ? []

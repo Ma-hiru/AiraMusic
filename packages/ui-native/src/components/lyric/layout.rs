@@ -7,6 +7,48 @@ pub const LINE_GAP: f32 = 10.;
 const WRAP_GAP: f32 = 5.;
 const TRANSLATION_GAP: f32 = 3.;
 
+/// 桌面窗口按实测高度逐步收起辅助内容。Radio 与手动浏览保留全部内容。
+#[derive(Clone, Copy)]
+pub(super) struct Format {
+    pub align: f32,
+    pub subtitles: usize,
+    pub notes: bool,
+}
+impl Default for Format {
+    fn default() -> Self {
+        Self {
+            align: 0.5,
+            subtitles: usize::MAX,
+            notes: true,
+        }
+    }
+}
+
+pub(super) struct Placed {
+    pub index: usize,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub line: Rc<Line>,
+}
+
+impl Placed {
+    pub fn new(index: usize, x: f32, y: f32, width: f32, line: Line) -> Self {
+        Self {
+            index,
+            x,
+            y,
+            width,
+            line: Rc::new(line),
+        }
+    }
+
+    pub fn hit(&self, pointer: Point<Pixels>, offset: f32) -> bool {
+        (self.x + 4. ..self.x + self.width + 16.).contains(&pointer.x.as_f32())
+            && (self.y + offset..self.y + offset + self.line.height).contains(&pointer.y.as_f32())
+    }
+}
+
 pub struct Line {
     pub top: f32,
     pub height: f32,
@@ -17,15 +59,16 @@ impl Line {
     pub fn center(&self) -> f32 {
         self.top + self.height * 0.5
     }
-    fn new(
+    pub(super) fn new(
         line: &TimedLine,
         top: f32,
         width: f32,
         desktop: Option<(f32, Hsla)>,
+        format: Format,
         win: &Window,
     ) -> Self {
         let mut words = vec![];
-        let mut y = 5.;
+        let mut y = if desktop.is_some() { 2. } else { 5. };
         let mut x = 0.;
         let mut first = 0;
         let karaoke = line.words.len() > 1 && !line.credits;
@@ -34,6 +77,8 @@ impl Line {
         let size = scale
             * if line.credits {
                 12.
+            } else if desktop.is_some() {
+                if line.backing() { 13. } else { 16. }
             } else if line.secondary {
                 14.5
             } else {
@@ -48,7 +93,7 @@ impl Line {
                 word.note_space = notes;
                 height = f32::max(height, word.height);
                 if desktop.is_some() {
-                    word.x += (width - width_used).max(0.) * 0.5;
+                    word.x += (width - width_used).max(0.) * format.align;
                 } else if line.secondary || line.wait {
                     word.x += (width - width_used).max(0.);
                 }
@@ -56,7 +101,15 @@ impl Line {
             height
         };
         for w in &line.words {
-            let mut word = Word::new(w, width, size, karaoke, desktop.map(|_| color), win);
+            let mut word = Word::new(
+                w,
+                width,
+                size,
+                karaoke,
+                desktop.map(|_| color),
+                format.notes,
+                win,
+            );
             if x > 0. && (x + word.width > width + 0.01 || line.credits) {
                 y += align(&mut words[first..], x) + WRAP_GAP;
                 x = 0.;
@@ -73,6 +126,7 @@ impl Line {
             .iter()
             .chain([&line.roman])
             .filter(|s| !s.trim().is_empty())
+            .take(format.subtitles)
         {
             let body = shape(
                 text,
@@ -83,7 +137,7 @@ impl Line {
             );
             let mut sub = Word::subtitle(body, px(18. * scale), line.start);
             if desktop.is_some() {
-                sub.x = (width - sub.width).max(0.) * 0.5;
+                sub.x = (width - sub.width).max(0.) * format.align;
                 sub.shadow = Some(shape(
                     text,
                     11.5 * scale,
@@ -100,7 +154,11 @@ impl Line {
         }
         Self {
             top,
-            height: (y + 8.).max(22.),
+            height: if desktop.is_some() {
+                y + 3.
+            } else {
+                (y + 8.).max(22.)
+            },
             words,
             origin: Cell::default(),
         }
@@ -125,7 +183,7 @@ pub fn layout(
     lines
         .iter()
         .map(|line| {
-            let mut row = Line::new(line, top, width, desktop, win);
+            let mut row = Line::new(line, top, width, desktop, Format::default(), win);
             // 桌面歌词的可用高度有限。只缩小放不下的句子，保留用户的字号设置。
             if let Some((size, color)) = desktop
                 && row.height > height
@@ -136,9 +194,16 @@ pub fn layout(
                     .chain([&line.roman])
                     .filter(|s| !s.trim().is_empty())
                     .count();
-                let padding = 13. + TRANSLATION_GAP * subtitles as f32;
+                let padding = 5. + TRANSLATION_GAP * subtitles as f32;
                 let fitted = fit_font(size, row.height, height, padding);
-                row = Line::new(line, top, width, Some((fitted, color)), win);
+                row = Line::new(
+                    line,
+                    top,
+                    width,
+                    Some((fitted, color)),
+                    Format::default(),
+                    win,
+                );
             }
             if line.wait {
                 // 间奏位于两句之间，只在显示时临时撑开间距。
@@ -172,6 +237,43 @@ pub(super) fn focus(rows: &[Rc<Line>], lines: &[TimedLine], active: &[usize], he
         .find(|&i| !lines[i].secondary && !lines[i].credits && !lines[i].wait)
         .unwrap_or(last);
     rows[lead].center()
+}
+
+/// Radio 和桌面手动浏览使用连续列表。间奏仅在演唱空档占据空间。
+pub(super) fn visible(
+    rows: &[Rc<Line>],
+    lines: &[TimedLine],
+    width: f32,
+    height: f32,
+    offset: f32,
+    wait: Option<usize>,
+    alpha: f32,
+) -> Vec<Placed> {
+    let top = offset - height * 0.5;
+    let space = wait.map_or(0., |i| (rows[i].height + LINE_GAP) * 0.5 * alpha);
+    let start = rows.partition_point(|row| row.top + row.height < top - space);
+    rows.iter()
+        .enumerate()
+        .skip(start)
+        .filter(|(i, _)| !lines[*i].wait || wait == Some(*i))
+        .map(|(i, row)| {
+            let y = row.top - top
+                + match wait {
+                    Some(at) if i < at => -space,
+                    Some(at) if i > at => space,
+                    _ => 0.,
+                };
+            Placed {
+                index: i,
+                x: 0.,
+                y,
+                width,
+                line: row.clone(),
+            }
+        })
+        .take_while(|r| r.y < height)
+        .filter(|r| r.y + r.line.height > 0.)
+        .collect()
 }
 
 #[cfg(test)]

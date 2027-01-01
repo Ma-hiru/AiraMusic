@@ -10,6 +10,7 @@ type NativeTimedLyrics = {
   tips: string;
   lines: {
     end: number;
+    duet: boolean;
     roman: string;
     start: number;
     wait: boolean;
@@ -25,7 +26,6 @@ type NativeBindings = { key: string; alt: boolean; ctrl: boolean; meta: boolean;
 export type NormalEventMaps = {
   event_dock_cover: boolean;
   event_app_restart: boolean;
-  event_native_windows: boolean;
   event_window_open: WindowType;
   event_native_spotlight: boolean;
   event_native_auto_popups: boolean;
@@ -50,6 +50,8 @@ export type NormalEventMaps = {
   event_dynamic_island_chorus: { trackId: number; points: number[] };
   event_window_penetrate: { penetrate: boolean; type: Optional<WindowType> };
   event_window_traffic_light: { enabled: boolean; type: Optional<WindowType> };
+  /** 主窗口合并总开关和各窗口的偏好后，一次性同步实际使用 GPUI 的窗口。 */
+  event_native_windows: { mini: boolean; tray: boolean; lyric: boolean; radio: boolean };
   event_debug_log: { message: string; level: "info" | "warn" | "debug" | "error" | "trace" };
   event_dynamic_island: { enabled: boolean; preferBuiltIn: boolean; trackNotification: boolean };
   event_window_move: {
@@ -93,33 +95,6 @@ export type NormalEventMaps = {
       | "screen-saver"
       | "torn-off-menu";
   };
-  event_native_panel_data: {
-    session: number;
-    trackID?: number;
-    panel: "mini" | "tray" | "lyric";
-    data:
-      | { Mini: { fm: boolean; tag: string; queue: boolean; lyrics: boolean; comments: boolean } }
-      | {
-          Settings: {
-            speed: number;
-            wave: boolean;
-            fluid: boolean;
-            font_size: number;
-            color: null | number;
-            bindings: NativeBindings;
-          };
-        }
-      | {
-          Lyrics: NativeTimedLyrics & {
-            versions: {
-              roman: boolean;
-              has_roman: boolean;
-              translated: boolean;
-              has_translation: boolean;
-            };
-          };
-        };
-  };
   event_native_radio_data: {
     session: number;
     trackID?: number;
@@ -149,6 +124,35 @@ export type NormalEventMaps = {
             loading: boolean;
             subtitle: string;
             mode: "fm" | "normal" | "intelligence";
+          };
+        };
+  };
+  event_native_panel_data: {
+    session: number;
+    trackID?: number;
+    panel: "mini" | "tray" | "lyric";
+    data:
+      | { Mini: { fm: boolean; tag: string; queue: boolean; lyrics: boolean; comments: boolean } }
+      | {
+          Lyrics: NativeTimedLyrics & {
+            versions: {
+              roman: boolean;
+              has_roman: boolean;
+              translated: boolean;
+              has_translation: boolean;
+            };
+          };
+        }
+      | {
+          Settings: {
+            speed: number;
+            wave: boolean;
+            fluid: boolean;
+            font_size: number;
+            color: null | number;
+            current_only: boolean;
+            bindings: NativeBindings;
+            show_locked_info: boolean;
           };
         };
   };

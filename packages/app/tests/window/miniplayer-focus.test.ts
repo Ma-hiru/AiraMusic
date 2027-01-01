@@ -1,13 +1,23 @@
+import { EventEmitter } from "node:events";
 import { eventHandlers } from "@mahiru/app/inner/ipc/event";
 import { invokeHandlers } from "@mahiru/app/inner/ipc/invoke";
 import { bindSpotlight, setSpotlightEnabled } from "@mahiru/app/inner/ui-native/driver";
+import { handleRadio, connectRadio, disconnectRadio } from "@mahiru/app/inner/ui-native/radio";
+import {
+  handlePanel,
+  panelVisible,
+  connectPanels,
+  disconnectPanels,
+  setNativeWindows
+} from "@mahiru/app/inner/ui-native/panels";
 
 vi.mock("@mahiru/app/lib/dock-cover", () => ({ MainDockCover: {} }));
 vi.mock("@mahiru/app/lib/dynamic-island", () => ({ MainDynamicIsland: {} }));
 import type { IpcMainEvent } from "electron";
 
 const mocks = vi.hoisted(() => ({
-  send: vi.fn(async () => {}),
+  get: vi.fn(),
+  send: vi.fn<(packet: unknown) => Promise<void>>(async () => {}),
   openSpotlight: vi.fn(),
   getAppFrameURL: vi.fn(),
   getId: vi.fn(),
@@ -29,7 +39,9 @@ vi.mock("@/lib/tray", () => ({ MainTray: {} }));
 vi.mock("@/lib/handle", () => ({
   MainHandle: {
     get: () => ({
-      services: { uiNative: { send: mocks.send, openSpotlight: mocks.openSpotlight } }
+      services: {
+        uiNative: { available: true, send: mocks.send, openSpotlight: mocks.openSpotlight }
+      }
     })
   }
 }));
@@ -127,5 +139,37 @@ it("macOS 红绿灯仅允许窗口自己的顶层页面控制", () => {
     expect(setWindowButtonVisibility).toHaveBeenCalledExactlyOnceWith(false);
   } finally {
     Object.defineProperty(process, "platform", platform);
+  }
+});
+
+it("主窗口通过 IPC 打开 Radio 保留原生桌面歌词会话", async () => {
+  const main = Object.assign(new EventEmitter(), {
+    webContents: new EventEmitter(),
+    isDestroyed: () => false,
+    isVisible: () => true,
+    hide: vi.fn()
+  });
+  mocks.get.mockImplementation((id) => (id === "main" ? main : undefined));
+  const e = request("main");
+  connectPanels(vi.fn());
+  connectRadio(vi.fn());
+  try {
+    setNativeWindows({ lyric: true, radio: true, mini: false, tray: false }, vi.fn());
+    const lyric = invokeHandlers.invoke_native_panel(e, "lyric");
+    const { OpenPanel } = mocks.send.mock.calls.at(-1)![0] as { OpenPanel: { session: number } };
+    handlePanel({ panel: "lyric", session: OpenPanel.session, action: "Opened", track_id: null });
+    expect(await lyric).toBe(true);
+    const radio = invokeHandlers.invoke_open_radio(e, undefined);
+    const { OpenRadio } = mocks.send.mock.calls.at(-1)![0] as { OpenRadio: number };
+    handleRadio({ session: OpenRadio, action: "Opened", track_id: null });
+    expect(await radio).toBe(true);
+    expect(panelVisible("lyric")).toBe(true);
+    expect(mocks.send).not.toHaveBeenCalledWith(
+      expect.objectContaining({ ClosePanel: expect.anything() })
+    );
+  } finally {
+    disconnectRadio(true);
+    disconnectPanels(true);
+    setNativeWindows({ lyric: false, radio: false, mini: false, tray: false }, vi.fn());
   }
 });

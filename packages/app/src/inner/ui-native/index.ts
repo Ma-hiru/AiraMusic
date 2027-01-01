@@ -104,6 +104,14 @@ export function disconnectUINativeIPCSync(exiting = false) {
 
 export function registerUINativeIPCSync(onNotifyChange: (active: boolean) => void) {
   unsubscribe?.();
+  // 先确定引导记录使用的存储，再同步可能触发开窗的偏好和播放快照。
+  send({ Global: { AppMode: { is_dev: MainRuntime.isDev } } });
+  syncAutoPopups();
+  syncSpotlight();
+  connectNotifications((enabled) => {
+    onNotifyChange(enabled);
+    send({ Global: { Notifications: enabled } });
+  });
   connectPanels((data) => {
     const msg = { sender: "process", type: "message_deliver_native_panel", data } as const;
     if (data.type === "state") MainIPC.MessageChannel.commitAll(msg);
@@ -117,14 +125,6 @@ export function registerUINativeIPCSync(onNotifyChange: (active: boolean) => voi
       data
     })
   );
-  // 先确定引导记录使用的存储，再同步可能触发开窗的偏好和播放快照。
-  send({ Global: { AppMode: { is_dev: MainRuntime.isDev } } });
-  syncAutoPopups();
-  syncSpotlight();
-  connectNotifications((enabled) => {
-    onNotifyChange(enabled);
-    send({ Global: { Notifications: enabled } });
-  });
   let lastLyrics = "";
   let previousMode = "";
   let lastSequence = 0;
@@ -268,6 +268,4 @@ export function registerUINativeIPCSync(onNotifyChange: (active: boolean) => voi
     sources.clear();
   };
   publishAvailability(true);
-  // 可选服务可能晚于 renderer 启动，主动补齐首帧快照。
-  player("update");
 }

@@ -487,6 +487,30 @@ export const AgentToolPlaylistDelete = MainAgentTool.createRendererTool({
   })
 });
 
+export const AgentToolPlaylistEdit = MainAgentTool.createRendererTool({
+  name: "agent-tool-playlist-edit",
+  description:
+    "编辑自己创建的歌单资料。将用户明确要求的名称、简介、标签合并为一次调用，省略的字段保持原值。仅在明确要求清空时传空字符串或空数组。增删歌曲请用 agent-tool-playlist-modify。",
+  risk: McpToolRisk.Destructive,
+  timeoutMs: 30000,
+  inputSchema: z
+    .strictObject({
+      id: z.number().int().positive().describe("歌单 ID"),
+      name: z.string().trim().min(1).max(40).optional().describe("新名称，最多 40 字"),
+      desc: z.string().max(1000).optional().describe("新简介，空字符串清空简介"),
+      tags: z
+        .array(z.string().trim().min(1).max(40))
+        .max(3)
+        .refine((tags) => new Set(tags).size === tags.length, "标签不能重复")
+        .optional()
+        .describe("替换为完整的网易云官方标签列表，最多 3 个，空数组清空标签")
+    })
+    .refine(
+      ({ desc, name, tags }) => name !== undefined || desc !== undefined || tags !== undefined,
+      "请至少提供 name、desc、tags 中的一项"
+    )
+});
+
 export const AgentToolPlaylistModify = MainAgentTool.createRendererTool({
   name: "agent-tool-playlist-modify",
   description: "向歌单添加或删除歌曲，需要登录且为歌单创建者",
@@ -681,6 +705,7 @@ export const rendererTools: readonly McpTool[] = [
   AgentToolPlaylistRecommend,
   AgentToolPlaylistCreate,
   AgentToolPlaylistDelete,
+  AgentToolPlaylistEdit,
   AgentToolPlaylistModify,
   AgentToolPlaylistStar,
   AgentToolPlaylistSimilar,

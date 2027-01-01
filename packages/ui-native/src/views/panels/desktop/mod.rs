@@ -17,6 +17,7 @@ pub(super) struct Desktop {
     title: Marquee,
     pub versions: LyricVersions,
     pub locked: bool,
+    show_compact_info: bool,
     show_unlock: bool,
     controls: bool,
     palette: bool,
@@ -24,7 +25,6 @@ pub(super) struct Desktop {
     font: u32,
     deadline: Instant,
     hide: Option<Task<()>>,
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
     watch: Option<Task<()>>,
 }
 
@@ -48,8 +48,19 @@ fn unlock(win: &Window, cx: &App) -> Bounds<Pixels> {
 }
 impl Desktop {
     pub fn new(session: u32, win: &mut Window, cx: &mut Context<Panel>) -> Self {
-        input::transparent_frame(win);
-        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+        cx.observe_window_bounds(win, |panel, win, cx| {
+            // 系统调整窗口或缩放后，输入区域必须与重新布局的按钮同步。
+            if let Body::Lyric(d) = &mut panel.body
+                && d.locked
+            {
+                if let Err(err) = input::apply(win, Some(unlock(win, cx))) {
+                    tracing::warn!("lyric input: {err}");
+                }
+                d.sync_watch(win, cx);
+            }
+        })
+        .detach();
         cx.observe_window_visibility(win, |panel, _, win, cx| {
             if let Body::Lyric(d) = &mut panel.body
                 && d.locked
@@ -82,6 +93,7 @@ impl Desktop {
             title: Marquee::new("lyric-title", 14., true).fitted(),
             versions: Default::default(),
             locked: false,
+            show_compact_info: true,
             show_unlock: false,
             controls: true,
             palette: false,
@@ -89,13 +101,17 @@ impl Desktop {
             font: 16,
             deadline: Instant::now(),
             hide: None,
-            #[cfg(any(target_os = "macos", target_os = "windows"))]
             watch: None,
         };
         view.show(cx);
         view
     }
-    pub fn configure(&mut self, settings: &PanelSettings) {
+    pub fn configure(&mut self, settings: &PanelSettings, cx: &mut Context<Panel>) {
+        // 暂停播放时没有下一帧进度通知，必须在父窗口渲染前让歌词缓存失效。
+        self.lyrics.update(cx, |lyrics, cx| {
+            lyrics.set_current_only(settings.current_only, cx)
+        });
+        self.show_compact_info = settings.show_locked_info.unwrap_or(true);
         self.color = settings.color;
         self.font = settings.font_size.clamp(MIN_FONT, MAX_FONT);
     }
@@ -146,17 +162,30 @@ impl Desktop {
         cx.notify();
     }
     fn toggle(&mut self, win: &mut Window, cx: &mut Context<Panel>) {
+        // 系统拒绝修改输入区域时保持原状，避免界面已解锁而窗口仍然穿透。
+        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+        if let Err(err) = input::apply(win, (!self.locked).then(|| unlock(win, cx))) {
+            tracing::warn!("lyric input: {err}");
+            return;
+        }
         self.locked = !self.locked;
         self.show_unlock = false;
         self.palette = false;
         self.controls = false;
         self.hide = None;
-        #[cfg(any(target_os = "macos", target_os = "windows"))]
         self.sync_watch(win, cx);
-        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-        input::apply(win, self.locked.then(|| unlock(win, cx)));
         if !self.locked {
             self.show(cx);
+        }
+        cx.notify();
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    fn sync_watch(&mut self, win: &Window, cx: &mut Context<Panel>) {
+        self.watch = None;
+        self.show_unlock = false;
+        if self.locked && win.is_visible() {
+            self.watch = input::watch(win, cx);
         }
         cx.notify();
     }
@@ -258,31 +287,14 @@ impl Desktop {
                         ),
                     ),
             );
-        if self.locked {
-            let area = unlock(win, cx);
-            let zone = div()
-                .id("unlock-zone")
-                .absolute()
-                .left(area.left())
-                .top(area.top())
-                .size(area.size.width)
-                .h(area.size.height)
-                .flex()
-                .items_center()
-                .justify_center()
-                .bg(black().opacity(0.004));
-            // Linux 的穿透区域不派发移动，保留角落里可命中的透明解锁区域。
-            #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-            let zone = zone.on_hover(cx.listener(|this, inside: &bool, _, cx| {
-                if let Body::Lyric(d) = &mut this.body {
-                    d.show_unlock = *inside;
-                    cx.notify();
-                }
-            }));
-            root = root.child(zone.when(self.show_unlock, |zone| {
-                zone.child(self.lock(cx).bg(black().opacity(0.38)))
-            }));
-        } else if self.controls {
+        // 与原工具栏使用同一个预留区域，不改变歌词布局和锁定时的系统输入区域。
+        let bar = div()
+            .absolute()
+            .w_full()
+            .when(below, |d| d.bottom_0())
+            .when(!below, |d| d.top_0());
+        // 锁定和无操作超时都会收起控件，歌曲信息沿用工具栏的位置。只有锁定时需要解锁热区。
+        if self.controls {
             if self.palette {
                 // 选色时冻结自动隐藏。点面板外只收起色板，不能同时触发歌词跳转。
                 root = root.child(
@@ -301,16 +313,53 @@ impl Desktop {
                         })),
                 );
             }
-            root = root.child(
-                div()
-                    .absolute()
-                    .w_full()
-                    .when(below, |d| d.bottom_0())
-                    .when(!below, |d| d.top_0())
-                    .child(self.toolbar(session, win, cx)),
-            );
+            root = root.child(bar.child(self.toolbar(session, win, cx)));
             if self.palette {
                 root = root.child(self.palette(session, below, cx));
+            }
+        } else if self.show_compact_info && GlobalState::track(cx).is_some() {
+            root = root.child(bar.child(self.compact_info(win, cx)));
+        }
+        if self.locked {
+            let area = unlock(win, cx);
+            let zone = div()
+                .id("unlock-zone")
+                .absolute()
+                .left(area.left())
+                .top(area.top())
+                .size(area.size.width)
+                .h(area.size.height)
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(black().opacity(0.004));
+            #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+            {
+                // 直接挂载可点击的按钮，命中区域和系统保留区域完全相同。
+                // Wayland 无全局指针坐标，常驻半透明入口，不依赖穿透区的移动事件。
+                let opacity = if self.show_unlock {
+                    1.
+                } else if self.watch.is_none() {
+                    0.5
+                } else {
+                    0.
+                };
+                root = root.child(
+                    zone.child(
+                        self.lock(cx)
+                            .size_full()
+                            .text_color(white())
+                            .bg(black().opacity(0.38))
+                            .opacity(opacity)
+                            .hover(|s| s.opacity(1.)),
+                    ),
+                );
+            }
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            {
+                root = root.child(zone.when(self.show_unlock, |zone| {
+                    zone.child(self.lock(cx).bg(black().opacity(0.38)))
+                }));
             }
         }
         root

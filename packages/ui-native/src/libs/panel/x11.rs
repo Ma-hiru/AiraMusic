@@ -20,7 +20,7 @@ pub(crate) fn windowing() -> WindowingRequest {
     WindowingRequest::Windowed(env)
 }
 
-pub(super) fn window_id(window: &Window) -> Option<u32> {
+pub(crate) fn window_id(window: &Window) -> Option<u32> {
     match HasWindowHandle::window_handle(window).ok()?.as_raw() {
         RawWindowHandle::Xcb(handle) => Some(handle.window.get()),
         RawWindowHandle::Xlib(handle) => Some(handle.window as u32),

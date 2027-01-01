@@ -5,7 +5,7 @@ pub use placement::{fit_origin, keep_visible, place};
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 mod x11;
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
-pub(crate) use x11::windowing;
+pub(crate) use x11::{window_id, windowing};
 
 /// 原生毛玻璃必须与系统圆角一起使用，否则 GPUI 内容之外仍能看到矩形模糊区域。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,6 +76,66 @@ fn request_round_corners(window: &Window) -> bool {
         )
     };
     result >= 0
+}
+
+/// GPUI 的 PopUp 即使隐藏标题栏，仍有系统绘制的边线和窗口阴影。
+pub(crate) fn transparent_frame(win: &Window) {
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    #[cfg(target_os = "macos")]
+    if let Ok(handle) = HasWindowHandle::window_handle(win)
+        && let RawWindowHandle::AppKit(h) = handle.as_raw()
+    {
+        use objc2_app_kit::{NSView, NSWindowStyleMask as Mask};
+        // SAFETY: 在主线程借用当前窗口的 contentView，不保留原生指针。
+        let view = unsafe { h.ns_view.cast::<NSView>().as_ref() };
+        if let Some(panel) = view.window() {
+            let mut mask = panel.styleMask();
+            mask.remove(Mask::Titled | Mask::FullSizeContentView | Mask::Resizable);
+            panel.setStyleMask(mask);
+            panel.setOpaque(false);
+            panel.setHasShadow(false);
+        }
+    }
+    #[cfg(target_os = "windows")]
+    if let Ok(handle) = HasWindowHandle::window_handle(win)
+        && let RawWindowHandle::Win32(h) = handle.as_raw()
+    {
+        use windows_sys::Win32::{Graphics::Dwm::*, UI::WindowsAndMessaging::*};
+        let hwnd = h.hwnd.get() as _;
+        // GPUI 的 PopUp 只设置了工具窗口的扩展样式。普通顶层窗口创建时
+        // 仍可能被补上标题栏，单独隐藏 Win11 边线不能去掉整个非客户区阴影。
+        // SAFETY: 仅在窗口线程同步使用当前 HWND，保留置顶、穿透及合成所需的扩展样式。
+        unsafe {
+            let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
+            let popup = (style & !(WS_CAPTION | WS_THICKFRAME)) | WS_POPUP;
+            if popup != style {
+                SetWindowLongPtrW(hwnd, GWL_STYLE, popup as isize);
+                SetWindowPos(
+                    hwnd,
+                    std::ptr::null_mut(),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+                );
+            }
+            // 圆角由内容绘制。旧版 Windows 不支持圆角属性，仍使用无框样式。
+            for (attribute, value) in [
+                (DWMWA_NCRENDERING_POLICY, DWMNCRP_DISABLED),
+                (DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND),
+            ] {
+                DwmSetWindowAttribute(
+                    hwnd,
+                    attribute as u32,
+                    std::ptr::from_ref(&value).cast(),
+                    std::mem::size_of_val(&value) as u32,
+                );
+            }
+        }
+    }
+    let _ = win;
 }
 
 pub fn activate_panel(window: &mut Window, cx: &mut App) {

@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { memo, useRef, type FC, useEffect, useCallback, startTransition } from "react";
 import { Log } from "@/common/lib/log";
 import { useUser } from "@/common/store/user";
+import { RendererIPC } from "@mahiru/ipc/renderer";
 import { themeAtom } from "@/wins/main/atoms/theme";
 import { RendererDevice } from "@/common/lib/device";
 import { RendererWindow } from "@/common/lib/window";
@@ -213,6 +214,19 @@ const Bus: FC<object> = () => {
     if (forcePlayList) updatePlayListBus();
     else syncPlayListBus();
   });
+  // 原生进程重启前后可用性可能一直为 true。每次连接都直接补发完整快照，
+  // 不经过播放操作队列的防抖和 React 重渲染，也不在主进程常驻第二份播放列表。
+  useEffect(
+    () =>
+      RendererIPC.MessageChannel.listen(
+        "message_deliver_ui_native_available",
+        "process",
+        (ready) => {
+          if (ready) updateBus.current(true);
+        }
+      ),
+    [updateBus]
+  );
   //#endregion
 
   //#region -------- 需要接收并处理的BUS/消息 --------

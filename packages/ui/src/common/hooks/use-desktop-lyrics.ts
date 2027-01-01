@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { RendererIPC } from "@mahiru/ipc/renderer";
 import { RendererWindow } from "@/common/lib/window";
 import { useSettings } from "@/common/store/settings";
+import { nativeWindows } from "@/common/utils/native-windows";
 
 import { useListenable } from "./use-listenable";
 
@@ -35,7 +36,7 @@ export function toggleDesktopLyrics(native: boolean, visible: boolean) {
   return pending;
 }
 export function useDesktopLyrics() {
-  const enabled = useSettings().preference.nativeWindows === true;
+  const enabled = nativeWindows(useSettings().preference).lyric;
   const win = useListenable(RendererWindow.lyric);
   const [visible, setVisible] = useState(false);
   useEffect(() => {

@@ -180,7 +180,11 @@ impl Mini {
     ) -> Div {
         let tag = &self.state.tag;
         let (text_width, column_width) = tag_widths(self.tag.text_width(tag, win));
-        let width = (win.viewport_size().width.as_f32() - 80. - column_width).max(50.);
+        let width = (win.viewport_size().width.as_f32()
+            - 2. * super::window::PANEL_INSET
+            - 80.
+            - column_width)
+            .max(50.);
         let buttons = div()
             .flex()
             .gap(px(2.))

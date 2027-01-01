@@ -137,7 +137,11 @@ const SettingsContent: FC<SettingsContentProps> = ({
           <Player data={settings.lyric} patchSettings={patchSettings} />
           <Performance data={settings.performance} patchSettings={patchSettings} />
           <Preference data={settings.preference} patchSettings={patchSettings} />
-          <Shortcut data={settings.shortcuts} patchSettings={patchSettings} />
+          <Shortcut
+            data={settings.shortcuts}
+            patchSettings={patchSettings}
+            spotlightEnabled={settings.preference.nativeSpotlight !== false}
+          />
           <Cache
             refreshSize={refreshSize}
             cacheStoreSizes={cacheStoreSizes}

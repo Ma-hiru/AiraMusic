@@ -7,7 +7,7 @@ import {
   MessageSquare
 } from "lucide-react";
 import { RendererFormat } from "@/common/lib/format";
-import type { NeteaseUser, NeteaseAlbum, NeteasePlaylist } from "@/common/netease/models";
+import type { NeteaseAlbum, NeteasePlaylist, NeteaseUserModel } from "@/common/netease/models";
 
 export function createPlaylistStats(playlist: Optional<NeteasePlaylist>) {
   if (playlist == null) return [];
@@ -87,7 +87,7 @@ export function createAlbumStats(
   ];
 }
 
-export function isUserPlaylist(user: Falsy<NeteaseUser>, id: Falsy<number | string>) {
+export function isUserPlaylist(user: Falsy<NeteaseUserModel>, id: Falsy<number | string>) {
   if (!user || !id) return false;
   id = Number(id);
 

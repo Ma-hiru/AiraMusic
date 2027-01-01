@@ -29,18 +29,29 @@ export default class _NeteasePlaylistAPI {
   /**
    * 更新歌单信息
    * */
-  static updateInfo(params: {
-    id: number;
-    desc?: string;
-    name?: string;
-    /** 多个用 `;` 隔开,只能用官方规定标签 */
-    tags?: string | string[];
-  }) {
-    if (Array.isArray(params.tags)) params.tags = params.tags.join(";");
-    return apiRequest<any, NeteaseAPI.NeteaseAPIResponse>({
+  static async updateInfo(
+    params: {
+      id: number;
+      desc?: string;
+      name?: string;
+      /** 多个用 `;` 隔开,只能用官方规定标签 */
+      tags?: string | string[];
+    },
+    signal?: AbortSignal
+  ) {
+    const data = Array.isArray(params.tags) ? { ...params, tags: params.tags.join(";") } : params;
+    const result = await apiRequest<
+      any,
+      NeteaseAPI.NeteaseAPIResponse & { failed: string[]; updated: string[] }
+    >({
       url: "/playlist/update",
-      params: { ...params, timestamp: Date.now() }
+      method: "post",
+      params: { timestamp: Date.now() },
+      data,
+      signal
     });
+    if (result.code !== 200) throw new Error(result.message || result.msg || "歌单更新失败");
+    return result;
   }
 
   /** 调整歌单顺序

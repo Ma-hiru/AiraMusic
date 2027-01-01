@@ -16,6 +16,7 @@ export type StoreTypeForConfig = {
   mcpTools: string[];
   mcpEnabled: boolean;
   agentEnabled: boolean;
+  nativeSoftwareRendering: boolean;
   /** 旧版配置键，仅用于首次读取时迁移。 */
   cacheIndexKey: string;
   cache: CacheStoreConfig;

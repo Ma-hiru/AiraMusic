@@ -20,6 +20,14 @@ pub struct TimedLine {
     pub translations: Vec<String>,
     pub roman: String,
     pub secondary: bool,
+    #[serde(default)]
+    pub duet: bool,
     pub wait: bool,
     pub credits: bool,
+}
+
+impl TimedLine {
+    pub fn backing(&self) -> bool {
+        self.secondary && !self.duet && !self.wait && !self.credits
+    }
 }

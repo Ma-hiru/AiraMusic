@@ -45,7 +45,12 @@ it("挂载时注册系统键，只有实际音量变化时推送 OSD，卸载后
   change();
   expect(send).toHaveBeenCalledWith("event_native_notifications", true);
   expect(send).toHaveBeenCalledWith("event_native_spotlight", true);
-  expect(send).toHaveBeenCalledWith("event_native_windows", false);
+  expect(send).toHaveBeenCalledWith("event_native_windows", {
+    mini: false,
+    lyric: false,
+    tray: false,
+    radio: false
+  });
   expect(send).toHaveBeenCalledTimes(5);
   audio.volume = 0.5;
   change();

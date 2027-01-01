@@ -19,15 +19,18 @@ import UINativeService from "./ui-native";
 import NeteaseMusicApiService from "./ncm";
 
 export class MainServices extends MainServicesBase {
+  private readonly onUINativeReady?: () => void;
   private cachePort?: number;
   private readonly onUINativeNotify?: (data: IPCTransportNotifyData) => void;
 
   constructor(props: {
+    onUINativeReady?: () => void;
     services: readonly MainServicesName[];
     onUINativeNotify?: (data: IPCTransportNotifyData) => void;
     onPanic: NormalFunc<[service: MainServicesName, err: Error]>;
   }) {
     super(props);
+    this.onUINativeReady = props.onUINativeReady;
     this.onUINativeNotify = props.onUINativeNotify;
   }
 
@@ -38,6 +41,27 @@ export class MainServices extends MainServicesBase {
   get uiNative() {
     const service = this.getInstance("ui-native");
     return service instanceof UINativeService && service.available ? service : null;
+  }
+
+  get nativeSoftwareRendering() {
+    return (
+      process.platform === "linux" &&
+      MainStoreForConfig.get("nativeSoftwareRendering", false) === true
+    );
+  }
+
+  async setNativeSoftwareRendering(value: boolean) {
+    if (process.platform !== "linux") return;
+    const service = this.getInstance("ui-native");
+    if (service instanceof UINativeService && value === this.nativeSoftwareRendering) return;
+    // 保存的是用户偏好。即使驱动不可用，也允许用户取消强制软件渲染。
+    MainStoreForConfig.set("nativeSoftwareRendering", value);
+    if (service instanceof UINativeService && !service.available) {
+      await this.startService("ui-native").catch(() => undefined);
+    }
+    const active = this.uiNative;
+    if (active) await active.restart(value);
+    else await this.startService("ui-native");
   }
 
   protected override async resolvePort() {
@@ -72,6 +96,9 @@ export class MainServices extends MainServicesBase {
     "ui-native": () => {
       const instance: UINativeService = new UINativeService({
         execPath: MainPathResolver.uiNativeBinaryPath,
+        probeRenderer: process.platform === "linux",
+        softwareRendering: this.nativeSoftwareRendering,
+        onReady: this.onUINativeReady,
         dataDir: MainPathResolver.uiNativeDataDir,
         // 可选服务启动时会再次探测空闲端口，必须沿用正在运行的 store 的实际端口。
         cache: this.cachePort

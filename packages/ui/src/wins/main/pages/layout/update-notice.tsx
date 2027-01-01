@@ -45,7 +45,7 @@ export default function UpdateNotice() {
 
   return (
     <section
-      className="surface-popover absolute inset-x-4 top-[calc(var(--top-control-height)+0.75rem)] z-31 flex gap-3 rounded-xl p-4 ring-1 ring-ink/10 sm:left-auto sm:w-88"
+      className="surface-popover flex gap-3 rounded-xl p-4 ring-1 ring-ink/10"
       aria-label="应用更新">
       <CircleArrowUp className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
       <div className="min-w-0 flex-1">

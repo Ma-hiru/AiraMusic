@@ -131,7 +131,7 @@ const Search: FC<SearchProps> = ({
     [keyword]
   );
 
-  useAgentFocusCtx({ page: "search", keyword }, routerActive);
+  useAgentFocusCtx({ page: "search", keyword, tab: currentTab.key }, routerActive);
 
   const handleSetTabs = useCallback((tab: Tab["key"]) => {
     setCurrentTab(tabOptions.find((option) => option.key === tab) ?? tabOptions[0]!);

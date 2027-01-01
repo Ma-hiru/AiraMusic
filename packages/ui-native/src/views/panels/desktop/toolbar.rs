@@ -59,6 +59,56 @@ impl Desktop {
         row
     }
 
+    /// 两种状态共用封面、跑马灯及可用宽度，收起时只撤掉两侧控件和拖动区域。
+    fn track_info(&self, win: &Window, cx: &Context<Panel>) -> Div {
+        let mut center = div().flex().gap(px(8.)).items_center().flex_shrink_0();
+        if let Some(t) = GlobalState::track(cx) {
+            let title = format!(
+                "{} - {}",
+                t.title,
+                t.artists
+                    .iter()
+                    .map(|a| a.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join("/")
+            );
+            let viewport = win.viewport_size().width.as_f32();
+            let width = (viewport * 0.35).min(viewport - 410.).max(1.);
+            let album = cover_frame(20.).rounded_full();
+            let album = if let Some(url) = crate::libs::covers::cover_uri(t.id, &t.album.pic_url) {
+                album.child(
+                    img(url)
+                        .rounded_full()
+                        .size_full()
+                        .object_fit(ObjectFit::Cover),
+                )
+            } else {
+                album.child(icon(Icon::Music, false).size(px(12.)))
+            };
+            center = center
+                .child(album)
+                .child(self.title.row(&title, width, win, cx));
+        }
+        center
+    }
+
+    pub(super) fn compact_info(&self, win: &Window, cx: &Context<Panel>) -> Div {
+        div()
+            .w_full()
+            .h(px(28.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                self.track_info(win, cx)
+                    .text_color(white())
+                    .rounded_full()
+                    .bg(black().opacity(0.38))
+                    .px(px(5.))
+                    .py(px(2.)),
+            )
+    }
+
     pub(super) fn toolbar(&self, session: u32, win: &Window, cx: &Context<Panel>) -> Div {
         let tint = self
             .color
@@ -143,34 +193,7 @@ impl Desktop {
             )
             .child(font("larger", "A+", 2))
             .child(font("smaller", "A−", -2));
-        let mut center = div().flex().gap(px(8.)).items_center().flex_shrink_0();
-        if let Some(t) = GlobalState::track(cx) {
-            let title = format!(
-                "{} - {}",
-                t.title,
-                t.artists
-                    .iter()
-                    .map(|a| a.name.as_str())
-                    .collect::<Vec<_>>()
-                    .join("/")
-            );
-            let viewport = win.viewport_size().width.as_f32();
-            let width = (viewport * 0.35).min(viewport - 410.).max(1.);
-            let album = cover_frame(20.).rounded_full();
-            let album = if let Some(url) = crate::libs::covers::cover_uri(t.id, &t.album.pic_url) {
-                album.child(
-                    img(url)
-                        .rounded_full()
-                        .size_full()
-                        .object_fit(ObjectFit::Cover),
-                )
-            } else {
-                album.child(icon(Icon::Music, false).size(px(12.)))
-            };
-            center = center
-                .child(album)
-                .child(self.title.row(&title, width, win, cx));
-        }
+        let center = self.track_info(win, cx);
         let p = GlobalState::progress(cx);
         let right = side()
             .justify_end()

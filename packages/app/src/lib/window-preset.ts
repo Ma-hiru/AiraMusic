@@ -168,8 +168,8 @@ export class MainWindowPreset {
       memoPos: true,
       loadURL: (port) => `${MainWindowPreset.origin(port)}/mini.html`,
       onCreate: (win) => {
-        win.hide();
-
+        // show: false 已保证初始隐藏。加载前再调用 hide() 可能阻止首帧绘制，
+        // 导致从原生 Mini 切回时收不到 ready-to-show。
         if (process.platform === "darwin") win.setWindowButtonVisibility(false);
         if (process.platform === "linux") win.setAlwaysOnTop(true);
         else win.setAlwaysOnTop(true, "floating");
@@ -209,8 +209,7 @@ export class MainWindowPreset {
       memoPos: true,
       loadURL: (port) => `${MainWindowPreset.origin(port)}/radio.html`,
       onCreate: (win) => {
-        win.hide();
-
+        // 和 Mini 一样依靠 show: false，避免提前 hide() 阻止首帧就绪。
         if (process.platform === "darwin") win.setWindowButtonVisibility(false);
         else if (process.platform === "linux") win.setAlwaysOnTop(true);
         else win.setAlwaysOnTop(true, "floating");

@@ -2,6 +2,8 @@
 import { createRequire } from "node:module";
 import type { ModuleDefinition } from "@neteasecloudmusicapienhanced/api/server.js";
 
+import { updatePlaylist } from "./playlist-update";
+
 const require = createRequire(import.meta.url);
 
 const moduleDefs: ModuleDefinition[] = [
@@ -303,7 +305,7 @@ const moduleDefs: ModuleDefinition[] = [
   {
     identifier: "playlist_update",
     route: "/playlist/update",
-    module: require("@neteasecloudmusicapienhanced/api/module/playlist_update")
+    module: updatePlaylist
   },
   {
     identifier: "playlist_update_playcount",

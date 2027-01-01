@@ -1,9 +1,9 @@
 import { app, dialog, BrowserWindow } from "electron";
 import { MainHandle } from "@/lib/handle";
 import { MainRuntime } from "@/lib/runtime";
+import { MainGuard } from "@/lib/agent/guard";
 import { getDeviceName } from "@/utils/device";
 import { fetchFromNode } from "@/lib/net-fetch";
-import { MainAgentGuard } from "@/lib/agent/guard";
 import { openRadio } from "@/inner/ui-native/radio";
 import { mergeCacheStoreConfig } from "@/utils/merge";
 import { MainAgentContext } from "@/lib/agent/context";
@@ -11,6 +11,7 @@ import { getNetworkStatus } from "@/lib/network-status";
 import { MainWindowManager } from "@/lib/window-manager";
 import { MainScreenResolver } from "@/lib/screen-resolver";
 import { MainCacheStoreConstants } from "@/constants/store";
+import { gnomeSpotlight } from "@/inner/ui-native/gnome-shortcut";
 import { MainStoreForConfig, MainStoreForRenderer } from "@/lib/key-value-store";
 import { Log, exportLogFiles, getLogFileNames, runWithLogContext } from "@/lib/log";
 import { bindSpotlight, openSpotlight, uiNativeAvailable } from "@/inner/ui-native/driver";
@@ -25,17 +26,14 @@ import type { InvokeHandlers } from "@mahiru/ipc/types";
 
 export const invokeHandlers: InvokeHandlers = {
   invoke_ui_native_available: (event) =>
-    (MainAgentGuard.isAppShell(event) || MainAgentGuard.isWindow(event, "miniplayer")) &&
-    uiNativeAvailable(),
+    (MainGuard.isAppShell(event) || MainGuard.isWindow(event, "miniplayer")) && uiNativeAvailable(),
   invoke_open_radio: async (event) => {
-    if (!MainAgentGuard.isWindow(event, "main") || !nativeWindowsEnabled()) return false;
-    const opened = await openRadio();
-    if (opened) closePanel("lyric");
-    return opened;
+    if (!MainGuard.isWindow(event, "main") || !nativeWindowsEnabled("radio")) return false;
+    return openRadio();
   },
   invoke_native_panel: async (event, kind) => {
-    const main = MainAgentGuard.isWindow(event, "main");
-    if (!main && !MainAgentGuard.isWindow(event, "miniplayer")) return false;
+    const main = MainGuard.isWindow(event, "main");
+    if (!main && !MainGuard.isWindow(event, "miniplayer")) return false;
     if (kind === "lyric-visible") return panelVisible("lyric");
     if (kind === "close-lyric") {
       closePanel("lyric");
@@ -45,15 +43,29 @@ export const invokeHandlers: InvokeHandlers = {
     return false;
   },
   invoke_open_spotlight: async (event) => {
-    if (!MainAgentGuard.isWindow(event, "main") && !MainAgentGuard.isWindow(event, "miniplayer"))
+    if (!MainGuard.isWindow(event, "main") && !MainGuard.isWindow(event, "miniplayer"))
       return false;
     return openSpotlight();
   },
+  invoke_ui_native_software: async (event, value) => {
+    if (process.platform !== "linux" || !MainGuard.isAppShell(event))
+      throw new Error("无权更改原生渲染设置");
+    const services = MainHandle.get()?.services;
+    if (!services) throw new Error("应用尚未初始化");
+    if (value === "fallback") return !!services.uiNative?.usingSoftwareFallback;
+    if (typeof value === "boolean") await services.setNativeSoftwareRendering(value);
+    return services.nativeSoftwareRendering;
+  },
+  invoke_gnome_spotlight: async (event, request) => {
+    if (!MainGuard.isAppShell(event)) return "unavailable";
+    const win = BrowserWindow.fromWebContents(event.sender);
+    return win ? gnomeSpotlight(win, request) : "unavailable";
+  },
   invoke_spotlight_shortcut: (event, binding) =>
-    MainAgentGuard.isAppShell(event) ? bindSpotlight(binding) : "无权注册快捷键",
+    MainGuard.isAppShell(event) ? bindSpotlight(binding) : "无权注册快捷键",
   invoke_app_update: async (event, action) => {
     // 更新面板在设置窗口（display）里，主窗口也可能订阅，两者都算应用外壳
-    if (!MainAgentGuard.isAppShell(event)) throw new Error("无权访问应用更新");
+    if (!MainGuard.isAppShell(event)) throw new Error("无权访问应用更新");
     const main = MainHandle.get();
     if (!main) throw new Error("应用尚未初始化");
 
@@ -77,13 +89,13 @@ export const invokeHandlers: InvokeHandlers = {
   },
   invoke_net_fetch: (_event, request) => fetchFromNode(request),
   invoke_agent_feature_settings_get: (event) =>
-    MainAgentGuard.callSync(event, "settings", () => getAgent().getState()),
+    MainGuard.callSync(event, "settings", () => getAgent().getState()),
   invoke_agent_feature_settings_update: (event, options) =>
-    MainAgentGuard.call(event, "settings", () => getAgent().updateSettings(options)),
+    MainGuard.call(event, "settings", () => getAgent().updateSettings(options)),
   invoke_agent_connection: (event) =>
-    MainAgentGuard.call(event, "agent", () => getAgent().getConnection()),
+    MainGuard.call(event, "agent", () => getAgent().getConnection()),
   invoke_agent_context: (event) =>
-    MainAgentGuard.callSync(event, "agent", () => MainAgentContext.snapshot()),
+    MainGuard.callSync(event, "agent", () => MainAgentContext.snapshot()),
   invoke_fs_select: async (_, type) => {
     const { canceled, filePaths } = await dialog.showOpenDialog({
       title: type === "dir" ? "选择目录" : "选择文件",

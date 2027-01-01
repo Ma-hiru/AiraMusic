@@ -5,6 +5,7 @@ import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useLatestRef } from "@/common/hooks/use-latest-ref";
 import { settingsStoreSnapshot } from "@/common/store/settings";
 import { useUser, userStoreSnapshot } from "@/common/store/user";
+import { editAgentPlaylist } from "@/wins/main/lib/edit-agent-playlist";
 import { SearchType, CommentSort, CommentType, TrackQuality } from "@/common/enum";
 import { RendererTool, type RendererToolDetail } from "@/common/lib/renderer-tool";
 import { NeteaseUser, NeteaseLyricSchema, NeteaseTrackRecord } from "@/common/netease/models";
@@ -588,6 +589,11 @@ export function useAgentToolHandle() {
           case "agent-tool-playlist-delete":
             NeteaseAPIPlaylist.delete(request.input.id, controller.signal)
               .then((res) => sendOK(id, res as unknown as JsonValue))
+              .catch((err) => sendErr(id, String(err)));
+            break;
+          case "agent-tool-playlist-edit":
+            editAgentPlaylist(request.input, controller.signal)
+              .then((res) => sendOK(id, res))
               .catch((err) => sendErr(id, String(err)));
             break;
           case "agent-tool-playlist-modify":
