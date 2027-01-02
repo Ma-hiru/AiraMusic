@@ -50,7 +50,9 @@ export default defineConfig(({ mode }) => {
           comments: join(__dirname, "comments.html"),
           display: join(__dirname, "display.html"),
           radio: join(__dirname, "radio.html"),
-          about: join(__dirname, "about.html")
+          about: join(__dirname, "about.html"),
+          core: join(__dirname, "core.html"),
+          player: join(__dirname, "player.html")
         }
       }
     },

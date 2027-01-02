@@ -1,4 +1,5 @@
 use super::{samples::Tap, *};
+use crate::analyzer::MAX_FPS;
 use mpv::{MpvPlayer, MpvPlayerEvent, MpvPlayerSessionID};
 use std::time::Duration;
 
@@ -17,6 +18,7 @@ pub(super) struct Engine {
 impl Engine {
     pub fn new(output: AudioOutput, events: broadcast::Sender<AudioChange>) -> Result<Self> {
         let mpv = MpvPlayer::with_output(output.clone().into())?;
+        tracing::info!(target: "player::startup", "设置初始音量");
         mpv.set_volume(1.)?;
         Ok(Self {
             mpv,
@@ -60,7 +62,8 @@ impl Engine {
     }
 
     pub async fn run(mut self, mut rx: mpsc::Receiver<Input>, stop: CancellationToken) {
-        let mut clock = tokio::time::interval(Duration::from_millis(10));
+        // 仅有实时订阅时轮询，周期要短于 120 FPS 的单帧间隔。
+        let mut clock = tokio::time::interval(Duration::from_millis(1000 / u64::from(MAX_FPS)));
         clock.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
             tokio::select! {

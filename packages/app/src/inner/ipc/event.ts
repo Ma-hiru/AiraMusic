@@ -133,7 +133,14 @@ export const eventHandlers: EventHandlers = {
   event_window_check_and_show: (e, type) => {
     const sender = BrowserWindow.fromWebContents(e.sender);
     if (!sender || !type) return;
-    Log.debug("event_window_check_and_show", "from", MainWindowManager.getId(sender), "to", type);
+    const from = MainWindowManager.getId(sender);
+    Log.debug("event_window_check_and_show", "from", from, "to", type);
+    if (from === "tray" && type === "main") {
+      // 收起托盘会触发 blur。先让面板交出焦点，再恢复主窗口，避免后续 IPC 覆盖焦点。
+      concealTrayWindow(sender);
+      MainWindowManager.showMainFromTray();
+      return;
+    }
     MainWindowManager.checkAndShow(type);
   },
   event_window_title: (e, { type, title }) => {

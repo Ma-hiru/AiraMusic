@@ -96,7 +96,7 @@ export class DarwinTray extends TrayUtils {
       }
       if (event.kind === "double-click") {
         this.hideCustomMenu(MainWindowManager.get("tray"));
-        MainWindowManager.checkAndShow("main");
+        MainWindowManager.showMainFromTray();
       }
     } catch (handlerError) {
       Log.warn("tray", "menu lyric event handler failed", handlerError);

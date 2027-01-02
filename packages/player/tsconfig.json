@@ -11,5 +11,5 @@
     "outDir": "dist-types"
   },
   "files": ["index.ts", "api.ts"],
-  "include": ["../../types/**/*", "scripts/**/*", "scripts/**/*.json"]
+  "include": ["../../types/**/*", "scripts/**/*", "scripts/**/*.json", "bindings/**/*.ts"]
 }

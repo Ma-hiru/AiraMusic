@@ -1,11 +1,13 @@
 import { memo, type FC, useMemo, useEffect } from "react";
 import { useStore, useSetAtom, useAtomValue } from "jotai";
+import { MpvAudio } from "@/common/player/mpv";
 import { useSettings } from "@/common/store/settings";
 import { RendererIPCMessageBus } from "@/common/lib/bus";
 import { useRoamMode } from "@/wins/main/hooks/use-roam-mode";
 import { useWindowTitle } from "@/common/hooks/use-window-title";
 import { typingAtom, playModalAtom } from "@/wins/main/atoms/layout";
 import { useMediaSession } from "@/wins/main/hooks/use-media-session";
+import { useSpectrumHandle } from "@/common/hooks/use-spectrum-handle";
 import { RendererShortcutConstants } from "@/common/constants/shortcut";
 import { useSpectrumActive } from "@/wins/main/hooks/use-spectrum-active";
 import { useSpectrumWorker } from "@/wins/main/hooks/use-spectrum-worker";
@@ -72,14 +74,20 @@ const MusicSource: FC<object> = () => {
   const setSpectrumReady = useSetAtom(spectrumReadyAtom);
   const spectrumOptions = useAtomValue(spectrumOptionsAtom);
   const enable = useSpectrumActive(player.playing);
-  const { isReady, spectrumData } = useSpectrumWorker(player.audio, enable, {
+  const options = {
     fftSize: 2048,
     numBands: 32,
     withPeaks: false,
     ...spectrumOptions
-  });
+  };
+  // 两个 Hook 调用顺序固定，仅选中的后端会启动采集，避免重复执行 FFT。
+  const native = player.audio instanceof MpvAudio;
+  const mpv = useSpectrumHandle(native && enable && !!spectrumOptions, options);
+  const web = useSpectrumWorker(native ? null : player.audio, !native && enable, options);
+  const isReady = native ? mpv.isReady : web.isReady;
+  const spectrumData = native ? mpv.spectrumData : web.spectrumData.current;
   useEffect(() => {
-    setSpectrumData(spectrumData.current);
+    setSpectrumData(spectrumData);
     setSpectrumReady(isReady);
   }, [isReady, setSpectrumData, setSpectrumReady, spectrumData]);
 

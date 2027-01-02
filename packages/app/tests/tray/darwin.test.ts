@@ -39,7 +39,7 @@ vi.mock("@mahiru/app/lib/path-resolver", () => ({
 vi.mock("@mahiru/app/lib/window-preset", () => ({ MainWindowPreset: {} }));
 vi.mock("@mahiru/app/lib/window-creator", () => ({ MainWindowCreator: { create: vi.fn() } }));
 vi.mock("@mahiru/app/lib/window-manager", () => ({
-  MainWindowManager: { get: () => mocks.trayWindow, checkAndShow: mocks.showMain }
+  MainWindowManager: { get: () => mocks.trayWindow, showMainFromTray: mocks.showMain }
 }));
 vi.mock("@mahiru/app/lib/tray/utils", () => ({
   TrayUtils: class {
@@ -132,7 +132,7 @@ it("closes the menu opened by the first click before showing main on a double cl
   click("double-click");
 
   expect(mocks.hideMenu).toHaveBeenCalledExactlyOnceWith(mocks.trayWindow);
-  expect(mocks.showMain).toHaveBeenCalledExactlyOnceWith("main");
+  expect(mocks.showMain).toHaveBeenCalledOnce();
   expect(mocks.hideMenu.mock.invocationCallOrder[0]).toBeLessThan(
     mocks.showMain.mock.invocationCallOrder[0]!
   );

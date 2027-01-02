@@ -326,7 +326,7 @@ export class TrayUtils {
         {
           label: "显示",
           click: () => {
-            MainWindowManager.checkAndShow("main");
+            MainWindowManager.showMainFromTray();
             MainWindowManager.get("miniplayer")?.hide();
           }
         },

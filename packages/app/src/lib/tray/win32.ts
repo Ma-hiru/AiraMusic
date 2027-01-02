@@ -21,7 +21,7 @@ export class Win32Tray extends TrayUtils {
       Log.debug("tray", "double-click");
       showMenuDebounced.cancel();
       this.hideCustomMenu(MainWindowManager.get("tray"));
-      MainWindowManager.checkAndShow("main");
+      MainWindowManager.showMainFromTray();
       MainWindowManager.get("miniplayer")?.hide();
     });
     tray.addListener("right-click", () => {

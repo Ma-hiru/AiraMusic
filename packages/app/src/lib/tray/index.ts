@@ -34,7 +34,7 @@ export class MainTray {
       if (!MainNativeAddon.isSupported) {
         Log.warn("tray", "native addon unavailable, fall back to tray icon only");
         const tray = MainWindowManager.initTray(this.createIcon());
-        tray.addListener("click", () => MainWindowManager.checkAndShow("main"));
+        tray.addListener("click", () => MainWindowManager.showMainFromTray());
         return;
       }
       this.darwinTray = new DarwinTray();

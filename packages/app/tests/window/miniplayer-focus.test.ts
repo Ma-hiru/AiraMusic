@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   getAppFrameURL: vi.fn(),
   getId: vi.fn(),
   fromWebContents: vi.fn(),
+  showMainFromTray: vi.fn(),
   checkAndShow: vi.fn()
 }));
 
@@ -46,7 +47,7 @@ vi.mock("@/lib/handle", () => ({
   }
 }));
 vi.mock("@/lib/log", () => ({
-  Log: {},
+  Log: { debug: vi.fn() },
   runWithLogContext: (_: unknown, run: () => unknown) => run()
 }));
 vi.mock("@/lib/window-preset", () => ({ MainWindowPreset: {} }));
@@ -59,6 +60,25 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.fromWebContents.mockReturnValue({});
   mocks.getId.mockReturnValue("miniplayer");
+});
+
+it("Web 托盘先收起面板再激活主窗口，其他窗口仍走普通显示流程", () => {
+  const tray = {
+    setIgnoreMouseEvents: vi.fn(),
+    setOpacity: vi.fn(),
+    setPosition: vi.fn(),
+    isFocused: () => true,
+    blur: vi.fn()
+  };
+  mocks.fromWebContents.mockReturnValue(tray);
+  mocks.getId.mockReturnValue("tray");
+  eventHandlers.event_window_check_and_show(event, "main");
+  expect(tray.blur).toHaveBeenCalledBefore(mocks.showMainFromTray);
+  expect(mocks.checkAndShow).not.toHaveBeenCalled();
+  mocks.getId.mockReturnValue("display");
+  eventHandlers.event_window_check_and_show(event, "main");
+  expect(mocks.showMainFromTray).toHaveBeenCalledOnce();
+  expect(mocks.checkAndShow).toHaveBeenCalledExactlyOnceWith("main");
 });
 
 it.each([

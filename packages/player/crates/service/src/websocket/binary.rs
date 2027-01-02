@@ -54,7 +54,6 @@ pub enum BinaryFrame<'a> {
         data: &'a [f32],
     },
 }
-
 impl BinaryFrame<'_> {
     pub(crate) fn encode(self) -> Bytes {
         let (kind, seq, time, data, pcm) = match self {

@@ -52,7 +52,7 @@ const Bus: FC<object> = () => {
   const syncRadio = useNativeRadio();
   const syncPanels = useNativePanels();
   const scheduleAvailability = useNativeAvailability(player.playlist, user, playListSenderId);
-  const { setDevice, views, selected } = useAudioOutput(player.audio.outputTarget);
+  const { setDevice, views, selected } = useAudioOutput(player.audio);
 
   //#region -------- 需要推送给别人的BUS --------
   // 1. progress、info、player 歌曲、歌词、主题、进度信息

@@ -18,7 +18,7 @@ export type SpectrumOptions = {
 };
 
 export function useSpectrumWorker(
-  audio: RendererPlayerAudio,
+  audio: Nullable<RendererPlayerAudio>,
   isPlaying: boolean,
   options: SpectrumOptions = {}
 ) {
@@ -61,7 +61,7 @@ export function useSpectrumWorker(
 
   const updateSpectrum = useCallback(() => {
     const { audio, isReady, fpsLimit, isPlaying, withPeaks } = propsRef.current;
-    if (!isReady || !isPlaying) return;
+    if (!audio || !isReady || !isPlaying) return;
     const analyser = audio.context.analyser;
     const worker = workerRef.current;
     const samples = samplesRef.current;
@@ -105,7 +105,7 @@ export function useSpectrumWorker(
 
   // 初始化 SpectrumWorker，随着 fftSize、numBands、withPeaks 变化而重新初始化
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!audio || !isPlaying) return;
     const analyser = audio.context.analyser;
     const audioCtx = audio.context.ctx;
     if (!analyser || !audioCtx) return;

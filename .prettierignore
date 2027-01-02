@@ -12,6 +12,7 @@
 **/*.schema.json
 yarn.lock
 packages/agent/generated/**/*.ts
+packages/player/bindings/**/*.ts
 packages/ui-native/bindings/**/*.ts
 .cache
 temp

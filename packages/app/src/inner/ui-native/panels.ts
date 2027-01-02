@@ -200,7 +200,7 @@ export function handlePanel(
     return;
   }
   if (panel === "tray") {
-    if (action === "ShowMain") return MainWindowManager.checkAndShow("main");
+    if (action === "ShowMain") return MainWindowManager.showMainFromTray();
     if (action === "Restart")
       return MainHandle.get()?.restart(MainExitCodeConstants.NORMAL_EXIT, "manually restart");
     if (action === "Quit") return MainHandle.get()?.exit(MainExitCodeConstants.NORMAL_EXIT, "");

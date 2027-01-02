@@ -7,6 +7,9 @@ import type { AgentInvokeResult } from "@mahiru/ipc/types";
 const AppFramePath = {
   main: "/",
   miniplayer: "/mini.html",
+  lyric: "/lyric.html",
+  radio: "/radio.html",
+  tray: "/tray.html",
   agent: "/agent.html",
   display: "/display.html"
 } as const;

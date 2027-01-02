@@ -5,4 +5,4 @@ pub mod server;
 pub mod websocket;
 
 pub use player::Player;
-pub use server::{ServerConfig, start};
+pub use server::{Server, ServerConfig};

@@ -54,6 +54,11 @@ export class MainPathResolver {
         process.platform === "win32" ? "aira-music-cache.exe" : "aira-music-cache"
       );
 
+  static playerBinaryPath = join(
+    isDev ? this.appPathJoin("../player/dist") : this.appResourcePathJoin("bin", "player"),
+    process.platform === "win32" ? "aira-music-player.exe" : "aira-music-player"
+  );
+
   static agentBinaryPath = isDev
     ? this.appPathJoin(
         "../agent",

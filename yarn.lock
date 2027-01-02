@@ -1961,7 +1961,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@mahiru/player@workspace:packages/player":
+"@mahiru/player@workspace:*, @mahiru/player@workspace:packages/player":
   version: 0.0.0-use.local
   resolution: "@mahiru/player@workspace:packages/player"
   languageName: unknown
@@ -1996,6 +1996,7 @@ __metadata:
     "@mahiru/agent": "workspace:*"
     "@mahiru/ipc": "workspace:*"
     "@mahiru/log": "workspace:*"
+    "@mahiru/player": "workspace:*"
     "@mahiru/wasm": "workspace:*"
     "@material/material-color-utilities": "npm:^0.4.0"
     "@rolldown/plugin-babel": "npm:^0.2.2"
@@ -4766,6 +4767,7 @@ __metadata:
     "@mahiru/ipc": "workspace:*"
     "@mahiru/log": "workspace:*"
     "@mahiru/native": "workspace:*"
+    "@mahiru/player": "workspace:*"
     "@mahiru/store": "workspace:*"
     "@mahiru/ui-native": "workspace:*"
     "@modelcontextprotocol/client": "npm:2.4.0"

@@ -15,6 +15,7 @@ import type { IPCTransportNotifyData } from "@mahiru/ui-native";
 import AgentService from "./agent";
 import ProxyService from "./proxy";
 import StoreService from "./store";
+import PlayerService from "./player";
 import UINativeService from "./ui-native";
 import NeteaseMusicApiService from "./ncm";
 
@@ -38,16 +39,22 @@ export class MainServices extends MainServicesBase {
     return this.resolvePort();
   }
 
+  get storePort() {
+    return this.getInstance("store") ? this.cachePort : undefined;
+  }
+
+  get player() {
+    const service = this.getInstance("player");
+    return service instanceof PlayerService && service.running ? service : null;
+  }
+
   get uiNative() {
     const service = this.getInstance("ui-native");
     return service instanceof UINativeService && service.available ? service : null;
   }
 
   get nativeSoftwareRendering() {
-    return (
-      process.platform === "linux" &&
-      MainStoreForConfig.get("nativeSoftwareRendering", false) === true
-    );
+    return process.platform === "linux" && MainStoreForConfig.get("nativeSoftwareRendering", false);
   }
 
   async setNativeSoftwareRendering(value: boolean) {
@@ -89,10 +96,31 @@ export class MainServices extends MainServicesBase {
         count: 5
       })
     );
-    return { ncm, store, proxy, agent: 0, "ui-native": 0 };
+    // 音频服务候选端口耗尽时交给系统选择空闲端口。传 0 时由 Rust
+    // 绑定随机端口，连接必须从 player.getConnection() 读取实际握手结果。
+    const player = await MainPortResolver.resolve(
+      "player",
+      MainPortResolver.candidates({
+        preferred: Number(process.env.PLAYER_SERVER_PORT),
+        gap: 10,
+        count: 5
+      })
+    ).catch(() => 0);
+    return { ncm, store, proxy, player, agent: 0, "ui-native": 0 };
   }
 
   protected override readonly creators: Record<MainServicesName, MainServicesCreator> = {
+    player: ({ player }) => {
+      const instance: PlayerService = new PlayerService({
+        port: player,
+        execPath: MainPathResolver.playerBinaryPath,
+        key: MainRuntime.playerAccessKey,
+        observerKey: MainRuntime.playerObserverKey,
+        onPanicError: (error) => this.serviceExited(instance, error),
+        logger: (level, message) => this.logger("player", level, message)
+      });
+      return instance;
+    },
     "ui-native": () => {
       const instance: UINativeService = new UINativeService({
         execPath: MainPathResolver.uiNativeBinaryPath,

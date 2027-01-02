@@ -22,7 +22,6 @@ pub enum AudioOutput {
     Device(String),
     Null,
 }
-
 impl From<AudioOutput> for mpv::MpvPlayerOutput {
     fn from(value: AudioOutput) -> Self {
         match value {

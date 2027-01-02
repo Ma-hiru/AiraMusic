@@ -165,42 +165,39 @@ jobs:
             libfreetype-dev libfribidi-dev libharfbuzz-dev libgnutls28-dev \
             cmake libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libvulkan1
 
-          # libmpv 构建暂时跳过（player 子包尚未接入），Meson 虚拟环境一并停用。
-          # Ubuntu 22.04 仓库中的 Meson 版本低于 mpv 的要求。
-          # python3 -m venv "$RUNNER_TEMP/aira-mpv"
-          # "$RUNNER_TEMP/aira-mpv/bin/python" -m pip --disable-pip-version-check --no-input install meson==1.12.1
-          # echo "$RUNNER_TEMP/aira-mpv/bin" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/aira-mpv"
+          "$RUNNER_TEMP/aira-mpv/bin/python" -m pip --disable-pip-version-check --no-input install meson==1.12.1
+          echo "$RUNNER_TEMP/aira-mpv/bin" >> "$GITHUB_PATH"
 
-      # 恢复时取消本步骤与下方 Build libmpv 的注释，并恢复 Linux 的 Meson 虚拟环境
-      # - name: Install Windows libmpv build dependencies
-      #   if: runner.os == 'Windows'
-      #   shell: pwsh
-      #   run: |
-      #     $PSNativeCommandUseErrorActionPreference = $true
-      #     $venv = Join-Path $env:RUNNER_TEMP "aira-mpv"
-      #     python -m venv $venv
-      #     $scripts = Join-Path $venv "Scripts"
-      #     & (Join-Path $scripts "python.exe") -m pip --disable-pip-version-check --no-input install meson==1.12.1
-      #     $scripts >> $env:GITHUB_PATH
-      #
-      #     if ($env:RUNNER_ARCH -eq "X64" -and !(Get-Command nasm -ErrorAction SilentlyContinue)) {
-      #       $archive = Join-Path $env:RUNNER_TEMP "nasm-2.16.03-win64.zip"
-      #       Invoke-WebRequest -Uri "https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/win64/nasm-2.16.03-win64.zip" -OutFile $archive
-      #       $expected = "3ee4782247bcb874378d02f7eab4e294a84d3d15f3f6ee2de2f47a46aa7226e6"
-      #       if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expected) {
-      #         throw "NASM 2.16.03 archive checksum mismatch"
-      #       }
-      #       Expand-Archive -LiteralPath $archive -DestinationPath $env:RUNNER_TEMP
-      #       (Join-Path $env:RUNNER_TEMP "nasm-2.16.03") >> $env:GITHUB_PATH
-      #     }
+      - name: Install Windows libmpv build dependencies
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $venv = Join-Path $env:RUNNER_TEMP "aira-mpv"
+          python -m venv $venv
+          $scripts = Join-Path $venv "Scripts"
+          & (Join-Path $scripts "python.exe") -m pip --disable-pip-version-check --no-input install meson==1.12.1
+          $scripts >> $env:GITHUB_PATH
 
-      # - name: Build libmpv
-      #   run: yarn workspace @mahiru/player build:mpv
+          if ($env:RUNNER_ARCH -eq "X64" -and !(Get-Command nasm -ErrorAction SilentlyContinue)) {
+            $archive = Join-Path $env:RUNNER_TEMP "nasm-2.16.03-win64.zip"
+            Invoke-WebRequest -Uri "https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/win64/nasm-2.16.03-win64.zip" -OutFile $archive
+            $expected = "3ee4782247bcb874378d02f7eab4e294a84d3d15f3f6ee2de2f47a46aa7226e6"
+            if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expected) {
+              throw "NASM 2.16.03 archive checksum mismatch"
+            }
+            Expand-Archive -LiteralPath $archive -DestinationPath $env:RUNNER_TEMP
+            (Join-Path $env:RUNNER_TEMP "nasm-2.16.03") >> $env:GITHUB_PATH
+          }
 
       - name: Build
         env:
           AIRA_RELEASE_ARCH: ${{ matrix.arch }}
         run: yarn build
+
+      - name: Verify player process before upload
+        run: yarn test:player
 
       - name: Verify GPUI helper before upload
         shell: bash

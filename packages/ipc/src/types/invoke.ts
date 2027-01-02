@@ -112,6 +112,11 @@ export type InvokeEventMaps = {
       | { ok: true; config: { ttl: string; path: string; capacity: number } }
     )
   ];
+  // IPC 仅下发当前角色的短期连接信息。命令、事件和音频数据全部走本地 WS。
+  invoke_player_connection: [
+    "observer" | "controller",
+    Promise<{ key: string; port: number; storePort?: number }>
+  ];
   // agent
   invoke_agent_context: [undefined, AgentInvokeResult<AgentAppContext>];
   invoke_agent_connection: [undefined, Promise<AgentInvokeResult<AgentConnection>>];

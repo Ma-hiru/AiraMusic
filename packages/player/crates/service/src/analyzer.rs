@@ -7,6 +7,9 @@ use anyhow::{Result, ensure};
 use axum::body::Bytes;
 use std::collections::VecDeque;
 
+// 采样分块、播放时钟轮询和 WS 订阅校验必须使用同一个帧率上限。
+pub(crate) const MAX_FPS: u16 = 120;
+
 impl Subscriptions {
     pub(crate) fn binary(&self) -> bool {
         self.spectrum.is_some() || self.pcm || self.waveform
@@ -22,8 +25,8 @@ impl Subscriptions {
                 "numBands 应在 1 到 1024 之间"
             );
             ensure!(
-                (1..=120).contains(&o.fps_limit),
-                "fpsLimit 应在 1 到 120 之间"
+                (1..=MAX_FPS).contains(&o.fps_limit),
+                "fpsLimit 应在 1 到 {MAX_FPS} 之间"
             );
         }
         Ok(())
@@ -39,7 +42,7 @@ pub(crate) struct Analyzer {
     mono: VecDeque<f32>,
     last_time: Option<f64>,
     last_block: Option<f64>,
-    since_frame: usize,
+    frame_phase: usize,
     seq: u32,
 }
 impl Analyzer {
@@ -57,7 +60,7 @@ impl Analyzer {
             self.source = Some(key);
             self.last_time = None;
             self.mono.clear();
-            self.since_frame = 0;
+            self.frame_phase = 0;
             self.fft = sub.spectrum.map(|opts| {
                 let mut fft = SpectrumAnalyzer::new(opts.fft_size, opts.num_bands, rate as f32);
                 fft.set_smoothing(0.);
@@ -90,12 +93,12 @@ impl Analyzer {
             }
             self.mono
                 .push_back(frame.iter().sum::<f32>() / channels as f32);
-            self.since_frame += 1;
         }
-        // 以实际输出样本计时，适配倍速和非整帧分块。保留不足一帧的余量，避免低于目标刷新率。
-        let hop = (rate as usize / opts.fps_limit as usize).max(1);
-        if self.since_frame >= hop && self.mono.len() == opts.fft_size {
-            self.since_frame %= hop;
+        // 每个输入块最多覆盖 1/120 秒。用整数相位保留 44.1 kHz 等采样率下
+        // 不能整除的余量，各窗口独立限帧，累积误差不会使实际刷新率超过订阅值。
+        self.frame_phase += block.data.len() / channels as usize * opts.fps_limit as usize;
+        if self.frame_phase >= rate as usize && self.mono.len() == opts.fft_size {
+            self.frame_phase %= rate as usize;
             let samples = self.mono.make_contiguous();
             if sub.waveform {
                 frames.push(

@@ -30,7 +30,8 @@ const releaseNoteElements = [
   "tbody",
   "tr",
   "th",
-  "td"
+  "td",
+  "img"
 ];
 
 export default function UpdateDisplay() {
@@ -69,6 +70,10 @@ export default function UpdateDisplay() {
                 mode="static"
                 controls={false}
                 allowedElements={releaseNoteElements}
+                allowElement={({ tagName, properties: { src } }) =>
+                  tagName !== "img" ||
+                  (typeof src === "string" && URL.parse(src)?.protocol === "https:")
+                }
                 skipHtml
                 unwrapDisallowed>
                 {release.releaseNotes}

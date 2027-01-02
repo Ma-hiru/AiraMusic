@@ -25,6 +25,32 @@ import Fs from "node:fs/promises";
 import type { InvokeHandlers } from "@mahiru/ipc/types";
 
 export const invokeHandlers: InvokeHandlers = {
+  invoke_player_connection: async (event, role) => {
+    // preload 的通用 invoke 也可能由 iframe 或已导航的页面调用。只有当前持有
+    // RendererPlayer 的主窗口能申请控制权，其他播放相关窗口只下发只读密钥。
+    const authorized = () => {
+      if (role !== "controller" && role !== "observer") return false;
+      if (MainGuard.isWindow(event, "main")) return true;
+      return (
+        role === "observer" &&
+        (["miniplayer", "lyric", "radio", "tray", "display"] as const).some((name) =>
+          MainGuard.isWindow(event, name)
+        )
+      );
+    };
+    if (!authorized()) throw new Error("无权访问播放器");
+    const services = MainHandle.get()?.services;
+    if (!services) throw new Error("应用尚未初始化");
+    // 这里只读取启动结果。失败时直接让主窗口使用 Web Audio，避免多个窗口
+    // 在各自的 WS 握手超时内再次启动子进程。
+    await services.ready();
+    if (!authorized()) throw new Error("无权访问播放器");
+    const player = services.player;
+    if (!player) throw new Error("Player 服务未运行");
+    const credentials = player.getCredentials(role);
+    // mpv 进程不共享 Electron 对本地 HTTPS 代理的证书信任，缓存音源直连 Store。
+    return role === "controller" ? { ...credentials, storePort: services.storePort } : credentials;
+  },
   invoke_ui_native_available: (event) =>
     (MainGuard.isAppShell(event) || MainGuard.isWindow(event, "miniplayer")) && uiNativeAvailable(),
   invoke_open_radio: async (event) => {

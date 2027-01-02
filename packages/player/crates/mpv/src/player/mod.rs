@@ -23,6 +23,7 @@ impl MpvPlayer {
     }
 
     pub fn with_output(output: MpvPlayerOutput) -> Result<Self> {
+        tracing::info!(target: "player::startup", "创建 libmpv 实例并配置播放选项");
         // 在 initialize 前关闭视频轨和外部文件自动加载，带封面的音乐也不会弹出窗口
         let builder = Mpv::builder()?
             .set_property("vid", "no")?
@@ -35,11 +36,11 @@ impl MpvPlayer {
             Err(error) => return Err(error),
         }
         // 统一走 audio-device，避免把 ao 固定为 null 后运行中切不回真实设备。
-        let mpv = Arc::new(
-            builder
-                .set_property("audio-device", output.resolve()?)?
-                .build()?,
-        );
+        tracing::info!(target: "player::startup", "解析音频输出设备");
+        let builder = builder.set_property("audio-device", output.resolve()?)?;
+        tracing::info!(target: "player::startup", "调用 mpv_initialize");
+        let mpv = Arc::new(builder.build()?);
+        tracing::info!(target: "player::startup", "注册 mpv 事件监听");
         let events = MpvPlayerEventRegistry::start(mpv.clone())?;
 
         Ok(Self {

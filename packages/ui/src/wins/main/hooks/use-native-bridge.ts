@@ -5,10 +5,10 @@ import { nativeWindows } from "@/common/utils/native-windows";
 import { RendererShortcutConstants } from "@/common/constants/shortcut";
 import { useUINativeAvailable } from "@/common/hooks/use-ui-native-available";
 import AppToast from "@/common/components/display/toast";
-import type RendererPlayerAudio from "@/common/player/audio";
+import type { PlayerAudio } from "@/common/player/backend";
 
 export function useNativeBridge(
-  audio: Pick<RendererPlayerAudio, "muted" | "volume" | "addEventListener" | "removeEventListener">
+  audio: Pick<PlayerAudio, "muted" | "volume" | "addEventListener" | "removeEventListener">
 ) {
   const { shortcuts, preference } = useSettings();
   const available = useUINativeAvailable();

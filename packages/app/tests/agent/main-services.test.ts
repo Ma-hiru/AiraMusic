@@ -16,10 +16,14 @@ class Services extends MainServicesBase {
   }
   protected creators: Record<MainServicesName, MainServicesCreator>;
   protected async resolvePort() {
-    return { ncm: 1, proxy: 2, store: 3, agent: 0, "ui-native": 0 };
+    return { ncm: 1, proxy: 2, store: 3, player: 4, agent: 0, "ui-native": 0 };
   }
-  constructor(creators: Record<MainServicesName, MainServicesCreator>, onError = vi.fn()) {
-    super({ services: ["store"], onPanic: onError });
+  constructor(
+    creators: Record<MainServicesName, MainServicesCreator>,
+    onError = vi.fn(),
+    services: MainServicesName[] = ["store"]
+  ) {
+    super({ services, onPanic: onError });
     this.creators = creators;
   }
 }
@@ -38,17 +42,68 @@ class TestService extends MainServicesInstance {
 
 const service = (name: MainServicesName, ready?: NormalFunc<[], Promise<void>>) =>
   new TestService(name, ready);
-function setup(agent: MainServicesInstance, store = service("store")) {
+function setup(
+  agent: MainServicesInstance,
+  store = service("store"),
+  services?: MainServicesName[]
+) {
   const creators = {
     store: vi.fn(() => store),
     agent: vi.fn(() => agent),
+    player: vi.fn(),
     "ui-native": vi.fn(),
     ncm: vi.fn(),
     proxy: vi.fn()
   };
   const onError = vi.fn();
-  return { manager: new Services(creators, onError), creators, onError, store };
+  return { manager: new Services(creators, onError, services), creators, onError, store };
 }
+
+describe("播放器优先启动", () => {
+  function setupPlayer(ready: () => Promise<void>) {
+    const result = setup(service("agent"), service("store"), ["player", "store"]);
+    const player = service("player", vi.fn(ready));
+    result.creators.player.mockReturnValue(player);
+    return { ...result, player };
+  }
+
+  it("等播放器握手完成才创建其余基础服务", async () => {
+    const gate = Promise.withResolvers<void>();
+    const { player, manager, creators } = setupPlayer(() => gate.promise);
+    await vi.waitFor(() => expect(player.ready).toHaveBeenCalledOnce());
+    expect(creators.store).not.toHaveBeenCalled();
+    gate.resolve();
+    await manager.ready();
+    expect(creators.store).toHaveBeenCalledOnce();
+    expect(manager.getInstance("player")).toBe(player);
+    await manager.stopAll();
+  });
+
+  it("握手失败只上报一次，清理子进程后允许 Web Audio 启动", async () => {
+    const { onError, store, player, manager } = setupPlayer(async () => {
+      throw new Error("握手失败");
+    });
+    await manager.ready();
+    expect(onError).toHaveBeenCalledExactlyOnceWith("player", expect.any(Error));
+    expect(player.stop).toHaveBeenCalledOnce();
+    expect(manager.getInstance("player")).toBeNull();
+    expect(manager.getInstance("store")).toBe(store);
+    await manager.stopAll();
+  });
+
+  it("退出时取消握手，不再创建其余基础服务", async () => {
+    const gate = Promise.withResolvers<void>();
+    const { onError, player, manager, creators } = setupPlayer(() => gate.promise);
+    await vi.waitFor(() => expect(player.ready).toHaveBeenCalledOnce());
+    const cancelled = expect(manager.ready()).rejects.toThrow("Services stopped during startup");
+    await manager.stopAll();
+    gate.resolve();
+    await cancelled;
+    expect(player.stop).toHaveBeenCalledOnce();
+    expect(creators.store).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+  });
+});
 
 describe("MainServices 可选服务生命周期", () => {
   it("退出清除旧实例，迟到的退出事件不能清除替代进程", async () => {
@@ -85,6 +140,7 @@ describe("MainServices 可选服务生命周期", () => {
       ncm: 1,
       proxy: 2,
       store: 3,
+      player: 4,
       agent: 0,
       "ui-native": 0
     });
@@ -132,7 +188,7 @@ describe("MainServices 可选服务生命周期", () => {
     await vi.waitFor(() => expect(resolvePort).toHaveBeenCalledOnce());
     await manager.stopAll();
     await cancelled;
-    ports.resolve({ ncm: 1, proxy: 2, store: 3, agent: 0, "ui-native": 0 });
+    ports.resolve({ ncm: 1, proxy: 2, store: 3, player: 4, agent: 0, "ui-native": 0 });
     await Promise.resolve();
     expect(creators.agent).not.toHaveBeenCalled();
   });

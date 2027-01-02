@@ -1,5 +1,6 @@
 import { debounce } from "lodash-es";
 import {
+  app,
   Tray,
   BrowserWindow,
   type NativeImage,
@@ -103,6 +104,18 @@ export class MainWindowManager {
     }
   }
 
+  /**
+   * 仅在用户明确从托盘打开主窗口时激活应用。
+   * macOS 菜单栏面板不激活 Electron，原生托盘还可能由另一个进程持有焦点。先切回应用，再指定主窗口，
+   * 避免普通窗口恢复、后台通知也打断用户正在操作的其他应用
+   */
+  static showMainFromTray() {
+    const main = this.get("main");
+    if (!main) return;
+    if (process.platform === "darwin") app.focus({ steal: true });
+    return this.checkAndShow(main);
+  }
+
   static checkAndShow<T extends WindowType | BrowserWindow>(
     id: T
   ): T extends WindowType ? Nullable<BrowserWindow> : BrowserWindow {
@@ -110,7 +123,8 @@ export class MainWindowManager {
     if (existingWindow) {
       if (existingWindow.isMinimized()) {
         existingWindow.restore();
-      } else if (!existingWindow.isVisible()) {
+      }
+      if (!existingWindow.isVisible()) {
         existingWindow.show();
       }
       existingWindow.focus();

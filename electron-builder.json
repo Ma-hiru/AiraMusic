@@ -15,6 +15,10 @@
     "LICENSE",
     "NOTICE",
     {
+      "from": "packages/player/dist",
+      "to": "bin/player"
+    },
+    {
       "from": "packages/ui/dist",
       "to": "ui"
     },

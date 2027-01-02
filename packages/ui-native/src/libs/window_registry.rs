@@ -41,7 +41,7 @@ impl WindowRegistry {
             #[cfg(target_os = "windows")]
             if show && !STARTUP_SHOW_CONSUMED.load(std::sync::atomic::Ordering::Relaxed) {
                 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-                use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
+                use windows_sys::Win32::UI::WindowsAndMessaging::{SW_SHOWNOACTIVATE, ShowWindow};
                 if let Ok(handle) = HasWindowHandle::window_handle(win)
                     && let RawWindowHandle::Win32(h) = handle.as_raw()
                 {

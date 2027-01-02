@@ -64,14 +64,20 @@ export abstract class MainServicesBase {
       throw error;
     }
     signal.throwIfAborted();
-    const instances = this.services.map((service) => {
+    const start = async (service: MainServicesName) => {
       signal.throwIfAborted();
       const instance = this.wrapServiceCreator(service, this.creators[service])(ports);
       if (!instance) throw new Error(`${service} service create failed`);
       this.instances.set(service, instance);
-      return instance;
-    });
-    await Promise.all(instances.map((instance) => this.waitUntilReady(instance, signal)));
+      await this.waitUntilReady(instance, signal);
+    };
+    // 先等原生播放器确认实际端口，再并行启动其余基础服务。创建或握手失败已由
+    // onPanic 上报，Web Audio 仍可使用。退出导致的取消必须向上传递，不能继续拉起子进程。
+    if (this.services.includes("player")) {
+      await start("player").catch(() => signal.throwIfAborted());
+    }
+    signal.throwIfAborted();
+    await Promise.all(this.services.filter((name) => name !== "player").map(start));
   }
 
   protected logger(service: MainServicesName, level: "debug" | "error", ...msg: any[]) {
@@ -140,9 +146,9 @@ export abstract class MainServicesBase {
   private stopInstance(instance: MainServicesInstance): Promise<void> {
     const pending = this.stopping.get(instance);
     if (pending) return pending;
-    const operation = instance.stop().catch((error: unknown) => {
+    // 只保留正在退出的实例。可选服务反复重启时，旧进程及其连接凭证应随实例释放。
+    const operation = instance.stop().finally(() => {
       this.stopping.delete(instance);
-      throw error;
     });
     this.stopping.set(instance, operation);
     return operation;
@@ -151,7 +157,11 @@ export abstract class MainServicesBase {
   stopService(service: MainServicesName): Promise<void> {
     this.startControllers.get(service)?.abort(new Error(`${service} service start cancelled`));
     const instance = this.instances.get(service);
-    return instance ? this.stopInstance(instance) : Promise.resolve();
+    if (!instance) return Promise.resolve();
+    return this.stopInstance(instance).then(() => {
+      // 已停止的可选服务不能继续命中 startService 的复用分支。失败时保留实例以便重试。
+      if (this.instances.get(service) === instance) this.instances.delete(service);
+    });
   }
 
   stopAll(): Promise<void> {

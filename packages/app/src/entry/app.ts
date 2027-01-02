@@ -56,7 +56,7 @@ export class MainApp {
    * */
   private createServices() {
     this._services = new MainServices({
-      services: ["store", "ncm", "proxy"],
+      services: ["player", "store", "ncm", "proxy"],
       onUINativeReady: () => {
         if (this.isExiting || !this._services?.uiNative) return;
         registerUINativeIPCSync((enabled) => MainNowPlayingNotification.setNativeActive(enabled));
@@ -69,6 +69,11 @@ export class MainApp {
           Log.warn("service(ui-native)", err);
           return;
         }
+        // 正式版默认只写 ERROR，保留启动失败的阶段和耗时，仍允许 Web Audio 回退
+        if (service === "player") {
+          Log.error("service(player)", err);
+          return;
+        }
         // agent 服务不算致命服务
         if (service === "agent") {
           Log.warn("service(agent)", err);
@@ -79,9 +84,8 @@ export class MainApp {
         this.exit(MainExitCodeConstants.SERVICES_RUN_ERROR, `${service} service run error`);
       }
     });
-    void this._services.startService("ui-native").catch(() => {
-      // 启动失败由 onPanic 记录，退出过程中取消启动无需额外处理。
-    });
+    // 原生辅助窗口不阻塞主窗口。播放器则在 ready() 内完成初始化或明确回退。
+    void this._services.startService("ui-native").catch(() => undefined);
     return this._services.ready();
   }
 

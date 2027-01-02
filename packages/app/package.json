@@ -38,6 +38,7 @@
     "@mahiru/ipc": "workspace:*",
     "@mahiru/log": "workspace:*",
     "@mahiru/native": "workspace:*",
+    "@mahiru/player": "workspace:*",
     "@mahiru/store": "workspace:*",
     "@mahiru/ui-native": "workspace:*",
     "@modelcontextprotocol/client": "2.4.0",

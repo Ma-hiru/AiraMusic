@@ -80,9 +80,7 @@ const TrayPage: FC = () => {
   }, [trackRecord?.id]);
 
   const showMainWindow = useCallback(() => {
-    RendererWindow.main.show();
-    RendererWindow.main.focus();
-    RendererWindow.current.hide();
+    RendererWindow.main.checkAndShow();
   }, []);
 
   const playbackActions = useMemo<TrayAction[]>(

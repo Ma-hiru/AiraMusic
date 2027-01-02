@@ -2,7 +2,25 @@
   "name": "@mahiru/player",
   "type": "module",
   "private": true,
+  "main": "index.ts",
+  "types": "dist-types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist-types/index.d.ts",
+      "default": "./index.ts"
+    },
+    "./api": {
+      "types": "./dist-types/api.d.ts",
+      "default": "./api.ts"
+    }
+  },
   "scripts": {
-    "build:mpv": "yarn run -T tsx scripts/mpv/prepare.ts"
+    "build": "yarn build:mpv && yarn run -T tsx scripts/cargo.ts build --release --locked && yarn build:types && yarn run -T tsx scripts/copy.ts",
+    "build:mpv": "yarn run -T tsx scripts/mpv/prepare.ts",
+    "build:types": "yarn run -T tsx scripts/cargo.ts run --locked --manifest-path crates/service/Cargo.toml --example export_types -- bindings && yarn run -T tsgo -b",
+    "clean:dist": "yarn run -T rimraf dist dist-types bindings",
+    "clean:cargo": "cargo clean && cargo clean --manifest-path crates/service/Cargo.toml && cargo clean --manifest-path crates/mpv/Cargo.toml",
+    "test": "yarn test:rust && yarn run -T vitest run",
+    "test:rust": "yarn run -T tsx scripts/cargo.ts test --locked --manifest-path crates/service/Cargo.toml"
   }
 }

@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect } from "react";
 import { watchPlayerFrames } from "@/common/lib/player-frames";
-import type RendererPlayerAudio from "@/common/player/audio";
+import type { PlayerAudio } from "@/common/player/backend";
 
 type Sync = (snap?: boolean, reveal?: boolean) => void;
 
 export function useLyricFrames(
-  audio: RendererPlayerAudio,
+  audio: PlayerAudio,
   visible: boolean,
   lyric: Optional<NeteaseLyricModel>,
   trackId: Optional<number>,

@@ -194,7 +194,8 @@ const format = (
   let text = `${messages.map(AnyToString).join(" ")}`;
   if (label !== undefined) text = `[${colorText(Colors.green, label)}] ${text}`;
   if (level !== undefined) text = `(${colorText(Colors.blue, LogLevelToString(level))}) ${text}`;
-  if (showTimestamp) text = `${colorText(Colors.yellow, new Date().toLocaleString())} ${text}`;
+  if (showTimestamp)
+    text = `${colorText(Colors.yellow, new Date().toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" }))} ${text}`;
   return text;
 };
 

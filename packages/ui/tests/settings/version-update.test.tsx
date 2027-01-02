@@ -125,19 +125,33 @@ it("keeps newer broadcasts when an older update snapshot arrives later", async (
 
 it("renders release notes and opens the specific release from the update page", async () => {
   const releaseUrl = `https://github.com/Ma-hiru/AiraMusic/releases/tag/v${version}`;
+  const screenshot = "https://cdn.example.test/playlist.png";
   send.mockResolvedValueOnce({
     version,
     releaseUrl,
-    releaseNotes: "### 播放列表\n\n- 改善打开速度\n- ![跟踪图](https://example.test/track.png)",
+    releaseNotes: `### 播放列表\n\n- 改善打开速度\n- ![播放列表截图](${screenshot})`,
     status: "available",
     action: "release"
   });
   const view = render(<UpdateDisplay />);
   expect(await view.findByRole("heading", { name: "播放列表" })).toBeInTheDocument();
   expect(view.getByText("改善打开速度")).toBeInTheDocument();
-  expect(view.queryByRole("img", { name: "跟踪图" })).not.toBeInTheDocument();
+  expect(view.getByRole("img", { name: "播放列表截图" })).toHaveAttribute("src", screenshot);
   fireEvent.click(view.getByRole("button", { name: "打开发布页" }));
   expect(send).toHaveBeenLastCalledWith("event_window_browser", { url: releaseUrl });
+});
+
+it("omits release images without an absolute HTTPS URL", async () => {
+  send.mockResolvedValueOnce({
+    status: "current",
+    version,
+    releaseNotes:
+      "版本说明\n\n![外链](http://cdn.example.test/image.png)\n\n![相对路径](/image.png)"
+  });
+  const view = render(<UpdateDisplay />);
+  expect(await view.findByText("版本说明")).toBeInTheDocument();
+  expect(view.queryByRole("img", { name: "外链" })).not.toBeInTheDocument();
+  expect(view.queryByRole("img", { name: "相对路径" })).not.toBeInTheDocument();
 });
 
 it("displays the installed version's notes when no update is available", async () => {

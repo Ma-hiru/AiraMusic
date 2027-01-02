@@ -81,12 +81,26 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-cargo-ui-native-
 
-      - name: Install GPUI build dependencies
+      - name: Cache player dependencies
+        uses: actions/cache@v5
+        with:
+          path: |
+            packages/player/.cache/mpv/install
+            packages/player/target/release
+            packages/player/crates/service/target/debug
+          key: ${{ runner.os }}-${{ runner.arch }}-player-${{ hashFiles('packages/player/scripts/mpv/**', 'packages/player/Cargo.lock', 'packages/player/crates/service/Cargo.lock') }}
+
+      - name: Install GPUI and libmpv build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y \
             build-essential cmake pkg-config libfontconfig-dev libwayland-dev \
-            libxkbcommon-x11-dev libx11-xcb-dev libvulkan1
+            libxkbcommon-x11-dev libx11-xcb-dev libvulkan1 python3-venv ninja-build \
+            autoconf automake libtool nasm libasound2-dev libfreetype-dev \
+            libfribidi-dev libharfbuzz-dev libgnutls28-dev
+          python3 -m venv "$RUNNER_TEMP/aira-mpv"
+          "$RUNNER_TEMP/aira-mpv/bin/python" -m pip --disable-pip-version-check --no-input install meson==1.12.1
+          echo "$RUNNER_TEMP/aira-mpv/bin" >> "$GITHUB_PATH"
 
       - name: Lint
         run: yarn lint:check
@@ -104,7 +118,9 @@ jobs:
         run: yarn check
 
       - name: Test
-        run: yarn test
+        run: |
+          yarn workspace @mahiru/player test:rust
+          yarn test
 
       - name: Build desktop bundles
         run: |

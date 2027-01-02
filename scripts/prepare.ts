@@ -67,6 +67,30 @@ await Promise.all([
     declarations
   ),
   build(
+    "player",
+    [
+      ...rustWithTypes,
+      "api.ts",
+      "crates/*/Cargo.{toml,lock}",
+      "crates/*/build.rs",
+      "crates/*/src/**/*",
+      "crates/service/examples/export_types.rs",
+      "scripts/mpv/**/*"
+    ],
+    [
+      `dist/aira-music-player${exe}`,
+      process.platform === "win32"
+        ? "dist/*mpv-2.dll"
+        : process.platform === "darwin"
+          ? "dist/*.dylib"
+          : "dist/libmpv.so.2",
+      "dist-types/index.d.ts",
+      "dist-types/api.d.ts",
+      "bindings/*.ts"
+    ],
+    [...declarations, "packages/wasm/crates/spectrum/Cargo.toml", "packages/wasm/src/spectrum/**/*"]
+  ),
+  build(
     "ui-native",
     rustWithTypes,
     [`dist/aira-music-ui-native${exe}`, "dist/index.d.ts", "bindings/*.ts"],

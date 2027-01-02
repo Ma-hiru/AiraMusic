@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use service::{
     ServerConfig,
     player::{AudioOutput, AudioStatus},
-    server::{Server, start_with_output},
+    server::Server,
     websocket::{Message, binary::FORMAT},
 };
 use tokio::{
@@ -20,7 +20,7 @@ use tokio_tungstenite::{
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 async fn server() -> Result<Server> {
-    start_with_output(
+    Server::start_with_output(
         ServerConfig {
             port: 0,
             key: "service-test".into(),

@@ -30,7 +30,9 @@ import {
 import AppToast from "@/common/components/display/toast";
 import RendererImageConstants from "@/common/constants/image";
 
+import { MpvAudio } from "./mpv";
 import RendererPlayerAudio from "./audio";
+import type { PlayerAudio } from "./backend";
 import RendererPlayerHistory from "./history";
 import RendererPlayerSession from "./session";
 import RendererPlayerPlaylist from "./playlist";
@@ -49,7 +51,7 @@ export default class RendererPlayer extends Listenable<
   "sessionChange" | "playlistChange" | "onCurrentTrackChange"
 > {
   readonly current;
-  readonly audio: RendererPlayerAudio;
+  readonly audio: PlayerAudio;
   readonly playlist: RendererPlayerPlaylist;
   readonly history: RendererPlayerHistory;
   readonly session: RendererPlayerSession;
@@ -103,7 +105,7 @@ export default class RendererPlayer extends Listenable<
   }
 
   constructor(props?: {
-    audio?: RendererPlayerAudio;
+    audio?: PlayerAudio;
     status?: RendererPlayerStatus;
     history?: RendererPlayerHistory;
     session?: RendererPlayerSession;
@@ -186,6 +188,17 @@ export default class RendererPlayer extends Listenable<
     const onLoadedData = () => (this.status = RendererPlayerStatus.paused);
     const onPause = () => (this.status = RendererPlayerStatus.paused);
     const onError = () => (this.status = RendererPlayerStatus.error);
+    // mpv 的 load 同步返回受理结果，命令拒绝和连接中断不会触发媒体元素的 error。
+    // 设备切换、音量等命令失败不应把仍在播放的歌曲标记为错误。
+    const mpv = this.audio instanceof MpvAudio ? this.audio : null;
+    const offDisconnect = mpv?.on("disconnect", (error) => {
+      Log.warn("Player", "mpv 连接中断", error);
+      onError();
+    });
+    const offCommandError = mpv?.on("commanderror", (error) => {
+      Log.warn("Player", error.method, error);
+      if (error.method === "load" || error.method === "play") onError();
+    });
     const replay = () =>
       refreshHistory(() => {
         this.controller.abort();
@@ -263,6 +276,8 @@ export default class RendererPlayer extends Listenable<
     });
 
     return () => {
+      offDisconnect?.();
+      offCommandError?.();
       unsubscribe1();
       unsubscribe2();
       unsubscribe3();
@@ -478,7 +493,10 @@ export default class RendererPlayer extends Listenable<
   /** 持久化对象 */
   static save(instance: RendererPlayer) {
     return {
-      audio: RendererPlayerAudio.save(instance.audio),
+      audio:
+        instance.audio instanceof MpvAudio
+          ? MpvAudio.save(instance.audio)
+          : RendererPlayerAudio.save(instance.audio),
       playlist: RendererPlayerPlaylist.save(instance.playlist),
       history: RendererPlayerHistory.save(instance.history),
       session: RendererPlayerSession.save(instance.session),
@@ -487,7 +505,7 @@ export default class RendererPlayer extends Listenable<
   }
 
   /** 恢复持久化 */
-  static fromSave(save: ReturnType<typeof this.save>): RendererPlayer {
+  static fromSave(save: ReturnType<typeof this.save>, backend?: PlayerAudio): RendererPlayer {
     let audio = NeteaseLocalAudio.fromObject(save.current.audio);
     // 本地cache更新访问key
     if (audio?.isLocal() && audio.localURL) {
@@ -521,6 +539,7 @@ export default class RendererPlayer extends Listenable<
       lyric: savedLyric
     };
     const instance = new RendererPlayer({
+      audio: backend,
       playlist: RendererPlayerPlaylist.fromSave(save.playlist),
       history: RendererPlayerHistory.fromSave(save.history),
       session: RendererPlayerSession.fromSave(save.session),

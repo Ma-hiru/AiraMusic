@@ -26,6 +26,7 @@ const mock = vi.hoisted(() => ({
   deliver: vi.fn(),
   get: vi.fn(),
   restore: vi.fn(),
+  showMainFromTray: vi.fn(),
   create: vi.fn(),
   exit: vi.fn(),
   available: true
@@ -34,7 +35,11 @@ vi.mock("@/lib/handle", () => ({
   MainHandle: { get: () => ({ services: { uiNative: mock }, exit: mock.exit }) }
 }));
 vi.mock("@/lib/window-manager", () => ({
-  MainWindowManager: { get: mock.get, checkAndShow: mock.restore }
+  MainWindowManager: {
+    get: mock.get,
+    checkAndShow: mock.restore,
+    showMainFromTray: mock.showMainFromTray
+  }
 }));
 vi.mock("../../src/inner/ui-native/driver", () => ({ send: mock.send }));
 
@@ -224,6 +229,15 @@ it("Radio 切回原生时取消未就绪的 Web 窗口，Web 超时才恢复主�
   expect(stalled.destroy).toHaveBeenCalledOnce();
   expect(mock.restore).toHaveBeenCalledExactlyOnceWith(main);
 });
+it("原生托盘只允许当前会话打开并激活主窗口", async () => {
+  setNativeWindows(allNative);
+  const tray = await opened("tray");
+  handlePanel({ ...tray, track_id: null, action: "ShowMain" });
+  closePanel("tray");
+  handlePanel({ ...tray, track_id: null, action: "ShowMain" });
+  expect(mock.showMainFromTray).toHaveBeenCalledOnce();
+});
+
 it("仅接收当前会话对应的控件和曲目事件，退出操作只属于托盘", async () => {
   setNativeWindows(allNative);
   const lyric = await opened("lyric");
